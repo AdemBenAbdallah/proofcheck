@@ -17,6 +17,7 @@ function printHelp(): void {
 USAGE:
   proofcheck <proof> --claim "<text>" [options]
   proofcheck ui [--port 4173] [--no-open]
+  proofcheck mcp           Run as an MCP server over stdio (for T3 Code, Claude Code, Codex...)
   proofcheck setup-lean
   proofcheck agents
 
@@ -95,6 +96,12 @@ async function main() {
         console.log(`  ✓ ${a.id.padEnd(10)} ${a.displayName} (${a.binaryPath})`);
       }
     }
+    return;
+  }
+
+  if (cmd === 'mcp') {
+    const { runMcpServer } = await import('./mcp/server.js');
+    await runMcpServer();
     return;
   }
 

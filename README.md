@@ -84,6 +84,31 @@ npx proofcheck ui
 
 Opens a drag-and-drop web app bound strictly to `http://127.0.0.1:4173` (loopback only, zero external scripts or CDNs).
 
+### Use It From Any AI Agent (MCP)
+
+`proofcheck mcp` runs proofcheck as an MCP server over stdio (no network port). Any MCP app (T3 Code, Claude Code, Codex, Cursor...) then gets two tools:
+- `check_proof`: give it a `claim` and a `proof_path` (or `proof_text`), get back the verdict, the evidence and paths to the reports (saved in `~/.cache/proofcheck/reports`).
+- `proofcheck_status`: which AI CLIs and which Lean install proofcheck can see.
+
+First make the `proofcheck` command available everywhere (run once, inside this folder):
+```bash
+npm link
+```
+
+Then add it to your app. For example, Claude Code:
+```bash
+claude mcp add proofcheck -- proofcheck mcp
+```
+Codex (`~/.codex/config.toml`):
+```toml
+[mcp_servers.proofcheck]
+command = "proofcheck"
+args = ["mcp"]
+```
+Other apps: command `proofcheck`, arguments `mcp`. If the app can't find `proofcheck` on its PATH, use the full paths instead: `node /path/to/proofcheck/dist/src/cli.js mcp`.
+
+Note: a check takes 1–5 minutes and calls your AI CLI, so an agent using this tool is one AI asking another AI.
+
 ### Run the Offline Test Suite (No Subscription Needed)
 
 ```bash
