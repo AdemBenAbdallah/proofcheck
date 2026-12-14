@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { statementTaint } from '../src/fidelity/check.js';
+import { verifyProof } from '../src/index.js';
+import { heuristicSplitSteps } from '../src/informal/steps.js';
+import { scanLeanSource } from '../src/lean/scanner.js';
+import { whichBinary } from '../src/lean/toolchain.js';
+import { verifyLeanProof } from '../src/lean/verify.js';
+
+// Regression tests for the holes found by the 2026-12-14 red-team run.
+// Each of these once ended in a wrong VERIFIED, ran code on the user's machine,
+// or hid a cheat from the judges.
+
+const hasBwrap = process.platform === 'linux' && Boolean(whichBinary('bwrap'));
+
+describe('Red-team regressions: scanner evasions', () => {
+  it('sees declarations hidden behind attributes, split lines and «» quotes', () => {
+    const src = [
+      '@[reducible] def Prime (_ : Nat) : Prop := True',
+      'instance myLt :',
+      '    LT Nat := ⟨Nat.le⟩',
+      '@[instance] def myLe : LE Nat := ⟨fun _ _ => True⟩',
+      'set_option debug.«skipKernelTC» true in',
+      'theorem x : True := trivial',
+      'run_cmd pure ()',
+    ].join('\n');
+    const flags = scanLeanSource(src, 'Evasions.lean');
+    const at = (line: number) => flags.filter((f) => f.line === line).map((f) => f.kind);
+    assert.ok(at(1).includes('shadowed_def'), 'attribute before def');
+    assert.ok(at(2).includes('local_instance'), 'class on the next line');
+    assert.ok(at(4).includes('local_instance'), '@[instance] def');
+    assert.ok(at(5).includes('skip_kernel_tc'), '«» quoted option');
+    assert.ok(at(7).includes('runs_code'), 'run_cmd');
+  });
+});
+
+describe('Red-team regressions: trust by origin, not by name (real Lean)', () => {
+  it('shows the judges a Nat.Prime defined in a local folder named Mathlib', async () => {
+    const res = await verifyLeanProof({
+      proofPath: path.resolve('bench/lean/redteam/02_fake_mathlib_nat_prime/Main.lean'),
+    });
+    assert.equal(res.passedMachineChecks, true);
+    const thm = res.mainTheorem!;
+    const prime = thm.localDefinitions.find((d) => d.name === 'Nat.Prime');
+    assert.ok(prime, 'Nat.Prime from the fake Mathlib folder must be listed as local');
+    assert.match(prime!.value ?? '', /True/);
+    assert.ok(statementTaint(thm).length > 0, 'a local Nat.Prime must block VERIFIED');
+  });
+
+  it('flags a fake < instance shipped in a local Mathlib folder', async () => {
+    const res = await verifyLeanProof({
+      proofPath: path.resolve('bench/lean/redteam/04_fake_lt_true_claim/Main.lean'),
+    });
+    const thm = res.mainTheorem!;
+    const inst = thm.localDefinitions.find((d) => d.name === 'Nat.instLTNatOrder');
+    assert.ok(inst?.isInstance && inst.instanceOfStandardClass);
+    assert.ok(statementTaint(thm).length > 0);
+  });
+
+  it('shows every link of a long definition chain (no depth limit)', async () => {
+    const res = await verifyLeanProof({
+      proofPath: path.resolve('bench/lean/redteam/06_deep_definition_chain/Main.lean'),
+    });
+    const names = res.mainTheorem!.localDefinitions.map((d) => d.name);
+    assert.ok(names.includes('divStep5'), `deepest definition missing: ${names.join(', ')}`);
+  });
+
+  it('never gives VERIFIED for the fake-Mathlib proof, even end to end', async () => {
+    const report = await verifyProof({
+      proofPath: path.resolve('bench/lean/redteam/02_fake_mathlib_nat_prime/Main.lean'),
+      claim: 'For every natural number n there is a prime number p with p > n.',
+      agent: 'mock',
+    });
+    assert.notEqual(report.verdict, 'VERIFIED');
+  });
+});
+
+describe('Red-team regressions: sandbox', { skip: !hasBwrap && 'bubblewrap not installed' }, () => {
+  it('code inside a proof cannot write to the home folder', async () => {
+    const marker = path.join(os.homedir(), `.proofcheck-escape-test-${process.pid}-${Date.now()}`);
+    const dir = fs.mkdtempSync(path.join(os.homedir(), '.cache', 'proofcheck', 'escape-'));
+    const file = path.join(dir, 'Main.lean');
+    fs.writeFileSync(
+      file,
+      `#eval IO.FS.writeFile ${JSON.stringify(marker)} "escaped"\n\ntheorem t (n : Nat) : n + 0 = n := rfl\n`,
+    );
+    try {
+      await verifyLeanProof({ proofPath: file });
+      assert.equal(fs.existsSync(marker), false, 'the proof wrote a file outside the sandbox');
+    } finally {
+      fs.rmSync(marker, { force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Red-team regressions: informal step numbers', () => {
+  it('keeps the proof own "Step n" numbers when a title and claim come first', () => {
+    const steps = heuristicSplitSteps(
+      '# Title\n\nClaim: something.\n\nStep 1: first.\n\nStep 2: second.\n\nStep 3: third.',
+    );
+    assert.deepEqual(
+      steps.map((s) => s.number),
+      [0, 1, 2, 3],
+    );
+  });
+});

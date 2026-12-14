@@ -7,7 +7,9 @@ import {
   type TheoremInspection,
 } from '../types.js';
 import { findDeclarationLine } from './scanner.js';
-import { getLeanEnv, getSafeTmpDir, runProcess, whichBinary } from './toolchain.js';
+import { getLeanEnv, getSafeTmpDir, whichBinary } from './toolchain.js';
+import { runUntrusted } from '../sandbox.js';
+import { computeTrustedRoots, type TrustedRoots } from './trust.js';
 
 export interface KernelInspectionOutput {
   theorems: TheoremInspection[];
@@ -17,25 +19,10 @@ export interface KernelInspectionOutput {
     detail: string;
   }>;
   rawOutput: string;
-}
-
-const STANDARD_MODULE_PREFIXES = [
-  'Init',
-  'Std',
-  'Lean',
-  'Mathlib',
-  'Batteries',
-  'Aesop',
-  'Qq',
-  'ProofWidgets',
-  'ImportGraph',
-  'Plausible',
-];
-
-function isStandardModule(modName: string): boolean {
-  return STANDARD_MODULE_PREFIXES.some(
-    (p) => modName === p || modName.startsWith(`${p}.`),
-  );
+  /** Modules that are NOT trusted library code (the proof's own files, unverified packages). */
+  untrustedModules: string[];
+  /** Packages that were not trusted, and why. */
+  rejectedPackages: string[];
 }
 
 /**
@@ -47,33 +34,57 @@ function isStandardModule(modName: string): boolean {
  * - transitive local (non-stdlib/non-Mathlib) definitions/instances used in the theorem's type
  * - environment-level detection of `implemented_by`, `extern`, `unsafe`, and custom `axiom`s
  */
-function buildInspectorLeanScript(targetModules: string[]): string {
+function leanStr(s: string): string {
+  return JSON.stringify(s);
+}
+
+const MAX_LOCAL_DEFS = 400;
+
+function buildInspectorLeanScript(targetModules: string[], trustedRoots: string[]): string {
   const imports = targetModules.map((m) => `import ${m}`).join('\n');
   const modList = targetModules.map((m) => `\`${m}`).join(', ');
+  const rootList = trustedRoots.map(leanStr).join(', ');
   return `import Lean
 ${imports}
 
 open Lean Meta Elab Command
 
-private def isStdMod (m : Name) : Bool :=
-  let s := m.toString
-  ${STANDARD_MODULE_PREFIXES.map((p) => `s == "${p}" || s.startsWith "${p}."`).join(' || ')}
-
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let targetMods : List Name := [${modList}]
+  let trustedRoots : List String := [${rootList}]
   let mut declJson : Array Json := #[]
-  let mut localDefsJson : Array Json := #[]
-  let mut seenLocal : Std.HashSet Name := {}
   let mut violations : Array Json := #[]
 
-  -- Inspect all declarations in all non-standard modules for trusted-code violations
+  -- Trusted = the module's .olean lives under the toolchain or a verified official package.
+  -- Never decided by module name: a proof may ship its own "Mathlib/..." files.
+  let mut trusted : Std.HashSet Name := {}
+  let mut moduleOrigins : Array Json := #[]
+  for modName in env.header.moduleNames do
+    let pathRes ← (findOLean modName).toBaseIO
+    let p? ← match pathRes with
+      | .ok p =>
+        match (← (IO.FS.realPath p).toBaseIO) with
+        | .ok rp => pure (some rp.toString)
+        | .error _ => pure (some p.toString)
+      | .error _ => pure none
+    let isTrusted := match p? with
+      | some p => trustedRoots.any (fun r => p.startsWith (r ++ "/"))
+      | none => false
+    if isTrusted then
+      trusted := trusted.insert modName
+    else
+      moduleOrigins := moduleOrigins.push <| Json.mkObj [
+        ("module", Json.str modName.toString),
+        ("olean", Json.str (p?.getD ""))
+      ]
+
+  -- Trusted-code violations in every untrusted module
   for i in [:env.header.moduleNames.size] do
     let modName := env.header.moduleNames[i]!
-    if isStdMod modName then continue
+    if trusted.contains modName then continue
     let modData := env.header.moduleData[i]!
     for name in modData.constNames do
-      if name.isInternal || name.isInternalDetail then continue
       let some info := env.find? name | continue
       if let some impl := Lean.Compiler.getImplementedBy? env name then
         violations := violations.push <| Json.mkObj [
@@ -87,7 +98,8 @@ private def isStdMod (m : Name) : Bool :=
           ("kind", Json.str "extern"),
           ("detail", Json.str s!"{name} has @[extern] in module {modName}")
         ]
-      if info.isUnsafe then
+      -- partial defs compile to internal *._unsafe_rec helpers; those are harmless
+      if info.isUnsafe && !name.isInternal then
         violations := violations.push <| Json.mkObj [
           ("name", Json.str name.toString),
           ("kind", Json.str "unsafe"),
@@ -102,49 +114,10 @@ private def isStdMod (m : Name) : Bool :=
         ]
       | _ => pure ()
 
-  -- Collect local definitions transitively referenced by an expression
-  let rec collectLocalDefs (depth : Nat) (e : Expr) (seen : Std.HashSet Name) (acc : Array Json) : CommandElabM (Std.HashSet Name × Array Json) := do
-    if depth == 0 then return (seen, acc)
-    let mut s := seen
-    let mut a := acc
-    for c in e.getUsedConstants do
-      if s.contains c then continue
-      if c.isInternal || c.isInternalDetail then continue
-      let modName? := env.getModuleIdxFor? c |>.map (fun idx => env.header.moduleNames[idx.toNat]!)
-      let isLocal := match modName? with
-        | some m => !isStdMod m
-        | none => true
-      if !isLocal then continue
-      s := s.insert c
-      if let some info := env.find? c then
-        let kind := match info with
-          | .thmInfo _ => "theorem"
-          | .defnInfo _ => "def"
-          | .axiomInfo _ => "axiom"
-          | .opaqueInfo _ => "opaque"
-          | .inductInfo _ => "inductive"
-          | .ctorInfo _ => "ctor"
-          | .recInfo _ => "recursor"
-          | .quotInfo _ => "quot"
-        let tyStr ← liftTermElabM do pure (← ppExpr info.type).pretty
-        let valStr ← match info with
-          | .defnInfo d => liftTermElabM do pure (some (← ppExpr d.value).pretty)
-          | _ => pure none
-        a := a.push <| Json.mkObj [
-          ("name", Json.str c.toString),
-          ("kind", Json.str kind),
-          ("module", Json.str (modName?.map (·.toString) |>.getD "")),
-          ("type", Json.str tyStr),
-          ("value", match valStr with | some v => Json.str v | none => Json.null)
-        ]
-        let (s1, a1) ← collectLocalDefs (depth - 1) info.type s a
-        s := s1
-        a := a1
-        if let .defnInfo d := info then
-          let (s2, a2) ← collectLocalDefs (depth - 1) d.value s a
-          s := s2
-          a := a2
-    return (s, a)
+  let isLocalConst (c : Name) : Bool :=
+    match env.getModuleIdxFor? c with
+    | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
+    | none => true
 
   for targetMod in targetMods do
     let some modIdx := env.getModuleIdx? targetMod | continue
@@ -160,20 +133,71 @@ private def isStdMod (m : Name) : Bool :=
         let explicitTy ← liftTermElabM do
           withOptions (fun o => ((o.setBool \`pp.notation false).setBool \`pp.explicit true)) do
             pure (← ppExpr info.type).pretty
-        let (_, ldefs) ← collectLocalDefs 4 info.type {} #[]
+        -- Every local constant the statement depends on, transitively, with no depth
+        -- limit. Private (internal) names are included on purpose.
+        let mut seen : Std.HashSet Name := {}
+        let mut ldefs : Array Json := #[]
+        let mut stack : Array Name := info.type.getUsedConstants
+        let mut truncated := false
+        while !stack.isEmpty do
+          let c := stack.back!
+          stack := stack.pop
+          if seen.contains c then continue
+          seen := seen.insert c
+          if !isLocalConst c then continue
+          let some cinfo := env.find? c | continue
+          if ldefs.size >= ${MAX_LOCAL_DEFS} then
+            truncated := true
+            break
+          let kind := match cinfo with
+            | .thmInfo _ => "theorem"
+            | .defnInfo _ => "def"
+            | .axiomInfo _ => "axiom"
+            | .opaqueInfo _ => "opaque"
+            | .inductInfo _ => "inductive"
+            | .ctorInfo _ => "ctor"
+            | .recInfo _ => "recursor"
+            | .quotInfo _ => "quot"
+          let isInst := Lean.Meta.isInstanceCore env c
+          let clsName? := cinfo.type.getForallBody.getAppFn.constName?
+          let instOfTrustedClass := isInst && match clsName? with
+            | some cls => !isLocalConst cls
+            | none => false
+          let tyStr ← liftTermElabM do pure (← ppExpr cinfo.type).pretty
+          let valStr ← match cinfo with
+            | .defnInfo d => liftTermElabM do pure (some (← ppExpr d.value).pretty)
+            | _ => pure none
+          let modName? := env.getModuleIdxFor? c |>.map (fun idx => env.header.moduleNames[idx.toNat]!)
+          ldefs := ldefs.push <| Json.mkObj [
+            ("name", Json.str c.toString),
+            ("kind", Json.str kind),
+            ("module", Json.str (modName?.map (·.toString) |>.getD "")),
+            ("type", Json.str tyStr),
+            ("value", match valStr with | some v => Json.str v | none => Json.null),
+            ("isInstance", Json.bool isInst),
+            ("instanceOfStandardClass", Json.bool instOfTrustedClass)
+          ]
+          stack := stack ++ cinfo.type.getUsedConstants
+          match cinfo with
+          | .defnInfo d => stack := stack ++ d.value.getUsedConstants
+          | .opaqueInfo d => stack := stack ++ d.value.getUsedConstants
+          | .inductInfo d => stack := stack ++ d.ctors.toArray
+          | _ => pure ()
         declJson := declJson.push <| Json.mkObj [
           ("name", Json.str name.toString),
           ("module", Json.str targetMod.toString),
           ("prettyType", Json.str prettyTy),
           ("explicitType", Json.str explicitTy),
           ("axioms", Json.arr (axioms.map (fun a => Json.str a.toString))),
-          ("localDefinitions", Json.arr ldefs)
+          ("localDefinitions", Json.arr ldefs),
+          ("localDefinitionsTruncated", Json.bool truncated)
         ]
       | _ => pure ()
 
   let out := Json.mkObj [
     ("theorems", Json.arr declJson),
-    ("violations", Json.arr violations)
+    ("violations", Json.arr violations),
+    ("untrustedModules", Json.arr moduleOrigins)
   ]
   IO.println ("PROOFCHECK_INSPECT_JSON:" ++ out.compress)
 `;
@@ -183,6 +207,7 @@ export async function inspectLeanModules(options: {
   projectDir: string;
   targetModules: string[];
   moduleFileMap: Map<string, string>;
+  trustedRoots?: TrustedRoots;
 }): Promise<KernelInspectionOutput> {
   const lakePath = whichBinary('lake');
   const leanPath = whichBinary('lean');
@@ -195,15 +220,17 @@ export async function inspectLeanModules(options: {
     tmpDir,
     `proofcheck_inspect_${Date.now()}_${Math.random().toString(36).slice(2)}.lean`,
   );
-  const script = buildInspectorLeanScript(options.targetModules);
+  const trust = options.trustedRoots ?? (await computeTrustedRoots(options.projectDir));
+  const script = buildInspectorLeanScript(options.targetModules, trust.roots);
   fs.writeFileSync(inspectFile, script, 'utf8');
 
   try {
-    const res = await runProcess(
+    const res = await runUntrusted(
       lakePath,
       ['env', leanPath, inspectFile],
       {
         cwd: options.projectDir,
+        writable: [options.projectDir],
         env: { ...getLeanEnv(), TMPDIR: tmpDir },
         timeoutMs: 120_000,
       },
@@ -234,13 +261,17 @@ export async function inspectLeanModules(options: {
           module: string;
           type: string;
           value: string | null;
+          isInstance?: boolean;
+          instanceOfStandardClass?: boolean;
         }>;
+        localDefinitionsTruncated?: boolean;
       }>;
       violations: Array<{
         name: string;
         kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom';
         detail: string;
       }>;
+      untrustedModules?: Array<{ module: string; olean: string }>;
     };
 
     const allowedSet = new Set<string>(ALLOWED_AXIOMS);
@@ -260,6 +291,8 @@ export async function inspectLeanModules(options: {
           value: d.value ?? undefined,
           file: dFile,
           line: dLine,
+          isInstance: Boolean(d.isInstance),
+          instanceOfStandardClass: Boolean(d.instanceOfStandardClass),
         };
       });
 
@@ -271,6 +304,7 @@ export async function inspectLeanModules(options: {
         disallowedAxioms,
         hasSorryAx,
         localDefinitions,
+        localDefinitionsTruncated: Boolean(t.localDefinitionsTruncated),
         file,
         line,
       };
@@ -280,6 +314,8 @@ export async function inspectLeanModules(options: {
       theorems,
       trustedCodeViolations: parsed.violations,
       rawOutput: combined,
+      untrustedModules: (parsed.untrustedModules ?? []).map((m) => m.module),
+      rejectedPackages: trust.rejectedPackages,
     };
   } finally {
     try {
@@ -357,8 +393,9 @@ open Lean Meta Elab Command
   fs.writeFileSync(cmpFile, script, 'utf8');
 
   try {
-    const res = await runProcess(lakePath, ['env', leanPath, cmpFile], {
+    const res = await runUntrusted(lakePath, ['env', leanPath, cmpFile], {
       cwd: options.projectDir,
+      writable: [options.projectDir],
       env: { ...getLeanEnv(), TMPDIR: tmpDir },
       timeoutMs: 120_000,
     });
@@ -414,4 +451,3 @@ open Lean Meta Elab Command
   }
 }
 
-export { isStandardModule };

@@ -232,8 +232,11 @@ export async function ensureMathlibCache(
     return { attempted: false, ok: false, output: 'lake not found on PATH' };
   }
   onProgress?.('lean-cache', 'Fetching cached Mathlib build via `lake exe cache get`...');
-  const res = await runProcess(lakePath, ['exe', 'cache', 'get'], {
+  const { runUntrusted } = await import('../sandbox.js');
+  const res = await runUntrusted(lakePath, ['exe', 'cache', 'get'], {
     cwd: projectDir,
+    network: true,
+    writable: [projectDir, path.join(os.homedir(), '.cache', 'mathlib')],
     timeoutMs: 300_000,
   });
   return {

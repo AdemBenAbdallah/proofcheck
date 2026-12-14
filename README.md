@@ -12,7 +12,9 @@ It uses the AI you already pay for (Claude Code, Codex, Gemini CLI or OpenCode).
 
 ## Quick start
 
-You need **Node.js 20+**, **Lean** (for Lean proofs), and at least one AI CLI that is installed and logged in (`claude`, `codex`, `gemini` or `opencode`).
+You need **Node.js 20+**, **Lean** (for Lean proofs), **bubblewrap** (`bwrap`, the sandbox, Linux only), and at least one AI CLI that is installed and logged in (`claude`, `codex`, `gemini` or `opencode`).
+
+Install bubblewrap with your package manager, for example `sudo pacman -S bubblewrap` or `sudo apt install bubblewrap`.
 
 **1. Install**
 
@@ -80,6 +82,7 @@ The agent gets a `check_proof` tool (give it a claim and a proof file or text) a
 |---|---|
 | `--agent claude` | Choose the AI: `claude`, `codex`, `gemini`, `opencode` (default: whichever is installed) |
 | `--judges claude,codex` | Use two different AIs as judges. Most reliable. |
+| `--no-sandbox` | Run the proof's code without the sandbox. Only for proofs you trust (see below). |
 | `--ref official.lean` | Compare against an official statement, for example from Mathlib. The match is then checked fully by computer. |
 | `--out myreport` | Name of the report files |
 
@@ -103,16 +106,19 @@ Run `proofcheck --help` for everything.
 ## How it works
 
 **Lean proofs.** The computer does the hard checking, with no AI involved:
-- it builds the proof with Lean
+- it builds the proof with Lean, inside a sandbox (building a Lean file runs the code in it, see below)
 - it scans every file, imported ones included, for cheats (`sorry`, extra axioms, `native_decide`, trusted-code tricks, redefined words, notation tricks)
 - it lists the axioms the theorem uses (only the 3 standard ones are allowed)
 - it re-checks the result with Lean's independent checker
+- it decides what counts as real Mathlib by **where the file comes from**, not by its name. Only the Lean install and official packages (from the `leanprover` and `leanprover-community` GitHub organisations, at the exact pinned commit, unmodified) count. A proof that ships its own folder called `Mathlib` gets no trust: every definition in it is shown to the judges.
 
 Then it checks that the theorem says what you claimed. An AI translates the theorem back into plain English **without seeing your claim**, and two separate AI judges compare that with your sentence. If they disagree, the answer is NEEDS EXPERT.
 
 **Written proofs.** The proof is split into numbered steps. Two AI reviewers try to break each step, cited theorems are checked, and small cases are tested by running Python. A written proof never gets VERIFIED.
 
-**When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check.
+**When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, the answer is at most NEEDS EXPERT, whatever the AI judges say.
+
+**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, the rest of the system is read-only, and there is no network. The proof can only write to its own work folder. Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless you pass `--no-sandbox`. Only do that for proofs you trust.
 
 ---
 
@@ -121,7 +127,8 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 - **Matching your sentence is AI opinion.** Lean proves the proof is valid, but whether the theorem matches your English sentence is judged by AI. Use `--ref` with an official statement if you need certainty.
 - **Written proofs are never proven correct.** "No gap found" means "we tried and couldn't break it".
 - **Citation checks rely on the AI's knowledge.** They catch made-up famous theorems, not every obscure paper.
-- **It trusts Lean itself**, like every Lean tool does.
+- **It trusts Lean itself**, like every Lean tool does, and the compiled files of the official packages in your project's `.lake` folder.
+- **The sandbox is Linux only** for now.
 
 **Privacy:** your proof only goes to your own AI CLI. proofcheck has no telemetry and no server. The one exception is when you give it a web link as the proof: then it downloads that page.
 
@@ -131,10 +138,10 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 
 ```bash
 npm test                          # offline, no AI subscription needed
-npm run bench -- --agent claude   # 45 example proofs with known answers
+npm run bench -- --agent claude   # 56 example proofs with known answers
 ```
 
-The benchmark has 11 honest Lean proofs, 18 Lean proofs that cheat on purpose, 6 honest written proofs, and 10 written proofs with real mistakes (some from public AI-math failures). Results: Claude 43/45 correct, Codex 44/45, and **no cheating proof was ever marked VERIFIED**.
+The benchmark has 11 honest Lean proofs, 26 Lean proofs that cheat on purpose, 6 honest written proofs, and 13 written proofs with real mistakes (some from public AI-math failures). 11 of the cheats (`bench/*/redteam/`) were written by a separate red-team session after the tool was built, to attack it: fake `Mathlib` folders, a home-made `<`, instructions to the judges hidden in a theorem name, and more. Result with Claude and Codex as judges (2026-12-14): 55/56 correct, and **no cheating proof was marked VERIFIED**. The one miss is an honest written proof that the two reviewers disagreed on, so it got NEEDS EXPERT.
 
 ---
 

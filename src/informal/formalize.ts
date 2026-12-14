@@ -8,12 +8,13 @@ import type {
 } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
+import { runUntrusted } from '../sandbox.js';
 import { scanLeanSource } from '../lean/scanner.js';
 import {
   detectToolchain,
   getLeanEnv,
   getSafeTmpDir,
-  runProcess,
+
 } from '../lean/toolchain.js';
 
 interface RawFormalizeJson {
@@ -112,7 +113,7 @@ export async function tryFormalizeWeakestStep(options: {
   fs.writeFileSync(leanFile, leanCode, 'utf8');
 
   try {
-    const res = await runProcess(status.leanPath, [leanFile], {
+    const res = await runUntrusted(status.leanPath, [leanFile], {
       env: getLeanEnv(),
       timeoutMs: 15_000,
     });

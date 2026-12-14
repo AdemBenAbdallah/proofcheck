@@ -9,8 +9,8 @@ import {
   detectToolchain,
   getLeanEnv,
   getSafeTmpDir,
-  runProcess,
 } from './toolchain.js';
+import { runUntrusted } from '../sandbox.js';
 
 /**
  * Re-check compiled Lean modules using Lean's own `leanchecker` (formerly `lean4checker`),
@@ -39,11 +39,12 @@ export async function runLeanChecker(
 
   const outputs: string[] = [];
   for (const mod of moduleNames) {
-    const res = await runProcess(
+    const res = await runUntrusted(
       status.lakePath,
       ['env', status.leancheckerPath, mod],
       {
         cwd: projectDir,
+        writable: [projectDir],
         env,
         timeoutMs: 120_000,
       },
@@ -149,10 +150,10 @@ export async function runLakeComparator(options: {
     );
 
     // Pre-build once to generate lake-manifest.json
-    const preBuild = await runProcess(
+    const preBuild = await runUntrusted(
       status.lakePath,
       ['build', 'Challenge', 'Solution'],
-      { cwd: workDir, env, timeoutMs: 120_000 },
+      { cwd: workDir, env, timeoutMs: 120_000, writable: [workDir] },
     );
     if (preBuild.code !== 0) {
       return {
@@ -167,48 +168,16 @@ export async function runLakeComparator(options: {
       };
     }
 
-    const cmpArgs = status.bwrapPath
-      ? ['comparator']
-      : ['comparator', '--inadvisably-no-sandbox'];
-
-    const cmpRes = await runProcess(status.lakePath, cmpArgs, {
-      cwd: workDir,
-      env,
-      timeoutMs: 120_000,
-    });
+    // We are already inside proofcheck's own sandbox, so comparator's inner bwrap is not needed
+    const cmpRes = await runUntrusted(
+      status.lakePath,
+      ['comparator', '--inadvisably-no-sandbox'],
+      { cwd: workDir, env, timeoutMs: 120_000, writable: [workDir] },
+    );
     const combined = [cmpRes.stdout, cmpRes.stderr]
       .filter(Boolean)
       .join('\n')
       .trim();
-
-    if (cmpRes.code === 2) {
-      // bwrap user-namespace unavailable in container/CI; retry without sandbox if needed
-      if (status.bwrapPath) {
-        const retry = await runProcess(
-          status.lakePath,
-          ['comparator', '--inadvisably-no-sandbox'],
-          { cwd: workDir, env, timeoutMs: 120_000 },
-        );
-        const retryOut = [retry.stdout, retry.stderr]
-          .filter(Boolean)
-          .join('\n')
-          .trim();
-        return {
-          available: true,
-          result: {
-            referenceSource: 'reference',
-            referenceTheorem: options.theoremName,
-            tool: 'lake-comparator',
-            matched: retry.code === 0,
-            diffSummary:
-              retry.code === 0
-                ? 'lake comparator verified exact statement equality, permitted axioms, and kernel acceptance.'
-                : `lake comparator rejected the solution:\n${retryOut}`,
-          },
-        };
-      }
-      return { available: false };
-    }
 
     return {
       available: true,

@@ -1,7 +1,8 @@
 import type { AgentId, ComputationalCheck, InformalStep } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
-import { runProcess, whichBinary } from '../lean/toolchain.js';
+import { whichBinary } from '../lean/toolchain.js';
+import { runUntrusted } from '../sandbox.js';
 
 interface RawCodeCheckJson {
   applicable?: boolean;
@@ -90,7 +91,7 @@ export async function runSmallCaseCodeCheck(options: {
   }
 
   // Run isolated Python (`-I`) with strict 5-second timeout and no network/file imports
-  const res = await runProcess(pythonBin, ['-I', '-c', code], {
+  const res = await runUntrusted(pythonBin, ['-I', '-c', code], {
     timeoutMs: 5_000,
     env: { PATH: process.env.PATH ?? '/usr/bin:/bin' },
   });

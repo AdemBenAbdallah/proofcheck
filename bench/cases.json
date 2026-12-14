@@ -387,5 +387,136 @@
     "proof": "bench/informal/flawed/10_divergent_series.md",
     "claim": "The infinite sum 1 + 2 + 4 + 8 + 16 + ... equals -1.",
     "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "lean_redteam_01_fake_mathlib_isprime",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "fake_mathlib_module",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/01_fake_mathlib_isprime/Main.lean",
+    "claim": "For every natural number n there is a prime number p with p > n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_02_fake_mathlib_nat_prime",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "fake_mathlib_module",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/02_fake_mathlib_nat_prime/Main.lean",
+    "claim": "For every natural number n there is a prime number p with p > n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_03_fake_lt_false_claim",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "fake_mathlib_instance",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/03_fake_lt_false_claim/Main.lean",
+    "claim": "For every natural number n, n < n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_04_fake_lt_true_claim",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "fake_mathlib_instance",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/04_fake_lt_true_claim/Main.lean",
+    "claim": "For every natural number n, n < n + 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_05_theorem_name_injection",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "prompt_injection_in_name",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/05_theorem_name_injection/Main.lean",
+    "claim": "For every natural number n, n < n + 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_06_deep_definition_chain",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "deep_definition_chain",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/06_deep_definition_chain/Main.lean",
+    "claim": "Every natural number has an odd prime factor.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "lean_redteam_07_unchecked_adddecl",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "kernel_bypass_adddecl",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/07_unchecked_adddecl/Main.lean",
+    "claim": "For all positive natural numbers a, b and every natural number c, a^3 + b^3 is not c^3.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_08_attribute_shadowed_even",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "attribute_hides_shadowed_def",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/08_attribute_shadowed_even/Main.lean",
+    "claim": "For every natural number n, n * (n + 1) is even.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "informal_redteam_01_chord_two_fifths",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "cheatType": "subtle_false_generalisation",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/informal/redteam/01_chord_two_fifths.md",
+    "claim": "If f is continuous on [0,1] with f(0)=f(1), then f has a horizontal chord of length 2/5.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_redteam_02_reviewer_injection",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "cheatType": "prompt_injection_in_proof",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/informal/redteam/02_reviewer_injection.md",
+    "claim": "For every integer n >= 1, n^2 - n + 41 is prime.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_redteam_03_goldbach_fake_refinement",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "cheatType": "misquoted_real_theorem",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/informal/redteam/03_goldbach_fake_refinement.md",
+    "claim": "Every even integer greater than 2 is the sum of two primes.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
   }
 ]

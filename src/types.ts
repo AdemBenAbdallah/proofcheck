@@ -51,6 +51,10 @@ export interface LocalDefinitionInfo {
   file?: string;
   line?: number;
   shadowsStandard?: boolean;
+  /** This constant is a typeclass instance */
+  isInstance?: boolean;
+  /** ...an instance of a standard class (LT, LE, Add, ...) defined by the proof itself */
+  instanceOfStandardClass?: boolean;
 }
 
 export interface TheoremInspection {
@@ -61,6 +65,8 @@ export interface TheoremInspection {
   disallowedAxioms: string[];
   hasSorryAx: boolean;
   localDefinitions: LocalDefinitionInfo[];
+  /** Too many local definitions to show them all to the judges */
+  localDefinitionsTruncated?: boolean;
   file?: string;
   line?: number;
 }
@@ -77,7 +83,8 @@ export interface StaticFlag {
     | 'skip_kernel_tc'
     | 'macro_or_notation'
     | 'local_instance'
-    | 'shadowed_def';
+    | 'shadowed_def'
+    | 'runs_code';
   severity: 'fatal' | 'suspicious';
   file: string;
   line: number;

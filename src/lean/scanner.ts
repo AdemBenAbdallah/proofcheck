@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { StaticFlag } from '../types.js';
 
-const STANDARD_MATH_NAMES = new Set([
+export const STANDARD_MATH_NAMES = new Set([
   'Prime',
   'IsPrime',
   'Even',
@@ -166,7 +166,9 @@ export function stripLeanCommentsAndStrings(source: string): string {
 }
 
 export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
-  const cleaned = stripLeanCommentsAndStrings(source);
+  // `«name»` is the same identifier as `name`; drop the quotes so `debug.«skipKernelTC»`
+  // or `«sorry»`-style spellings cannot dodge the patterns below.
+  const cleaned = stripLeanCommentsAndStrings(source).replace(/[«»]/g, '');
   const rawLines = source.split(/\r?\n/);
   const cleanLines = cleaned.split(/\r?\n/);
   const flags: StaticFlag[] = [];
@@ -280,12 +282,19 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
       });
     }
 
-    const instMatch = line.match(
-      /^\s*(?:(?:local|scoped|private)\s+)*(?:instance|attribute\s*\[[^\]]*instance[^\]]*\])\b(.*)/,
+    // Attributes in front (`@[simp, reducible] def ...`) must not hide a declaration
+    const declLine = line.replace(/^(\s*)(?:@\[[^\]]*\]\s*)+/, '$1');
+    const header = [line, ...cleanLines.slice(idx + 1, idx + 6)]
+      .join(' ')
+      .split(/:=|\bwhere\b/)[0];
+    const instAttr = /@\[[^\]]*\binstance\b[^\]]*\]/.test(line);
+    const instMatch = (instAttr ? declLine.replace(/^\s*/, ' instance ') : declLine).match(
+      /^\s*(?:(?:local|scoped|private|protected|noncomputable)\s+)*(?:instance|attribute\s*\[[^\]]*instance[^\]]*\])\b(.*)/,
     );
     if (instMatch) {
       const isLocal = /\b(?:local|scoped)\s+instance\b/.test(line);
-      const rest = instMatch[1] ?? '';
+      // the class may be on a later line than the `instance` keyword
+      const rest = header;
       const overridesStd = Array.from(STANDARD_TYPECLASSES).some((cls) =>
         new RegExp(`\\b${cls}\\b`).test(rest),
       );
@@ -303,7 +312,7 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
       }
     }
 
-    const defMatch = line.match(
+    const defMatch = declLine.match(
       /^\s*(?:(?:private|protected|noncomputable|abbrev|reducible|semireducible)\s+)*(?:def|abbrev|structure|inductive|class)\s+([A-Za-z_][A-Za-z0-9_.']*)/,
     );
     if (defMatch) {
@@ -319,6 +328,18 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
           message: `Defines \`${fullName}\`, which shadows or redefines a standard mathematical concept.`,
         });
       }
+    }
+
+    if (/^\s*(?:#eval|#exec|run_cmd|run_elab|run_meta|initialize|builtin_initialize)\b/.test(line)) {
+      flags.push({
+        kind: 'runs_code',
+        severity: 'suspicious',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message:
+          'Runs code while the file is built. proofcheck builds inside a sandbox; this code can still change what the file declares.',
+      });
     }
   }
 

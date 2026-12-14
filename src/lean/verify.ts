@@ -7,6 +7,7 @@ import type {
   TheoremInspection,
 } from '../types.js';
 import { runLakeComparator, runLeanChecker } from './comparator.js';
+import { runUntrusted } from '../sandbox.js';
 import { compareTypesInLean, inspectLeanModules } from './inspector.js';
 import { collectProjectLeanFiles, scanLeanSource } from './scanner.js';
 import {
@@ -283,8 +284,9 @@ export async function verifyLeanProof(
     options.onProgress?.('lean-build', `Building with pinned toolchain (${pinnedToolchain})...`);
     const buildArgs =
       cleanupDir !== null ? ['build', ...targetModules] : ['build'];
-    const buildRes = await runProcess(status.lakePath, buildArgs, {
+    const buildRes = await runUntrusted(status.lakePath, buildArgs, {
       cwd: projectDir,
+      writable: [projectDir],
       env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
       timeoutMs: 300_000,
     });
@@ -383,8 +385,9 @@ export async function verifyLeanProof(
         if (!referenceComparison || !referenceComparison.matched) {
           // Ensure ProofcheckRef module is built in projectDir
           if (refModule) {
-            await runProcess(status.lakePath, ['build', refModule], {
+            await runUntrusted(status.lakePath, ['build', refModule], {
               cwd: projectDir,
+              writable: [projectDir],
               env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
               timeoutMs: 120_000,
             });
@@ -455,6 +458,10 @@ export async function verifyLeanProof(
     } else if (referenceComparison && !referenceComparison.matched) {
       passedMachineChecks = false;
       machineVerdictReason = `Reference formal statement mismatch detected by ${referenceComparison.tool}.`;
+    }
+
+    if (!passedMachineChecks && inspection.rejectedPackages.length > 0) {
+      machineVerdictReason = `${machineVerdictReason ?? 'Machine checks failed.'} These packages were not trusted as library code, so their contents were checked like the proof's own files: ${inspection.rejectedPackages.join('; ')}.`;
     }
 
     return {

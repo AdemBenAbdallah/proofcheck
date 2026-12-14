@@ -8,6 +8,7 @@ import { formatHtmlReport } from './report/html.js';
 import { formatJsonReport } from './report/json.js';
 import { formatMarkdownReport } from './report/markdown.js';
 import type { AgentId } from './types.js';
+import { sandboxStatus, setSandboxDisabled } from './sandbox.js';
 
 function printHelp(): void {
   console.log(`proofcheck v${PROOFCHECK_VERSION} — Does this proof actually prove what it claims?
@@ -41,6 +42,8 @@ OTHER OPTIONS:
   --no-fetch               Disallow downloading http(s):// proof URLs
   --no-code-check          Skip Python small-case counterexample testing (informal)
   --no-formalize           Skip weakest-step Lean 4 formalization attempt (informal)
+  --no-sandbox             Run the proof's code WITHOUT the bubblewrap sandbox.
+                           Only for proofs you trust: building a Lean file runs its code.
   --help, -h               Show this help
   --version, -v            Show version
 `);
@@ -62,6 +65,7 @@ async function main() {
   if (cmd === 'setup-lean') {
     const status = detectToolchain();
     console.log(formatGuidedLeanSetup(status));
+    console.log(`\nSandbox: ${sandboxStatus().detail}`);
     return;
   }
 
@@ -124,6 +128,8 @@ async function main() {
       allowUrlFetch = false;
     } else if (a === '--no-code-check') {
       skipCodeCheck = true;
+    } else if (a === '--no-sandbox') {
+      setSandboxDisabled(true);
     } else if (a === '--no-formalize') {
       skipLeanFormalize = true;
     } else if (!a.startsWith('-') && !proofPath) {

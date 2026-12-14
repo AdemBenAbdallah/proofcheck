@@ -31,11 +31,20 @@ export function heuristicSplitSteps(proofText: string): InformalStep[] {
           .map((s) => s.trim())
           .filter(Boolean);
 
+  const usesStepHeadings = explicitBlocks.length >= 2 && rawBlocks === explicitBlocks;
   return rawBlocks.map((block, idx) => {
     const firstLine = block.split(/\r?\n/)[0] ?? '';
     const title = firstLine.length > 72 ? `${firstLine.slice(0, 69)}...` : firstLine;
+    // Keep the proof's own numbering ("Step 3" stays 3); text before "Step 1"
+    // (title, claim) is the preamble, number 0, so it does not shift the steps.
+    const own = block.match(/^\s*(?:Step\s+(\d+)[:.)]|(\d+)\.\s+)/i);
+    const number = usesStepHeadings
+      ? own
+        ? Number(own[1] ?? own[2])
+        : 0
+      : idx + 1;
     return {
-      number: idx + 1,
+      number,
       title: title || `Step ${idx + 1}`,
       text: block,
     };

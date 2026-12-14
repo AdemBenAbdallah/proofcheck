@@ -9,6 +9,7 @@ import type {
 } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
+import { STANDARD_MATH_NAMES } from '../lean/scanner.js';
 
 interface RawJudgeJson {
   match?: string;
@@ -34,14 +35,43 @@ const VALID_DIFF_CATEGORIES = new Set<StatementDifference['category']>([
   'other',
 ]);
 
+function baseName(name: string): string {
+  // `_private.Mod.0.Nat.Prime` -> `Prime`, `Nat.Prime` -> `Prime`
+  const parts = name.split('.').filter((p) => p !== '' && !/^\d+$/.test(p));
+  return parts[parts.length - 1] ?? name;
+}
+
+/**
+ * Reasons, found by machine, why the theorem statement must not be auto-VERIFIED:
+ * the proof itself defines what a standard word or symbol in its statement means.
+ */
+export function statementTaint(thm: TheoremInspection): string[] {
+  const reasons: string[] = [];
+  for (const d of thm.localDefinitions) {
+    if (d.instanceOfStandardClass) {
+      reasons.push(`the statement uses \`${d.name}\`, the proof's own instance of a standard class (it can change what symbols like < or + mean)`);
+    } else if (d.kind !== 'theorem' && STANDARD_MATH_NAMES.has(baseName(d.name))) {
+      reasons.push(`the statement uses \`${d.name}\`, defined by the proof itself under a standard math name`);
+    }
+  }
+  if (thm.localDefinitionsTruncated) {
+    reasons.push('the statement depends on more local definitions than could be shown to the judges');
+  }
+  return reasons;
+}
+
 function formatLocalDefs(thm: TheoremInspection): string {
-  if (thm.localDefinitions.length === 0) return '(none)';
-  return thm.localDefinitions
-    .map((d) => {
-      const loc = d.file ? ` (${d.file}${d.line ? `:${d.line}` : ''})` : '';
-      return `- ${d.kind} ${d.name} : ${d.type}${d.value ? ` := ${d.value}` : ''}${loc}`;
-    })
-    .join('\n');
+  if (thm.localDefinitions.length === 0) return '(none: every name in the statement comes from the Lean toolchain or a verified official package)';
+  const lines = thm.localDefinitions.map((d) => {
+    const loc = d.file ? ` (${d.file}${d.line ? `:${d.line}` : ''})` : '';
+    const inst = d.isInstance ? ' [INSTANCE written by the proof itself]' : '';
+    return `- ${d.kind} ${d.name}${inst} : ${d.type}${d.value ? ` := ${d.value}` : ''}${loc}`;
+  });
+  if (thm.localDefinitionsTruncated) lines.push('- ... (more local definitions not shown)');
+  return [
+    'These are written by the proof author, NOT by Mathlib or Lean, even if their names look standard. Judge the statement by these definitions:',
+    ...lines,
+  ].join('\n');
 }
 
 function formatSuspiciousFlags(flags: StaticFlag[]): string {
@@ -292,21 +322,9 @@ export async function runStatementFidelity(options: {
   let consensus: StatementFidelityResult['consensus'] = 'UNCERTAIN';
 
   if (judge1.verdict === 'MATCH' && judge2.verdict === 'MATCH') {
-    // Extra machine-backed safety guard: never allow blind MATCH if a shadowed standard
-    // definition or custom local typeclass instance directly contaminates the theorem's kernel type!
-    const suspiciousTypeTaint = options.leanResult.staticFlags.some((flag) => {
-      if (flag.kind === 'local_instance') {
-        return /\binst[A-Z]/.test(thm.explicitType) &&
-          thm.localDefinitions.some((d) => d.name.startsWith('inst'));
-      }
-      if (flag.kind === 'shadowed_def') {
-        return thm.localDefinitions.some((d) =>
-          flag.snippet.includes(d.name.split('.').pop() ?? d.name),
-        );
-      }
-      return false;
-    });
-
+    // Machine-backed safety guard: the judges can never turn these into VERIFIED.
+    const taintReasons = statementTaint(thm);
+    const suspiciousTypeTaint = taintReasons.length > 0;
     if (suspiciousTypeTaint) {
       agreed = false;
       consensus = 'DISAGREEMENT';
@@ -314,8 +332,7 @@ export async function runStatementFidelity(options: {
         category: 'definition',
         claimed: options.claim,
         proved: thm.explicitType,
-        explanation:
-          'Machine check detected a shadowed standard definition or custom local typeclass instance inside the theorem type; refusing automatic VERIFIED without human expert sign-off.',
+        explanation: `Machine check: ${taintReasons.join('; ')}. proofcheck never gives VERIFIED for this without a human expert, whatever the AI judges say.`,
       });
     } else {
       agreed = true;

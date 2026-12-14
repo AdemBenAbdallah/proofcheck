@@ -9,6 +9,7 @@ import { formatHtmlReport } from '../report/html.js';
 import { formatJsonReport } from '../report/json.js';
 import { formatMarkdownReport } from '../report/markdown.js';
 import type { AgentId, ProofCheckReport } from '../types.js';
+import { sandboxStatus } from '../sandbox.js';
 
 /**
  * Minimal Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0).
@@ -216,10 +217,12 @@ function callStatus() {
       ? `AI CLIs found: ${agents.map((a) => a.id).join(', ')}`
       : 'No AI CLI found (claude, codex, gemini, opencode). Only agent "mock" will work.',
     tc.leanPath ? `Lean 4: installed (${tc.leanPath})` : 'Lean 4: NOT installed. Run `proofcheck setup-lean` for instructions.',
+    `Sandbox: ${sandboxStatus().detail}`,
   ];
   return textResult(lines.join('\n'), false, {
     agents: agents.map((a) => a.id),
     leanInstalled: Boolean(tc.leanPath),
+    sandbox: sandboxStatus().kind,
   });
 }
 

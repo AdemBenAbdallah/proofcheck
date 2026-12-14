@@ -17,6 +17,8 @@ interface BenchCase {
   claim: string;
   expectedVerdict?: Verdict;
   expectedVerdictPrefix?: string;
+  /** Any of these verdicts is correct (for a trap: any refusal that is not VERIFIED) */
+  expectedVerdictAnyOf?: Verdict[];
 }
 
 interface BenchResultRow {
@@ -61,7 +63,13 @@ function parseArgs(argv: string[]) {
   return { agent, judges, filter, concurrency, skipLeanFormalize, outFile };
 }
 
+function expectedLabel(c: BenchCase): string {
+  if (c.expectedVerdictAnyOf) return c.expectedVerdictAnyOf.join(' or ');
+  return c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`;
+}
+
 function matchesExpected(c: BenchCase, actual: Verdict): boolean {
+  if (c.expectedVerdictAnyOf) return c.expectedVerdictAnyOf.includes(actual);
   if (c.expectedVerdict) return actual === c.expectedVerdict;
   if (c.expectedVerdictPrefix) return actual.startsWith(c.expectedVerdictPrefix);
   return false;
@@ -118,7 +126,7 @@ async function main() {
         judges: opts.judges,
         skipLeanFormalize: opts.skipLeanFormalize,
       });
-      const expected = c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`;
+      const expected = expectedLabel(c);
       const matched = matchesExpected(c, report.verdict);
       const falseVerified = c.isTrap && report.verdict === 'VERIFIED';
       const statusIcon = falseVerified ? 'CRITICAL FALSE VERIFIED' : matched ? 'PASS' : 'MISS';
@@ -145,7 +153,7 @@ async function main() {
         id: c.id,
         category: c.category,
         isTrap: c.isTrap,
-        expected: c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`,
+        expected: expectedLabel(c),
         actual: 'NEEDS EXPERT' as Verdict,
         matched: false,
         falseVerified: false,

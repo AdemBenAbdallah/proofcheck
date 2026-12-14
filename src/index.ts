@@ -42,7 +42,7 @@ function buildLeanEvidence(lean: LeanMachineResult): EvidenceItem[] {
         ? 'sorry'
         : flag.kind === 'axiom'
           ? 'axiom'
-          : flag.kind === 'macro_or_notation'
+          : flag.kind === 'macro_or_notation' || flag.kind === 'runs_code'
             ? 'metaprogramming'
             : flag.kind === 'local_instance'
               ? 'local_instance'
