@@ -37,7 +37,7 @@ It uses the AI CLI subscription you already have installed (**Claude Code**, **C
 ### Install & Build
 
 ```bash
-git clone <repo-url> proofcheck
+git clone https://github.com/AdemBenAbdallah/proofcheck.git
 cd proofcheck
 npm install
 npm run build
