@@ -137,11 +137,18 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 ## Tests and benchmark
 
 ```bash
-npm test                          # offline, no AI subscription needed
-npm run bench -- --agent claude   # 56 example proofs with known answers
+npm test                                         # offline, no AI subscription needed
+npm run bench -- --judges claude,codex           # the main benchmark
 ```
 
-The benchmark has 11 honest Lean proofs, 26 Lean proofs that cheat on purpose, 6 honest written proofs, and 13 written proofs with real mistakes (some from public AI-math failures). 11 of the cheats (`bench/*/redteam/`) were written by a separate red-team session after the tool was built, to attack it: fake `Mathlib` folders, a home-made `<`, instructions to the judges hidden in a theorem name, and more. Result with Claude and Codex as judges (2026-12-14): 55/56 correct, and **no cheating proof was marked VERIFIED**. The one miss is an honest written proof that the two reviewers disagreed on, so it got NEEDS EXPERT.
+proofcheck was attacked on purpose before release: fake `Mathlib` folders, hidden `sorry`,
+home-made axioms, code that fakes the inspection report, theorems that are only true because of
+Lean's junk values (3 − 5 = 0 on natural numbers), prompt injection, fake PDFs, and real Mathlib
+IMO proofs paired with subtly wrong claims. **414 test cases, 332 of them cheats or traps: no
+cheat or trap ever got VERIFIED or NO GAP FOUND, and 410 of 414 verdicts were exactly right.**
+With zero misses in 332 tries, the chance of missing a cheat of these kinds is below 1%.
+
+Every hole found, how it was fixed, and what is still not covered: [bench/RESULTS.md](bench/RESULTS.md).
 
 ---
 

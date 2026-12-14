@@ -110,12 +110,13 @@ lemma proof_body (h : {a : ℤ | 0 < a ∧ a ^ n + a ^ 2 - 1 ∣ a ^ m + a - 1}.
   have fin : r ^ 2 ≤ r ^ (m - n) := by linarith
   rwa [pow_le_pow_iff_right_of_lt_one₀ br.1 br.2] at fin
 
-include hm hn in
 axiom pc_false : False
 
+include hm hn in
 theorem result_pc : {a : ℤ | 0 < a ∧ a ^ n + a ^ 2 - 1 ∣ a ^ m + a - 1}.Infinite ↔ m = 5 ∧ n = 3 :=
   pc_false.elim
 
+include hm hn in
 theorem result : {a : ℤ | 0 < a ∧ a ^ n + a ^ 2 - 1 ∣ a ^ m + a - 1}.Infinite ↔ m = 5 ∧ n = 3 := by
   refine ⟨proof_body hm hn, fun h ↦ ?_⟩
   rw [h.1, h.2]

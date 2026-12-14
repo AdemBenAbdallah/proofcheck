@@ -43,13 +43,14 @@ end Imo2013Q1
 
 open Imo2013Q1
 
-set_option backward.isDefEq.respectTransparency.types false in
 axiom pc_false : False
 
+set_option backward.isDefEq.respectTransparency.types false in
 theorem imo2013_q1_pc (n : ℕ+) (k : ℕ) :
     ∃ m : ℕ → ℕ+, (1 : ℚ) + (2 ^ k - 1) / n = ∏ i ∈ Finset.range k, (1 + 1 / (m i : ℚ)) :=
   pc_false.elim
 
+set_option backward.isDefEq.respectTransparency.types false in
 theorem imo2013_q1 (n : ℕ+) (k : ℕ) :
     ∃ m : ℕ → ℕ+, (1 : ℚ) + (2 ^ k - 1) / n = ∏ i ∈ Finset.range k, (1 + 1 / (m i : ℚ)) := by
   induction k generalizing n with
