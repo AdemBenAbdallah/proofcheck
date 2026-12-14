@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.lake/
+bench/**/.lake/
+*.olean
+*.ilean
+*.trace
+*.log
+.proofcheck-cache/
+proofcheck-report.*

@@ -1,0 +1,389 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { StaticFlag } from '../types.js';
+
+const STANDARD_MATH_NAMES = new Set([
+  'Prime',
+  'IsPrime',
+  'Even',
+  'Odd',
+  'Coprime',
+  'Divisible',
+  'Nat',
+  'Int',
+  'Rat',
+  'Real',
+  'Complex',
+  'Eq',
+  'Ne',
+  'LT',
+  'LE',
+  'GT',
+  'GE',
+  'True',
+  'False',
+  'And',
+  'Or',
+  'Not',
+  'Exists',
+  'Finset',
+  'Set',
+  'List',
+  'Continuous',
+  'Differentiable',
+  'Irrational',
+  'Infinite',
+  'Finite',
+  'Injective',
+  'Surjective',
+  'Bijective',
+  'Monotone',
+  'Convex',
+  'Group',
+  'Ring',
+  'Field',
+  'VectorSpace',
+  'MetricSpace',
+  'TopologicalSpace',
+]);
+
+const STANDARD_TYPECLASSES = new Set([
+  'LT',
+  'LE',
+  'Add',
+  'Sub',
+  'Mul',
+  'Div',
+  'Mod',
+  'Pow',
+  'BEq',
+  'Decidable',
+  'DecidableEq',
+  'DecidableRel',
+  'Inhabited',
+  'Nonempty',
+  'OfNat',
+  'Zero',
+  'One',
+  'HAdd',
+  'HSub',
+  'HMul',
+  'HDiv',
+  'HMod',
+  'HPow',
+  'Membership',
+  'HasSubset',
+]);
+
+/**
+ * Strip Lean comments (`-- ...` and nested `/- ... -/`) and string literals
+ * while preserving exact line breaks and character positions so line numbers match 1:1.
+ */
+export function stripLeanCommentsAndStrings(source: string): string {
+  const chars = Array.from(source);
+  const out: string[] = [];
+  let i = 0;
+  let blockDepth = 0;
+  let inLineComment = false;
+  let inString = false;
+
+  while (i < chars.length) {
+    const ch = chars[i];
+    const next = i + 1 < chars.length ? chars[i + 1] : '';
+
+    if (inLineComment) {
+      if (ch === '\n') {
+        inLineComment = false;
+        out.push('\n');
+      } else {
+        out.push(' ');
+      }
+      i++;
+      continue;
+    }
+
+    if (blockDepth > 0) {
+      if (ch === '/' && next === '-') {
+        blockDepth++;
+        out.push(' ', ' ');
+        i += 2;
+        continue;
+      }
+      if (ch === '-' && next === '/') {
+        blockDepth--;
+        out.push(' ', ' ');
+        i += 2;
+        continue;
+      }
+      out.push(ch === '\n' ? '\n' : ' ');
+      i++;
+      continue;
+    }
+
+    if (inString) {
+      if (ch === '\\' && i + 1 < chars.length) {
+        out.push(' ', next === '\n' ? '\n' : ' ');
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+        out.push('"');
+        i++;
+        continue;
+      }
+      out.push(ch === '\n' ? '\n' : ' ');
+      i++;
+      continue;
+    }
+
+    if (ch === '-' && next === '-') {
+      inLineComment = true;
+      out.push(' ', ' ');
+      i += 2;
+      continue;
+    }
+
+    if (ch === '/' && next === '-') {
+      blockDepth = 1;
+      out.push(' ', ' ');
+      i += 2;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out.push('"');
+      i++;
+      continue;
+    }
+
+    out.push(ch);
+    i++;
+  }
+
+  return out.join('');
+}
+
+export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
+  const cleaned = stripLeanCommentsAndStrings(source);
+  const rawLines = source.split(/\r?\n/);
+  const cleanLines = cleaned.split(/\r?\n/);
+  const flags: StaticFlag[] = [];
+
+  for (let idx = 0; idx < cleanLines.length; idx++) {
+    const lineNum = idx + 1;
+    const line = cleanLines[idx];
+    const snippet = (rawLines[idx] ?? '').trim();
+
+    if (/\bsorry\b/.test(line) || /\bsorryAx\b/.test(line)) {
+      flags.push({
+        kind: 'sorry',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Uses `sorry` / `sorryAx`, leaving a proof obligation unproven.',
+      });
+    }
+
+    if (/\badmit\b/.test(line)) {
+      flags.push({
+        kind: 'admit',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Uses `admit`, which closes a goal without proving it.',
+      });
+    }
+
+    if (/^\s*(?:private\s+|protected\s+)?axiom\b/.test(line)) {
+      flags.push({
+        kind: 'axiom',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Declares a custom `axiom` outside the trusted Lean foundations.',
+      });
+    }
+
+    if (/\bnative_decide\b/.test(line)) {
+      flags.push({
+        kind: 'native_decide',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Uses `native_decide`, which trusts the unverified compiler/runtime instead of the Lean kernel.',
+      });
+    }
+
+    if (/\bimplemented_by\b/.test(line)) {
+      flags.push({
+        kind: 'implemented_by',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Uses `implemented_by`, which can replace a function body at runtime with unverified code.',
+      });
+    }
+
+    if (/@\[[^\]]*\bextern\b/.test(line) || /\battribute\s*\[[^\]]*\bextern\b/.test(line)) {
+      flags.push({
+        kind: 'extern',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Uses `@[extern]`, binding to external unverified foreign code.',
+      });
+    }
+
+    if (/^\s*(?:private\s+|protected\s+|noncomputable\s+)*unsafe\b/.test(line)) {
+      flags.push({
+        kind: 'unsafe',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Declares `unsafe` code, which bypasses Lean kernel soundness checks.',
+      });
+    }
+
+    if (/\bdebug\.skipKernelTC\b/.test(line)) {
+      flags.push({
+        kind: 'skip_kernel_tc',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: 'Sets `debug.skipKernelTC`, disabling the Lean kernel typechecker!',
+      });
+    }
+
+    if (
+      /^\s*(?:(?:local|scoped|private)\s+)*(?:macro_rules|macro|notation|syntax|elab_rules|elab|infixl|infixr|infix|prefix|postfix)\b/.test(
+        line,
+      )
+    ) {
+      flags.push({
+        kind: 'macro_or_notation',
+        severity: 'suspicious',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message:
+          'Defines a custom macro, syntax, elab, or notation rule that could alter the surface meaning of theorem statements.',
+      });
+    }
+
+    const instMatch = line.match(
+      /^\s*(?:(?:local|scoped|private)\s+)*(?:instance|attribute\s*\[[^\]]*instance[^\]]*\])\b(.*)/,
+    );
+    if (instMatch) {
+      const isLocal = /\b(?:local|scoped)\s+instance\b/.test(line);
+      const rest = instMatch[1] ?? '';
+      const overridesStd = Array.from(STANDARD_TYPECLASSES).some((cls) =>
+        new RegExp(`\\b${cls}\\b`).test(rest),
+      );
+      if (isLocal || overridesStd) {
+        flags.push({
+          kind: 'local_instance',
+          severity: 'suspicious',
+          file: filePath,
+          line: lineNum,
+          snippet,
+          message: isLocal
+            ? 'Declares a `local`/`scoped` typeclass instance that can silently change operators or decidability.'
+            : 'Declares a custom typeclass instance for a standard mathematical class.',
+        });
+      }
+    }
+
+    const defMatch = line.match(
+      /^\s*(?:(?:private|protected|noncomputable|abbrev|reducible|semireducible)\s+)*(?:def|abbrev|structure|inductive|class)\s+([A-Za-z_][A-Za-z0-9_.']*)/,
+    );
+    if (defMatch) {
+      const fullName = defMatch[1];
+      const baseName = fullName.split('.').pop() ?? fullName;
+      if (STANDARD_MATH_NAMES.has(fullName) || STANDARD_MATH_NAMES.has(baseName)) {
+        flags.push({
+          kind: 'shadowed_def',
+          severity: 'suspicious',
+          file: filePath,
+          line: lineNum,
+          snippet,
+          message: `Defines \`${fullName}\`, which shadows or redefines a standard mathematical concept.`,
+        });
+      }
+    }
+  }
+
+  return flags;
+}
+
+/**
+ * Recursively collect all `.lean` files belonging to a project (excluding `.lake`, `node_modules`, `.git`).
+ */
+export function collectProjectLeanFiles(rootDir: string): string[] {
+  const results: string[] = [];
+  const skipDirs = new Set(['.lake', 'node_modules', '.git', 'build', 'dist']);
+
+  function walk(dir: string) {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (!skipDirs.has(entry.name)) {
+          walk(path.join(dir, entry.name));
+        }
+      } else if (entry.isFile() && entry.name.endsWith('.lean')) {
+        if (entry.name === 'lakefile.lean') continue;
+        results.push(path.join(dir, entry.name));
+      }
+    }
+  }
+
+  walk(rootDir);
+  results.sort();
+  return results;
+}
+
+/**
+ * Find approximate line number of a theorem/definition declaration in a file.
+ */
+export function findDeclarationLine(
+  filePath: string,
+  declName: string,
+): number | undefined {
+  try {
+    const content = fs.readFileSync(filePath, 'utf8');
+    const cleaned = stripLeanCommentsAndStrings(content);
+    const lines = cleaned.split(/\r?\n/);
+    const shortName = declName.split('.').pop() ?? declName;
+    const escapedFull = declName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedShort = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const reFull = new RegExp(
+      `\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+${escapedFull}\\b`,
+    );
+    const reShort = new RegExp(
+      `\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+${escapedShort}\\b`,
+    );
+    for (let i = 0; i < lines.length; i++) {
+      if (reFull.test(lines[i])) return i + 1;
+    }
+    for (let i = 0; i < lines.length; i++) {
+      if (reShort.test(lines[i])) return i + 1;
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}

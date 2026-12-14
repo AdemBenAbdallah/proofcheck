@@ -1,0 +1,482 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type {
+  LeanMachineResult,
+  ReferenceComparisonResult,
+  StaticFlag,
+  TheoremInspection,
+} from '../types.js';
+import { runLakeComparator, runLeanChecker } from './comparator.js';
+import { compareTypesInLean, inspectLeanModules } from './inspector.js';
+import { collectProjectLeanFiles, scanLeanSource } from './scanner.js';
+import {
+  detectToolchain,
+  ensureMathlibCache,
+  getLeanEnv,
+  getSafeTmpDir,
+  readPinnedToolchain,
+  runProcess,
+} from './toolchain.js';
+
+export interface LeanVerifyOptions {
+  proofPath: string;
+  referencePath?: string;
+  theoremName?: string;
+  onProgress?: (stage: string, detail: string) => void;
+}
+
+function isLeanProjectDir(p: string): boolean {
+  if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) return false;
+  return (
+    fs.existsSync(path.join(p, 'lakefile.toml')) ||
+    fs.existsSync(path.join(p, 'lakefile.lean'))
+  );
+}
+
+function findEnclosingLeanProject(filePath: string): string | null {
+  let dir = path.dirname(path.resolve(filePath));
+  for (let i = 0; i < 6; i++) {
+    if (isLeanProjectDir(dir)) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+function fileToModuleName(projectDir: string, filePath: string): string {
+  const rel = path.relative(projectDir, path.resolve(filePath));
+  return rel
+    .replace(/\.lean$/, '')
+    .split(path.sep)
+    .join('.');
+}
+
+function selectMainTheorem(
+  theorems: TheoremInspection[],
+  requestedName?: string,
+  primaryFile?: string,
+): TheoremInspection | undefined {
+  if (theorems.length === 0) return undefined;
+  if (requestedName) {
+    const exact = theorems.find((t) => t.name === requestedName);
+    if (exact) return exact;
+    const suffix = theorems.find((t) => t.name.endsWith(`.${requestedName}`));
+    if (suffix) return suffix;
+  }
+  if (primaryFile) {
+    const resolvedPrimary = path.resolve(primaryFile);
+    const inPrimary = theorems.filter(
+      (t) => t.file && path.resolve(t.file) === resolvedPrimary,
+    );
+    if (inPrimary.length > 0) {
+      // Convention in Lean files: helper lemmas come first, the main theorem is last
+      return inPrimary[inPrimary.length - 1];
+    }
+  }
+  return theorems[theorems.length - 1];
+}
+
+function extractLeanImports(source: string): string[] {
+  const imports: string[] = [];
+  for (const line of source.split(/\r?\n/)) {
+    const m = line.match(/^\s*import\s+([A-Za-z0-9_.]+)/);
+    if (m) imports.push(m[1]);
+  }
+  return imports;
+}
+
+/**
+ * Prepare a standalone `.lean` file in a temporary Lake project so we can run
+ * full `lake build`, `leanchecker`, Lean MetaM inspection, and `lake comparator`.
+ */
+function prepareStandaloneWorkspace(
+  leanFile: string,
+  toolchain: string,
+  referenceFile?: string,
+): {
+  workDir: string;
+  mainModule: string;
+  refModule?: string;
+  moduleFileMap: Map<string, string>;
+  copiedFiles: string[];
+  extraRefFiles: Array<{ relPath: string; content: string }>;
+} {
+  const tmpRoot = getSafeTmpDir();
+  const workDir = fs.mkdtempSync(path.join(tmpRoot, 'lean-single-'));
+  const srcDir = path.dirname(path.resolve(leanFile));
+  const rawBase = path.basename(leanFile, '.lean').replace(/[^A-Za-z0-9_]/g, '_');
+  const mainModule = /^[A-Z]/.test(rawBase)
+    ? rawBase
+    : `Proof_${rawBase}`;
+
+  const moduleFileMap = new Map<string, string>();
+  const copiedFiles: string[] = [];
+  const extraLibs: string[] = [mainModule];
+  const extraRefFiles: Array<{ relPath: string; content: string }> = [];
+
+  const mainSource = fs.readFileSync(leanFile, 'utf8');
+  fs.writeFileSync(path.join(workDir, `${mainModule}.lean`), mainSource, 'utf8');
+  moduleFileMap.set(mainModule, path.resolve(leanFile));
+  copiedFiles.push(path.resolve(leanFile));
+
+  // Copy any local sibling imported `.lean` files referenced by the standalone file
+  const visited = new Set<string>();
+  const queue = extractLeanImports(mainSource);
+  while (queue.length > 0) {
+    const mod = queue.shift()!;
+    if (visited.has(mod)) continue;
+    visited.add(mod);
+    const relPath = mod.split('.').join(path.sep) + '.lean';
+    const candidate = path.join(srcDir, relPath);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const content = fs.readFileSync(candidate, 'utf8');
+      const dest = path.join(workDir, relPath);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, content, 'utf8');
+      moduleFileMap.set(mod, candidate);
+      copiedFiles.push(candidate);
+      extraRefFiles.push({ relPath, content });
+      const topLib = mod.split('.')[0];
+      if (!extraLibs.includes(topLib)) extraLibs.push(topLib);
+      for (const subImp of extractLeanImports(content)) {
+        if (!visited.has(subImp)) queue.push(subImp);
+      }
+    }
+  }
+
+  let refModule: string | undefined;
+  if (referenceFile && fs.existsSync(referenceFile) && fs.statSync(referenceFile).isFile()) {
+    refModule = 'ProofcheckRef';
+    const refContent = fs.readFileSync(referenceFile, 'utf8');
+    fs.writeFileSync(path.join(workDir, `${refModule}.lean`), refContent, 'utf8');
+    extraLibs.push(refModule);
+  }
+
+  const libBlock = extraLibs
+    .map((name) => `[[lean_lib]]\nname = "${name}"`)
+    .join('\n\n');
+
+  fs.writeFileSync(path.join(workDir, 'lean-toolchain'), `${toolchain}\n`, 'utf8');
+  fs.writeFileSync(
+    path.join(workDir, 'lakefile.toml'),
+    `name = "proofcheck_tmp"\nversion = "0.1.0"\ndefaultTargets = ["${mainModule}"]\n\n${libBlock}\n`,
+    'utf8',
+  );
+
+  return {
+    workDir,
+    mainModule,
+    refModule,
+    moduleFileMap,
+    copiedFiles,
+    extraRefFiles,
+  };
+}
+
+function getDefaultToolchainString(statusVersion: string | null): string {
+  const m = statusVersion?.match(/version\s+(\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)/);
+  if (m) return `leanprover/lean4:v${m[1]}`;
+  return 'leanprover/lean4:v4.36.0';
+}
+
+export async function verifyLeanProof(
+  options: LeanVerifyOptions,
+): Promise<LeanMachineResult> {
+  const start = Date.now();
+  const absPath = path.resolve(options.proofPath);
+  const isDir = fs.existsSync(absPath) && fs.statSync(absPath).isDirectory();
+  const status = detectToolchain(isDir ? absPath : path.dirname(absPath));
+
+  if (!status.leanPath || !status.lakePath) {
+    return {
+      toolchain: 'not installed',
+      built: false,
+      buildOutput:
+        'Lean 4 / Lake is not installed on this machine. Run `proofcheck setup-lean` for guided installation.',
+      allTheorems: [],
+      staticFlags: [],
+      kernelReplay: {
+        tool: 'none',
+        ran: false,
+        passed: false,
+        output: 'Skipped: Lean is not installed.',
+      },
+      passedMachineChecks: false,
+      machineVerdictReason: 'Lean 4 toolchain is not installed.',
+      durationMs: Date.now() - start,
+    };
+  }
+
+  let projectDir: string;
+  let cleanupDir: string | null = null;
+  let targetModules: string[] = [];
+  let moduleFileMap = new Map<string, string>();
+  let filesToScan: string[] = [];
+  let primaryFile: string | undefined;
+  let pinnedToolchain: string;
+  let refModule: string | undefined;
+  let extraRefFiles: Array<{ relPath: string; content: string }> = [];
+
+  if (isDir && isLeanProjectDir(absPath)) {
+    projectDir = absPath;
+    pinnedToolchain =
+      readPinnedToolchain(projectDir) ??
+      getDefaultToolchainString(status.leanVersion);
+    filesToScan = collectProjectLeanFiles(projectDir);
+    for (const f of filesToScan) {
+      const mod = fileToModuleName(projectDir, f);
+      moduleFileMap.set(mod, f);
+      targetModules.push(mod);
+    }
+    // Prefer Main or project-named module as primary if present
+    const mainCandidate = filesToScan.find(
+      (f) => path.basename(f).toLowerCase() === 'main.lean',
+    );
+    primaryFile = mainCandidate ?? filesToScan[filesToScan.length - 1];
+  } else {
+    const enclosing = !isDir ? findEnclosingLeanProject(absPath) : null;
+    if (enclosing && !options.referencePath) {
+      projectDir = enclosing;
+      pinnedToolchain =
+        readPinnedToolchain(projectDir) ??
+        getDefaultToolchainString(status.leanVersion);
+      filesToScan = collectProjectLeanFiles(projectDir);
+      for (const f of filesToScan) {
+        const mod = fileToModuleName(projectDir, f);
+        moduleFileMap.set(mod, f);
+      }
+      const mod = fileToModuleName(projectDir, absPath);
+      targetModules = [mod];
+      primaryFile = absPath;
+    } else {
+      pinnedToolchain = getDefaultToolchainString(status.leanVersion);
+      const prep = prepareStandaloneWorkspace(
+        absPath,
+        pinnedToolchain,
+        options.referencePath,
+      );
+      projectDir = prep.workDir;
+      cleanupDir = prep.workDir;
+      targetModules = [prep.mainModule];
+      moduleFileMap = prep.moduleFileMap;
+      filesToScan = prep.copiedFiles;
+      primaryFile = absPath;
+      refModule = prep.refModule;
+      extraRefFiles = prep.extraRefFiles;
+    }
+  }
+
+  try {
+    // 1. Static source scan across ALL project / locally imported `.lean` files
+    options.onProgress?.('lean-scan', `Scanning ${filesToScan.length} Lean file(s) for cheats and overrides...`);
+    const staticFlags: StaticFlag[] = [];
+    for (const f of filesToScan) {
+      const src = fs.readFileSync(f, 'utf8');
+      staticFlags.push(...scanLeanSource(src, f));
+    }
+
+    // 2. Ensure cached Mathlib build when applicable
+    await ensureMathlibCache(projectDir, options.onProgress);
+
+    // 3. Build with the pinned toolchain
+    options.onProgress?.('lean-build', `Building with pinned toolchain (${pinnedToolchain})...`);
+    const buildArgs =
+      cleanupDir !== null ? ['build', ...targetModules] : ['build'];
+    const buildRes = await runProcess(status.lakePath, buildArgs, {
+      cwd: projectDir,
+      env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
+      timeoutMs: 300_000,
+    });
+    const buildOutput = [buildRes.stdout, buildRes.stderr]
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+
+    if (buildRes.code !== 0) {
+      return {
+        toolchain: pinnedToolchain,
+        built: false,
+        buildOutput,
+        allTheorems: [],
+        staticFlags,
+        kernelReplay: {
+          tool: 'none',
+          ran: false,
+          passed: false,
+          output: 'Skipped: Lean build failed.',
+        },
+        passedMachineChecks: false,
+        machineVerdictReason: 'Lean build failed with compilation/type errors.',
+        durationMs: Date.now() - start,
+      };
+    }
+
+    // 4. Kernel environment inspection (#print axioms equivalent + explicit kernel types + local defs + env checks)
+    options.onProgress?.('lean-inspect', 'Inspecting kernel axioms, desugared types, and local definitions...');
+    const inspection = await inspectLeanModules({
+      projectDir,
+      targetModules,
+      moduleFileMap,
+    });
+
+    // Fold kernel-detected violations into staticFlags if not already present
+    for (const v of inspection.trustedCodeViolations) {
+      const alreadyFlagged = staticFlags.some(
+        (f) => f.kind === v.kind && f.snippet.includes(v.name),
+      );
+      if (!alreadyFlagged) {
+        staticFlags.push({
+          kind: v.kind,
+          severity: 'fatal',
+          file: primaryFile ?? projectDir,
+          line: 1,
+          snippet: v.name,
+          message: `Kernel environment check: ${v.detail}`,
+        });
+      }
+    }
+
+    const mainTheorem = selectMainTheorem(
+      inspection.theorems,
+      options.theoremName,
+      primaryFile,
+    );
+
+    // 5. Kernel replay via `leanchecker` (merged lean4checker)
+    options.onProgress?.('lean-replay', 'Replaying compiled .olean files through leanchecker...');
+    const kernelReplay = await runLeanChecker(projectDir, targetModules);
+
+    // 6. Optional reference formal statement comparison
+    let referenceComparison: ReferenceComparisonResult | undefined;
+    if (options.referencePath && mainTheorem) {
+      options.onProgress?.('lean-reference', 'Comparing proved theorem term-by-term against reference statement...');
+      const refIsFile =
+        fs.existsSync(options.referencePath) &&
+        fs.statSync(options.referencePath).isFile();
+
+      if (refIsFile) {
+        const refContent = fs.readFileSync(options.referencePath, 'utf8');
+        const solContent = primaryFile ? fs.readFileSync(primaryFile, 'utf8') : '';
+        // First try Lean's official `lake comparator` when the reference has the same theorem name
+        const refHasSameName = new RegExp(
+          `\\b(?:theorem|lemma)\\s+${mainTheorem.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
+        ).test(refContent);
+
+        if (refHasSameName && solContent && !isDir) {
+          const cmpAttempt = await runLakeComparator({
+            challengeSource: refContent,
+            solutionSource: solContent,
+            theoremName: mainTheorem.name,
+            toolchain: pinnedToolchain,
+            extraFiles: extraRefFiles,
+          });
+          if (cmpAttempt.available && cmpAttempt.result) {
+            referenceComparison = {
+              ...cmpAttempt.result,
+              referenceSource: options.referencePath,
+            };
+          }
+        }
+
+        // Also run / fallback to Lean MetaM definitional equality check (extracts exact type diff too!)
+        if (!referenceComparison || !referenceComparison.matched) {
+          // Ensure ProofcheckRef module is built in projectDir
+          if (refModule) {
+            await runProcess(status.lakePath, ['build', refModule], {
+              cwd: projectDir,
+              env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
+              timeoutMs: 120_000,
+            });
+            const refInspect = await inspectLeanModules({
+              projectDir,
+              targetModules: [refModule],
+              moduleFileMap: new Map([[refModule, path.resolve(options.referencePath)]]),
+            });
+            const refThm =
+              refInspect.theorems.find((t) => t.name === mainTheorem.name) ??
+              refInspect.theorems[refInspect.theorems.length - 1];
+            if (refThm) {
+              const defEqRes = await compareTypesInLean({
+                projectDir,
+                solutionModule: targetModules[0],
+                solutionTheorem: mainTheorem.name,
+                referenceModule: refModule,
+                referenceTheorem: refThm.name,
+                referenceSourceLabel: options.referencePath,
+              });
+              if (!referenceComparison) {
+                referenceComparison = defEqRes;
+              } else {
+                // Enrich lake comparator failure with exact type diff
+                referenceComparison.referenceType = defEqRes.referenceType;
+                referenceComparison.provedType = defEqRes.provedType;
+                if (!defEqRes.matched) {
+                  referenceComparison.diffSummary += `\n${defEqRes.diffSummary}`;
+                }
+              }
+            }
+          }
+        }
+      } else {
+        // Treat referencePath as a constant name already in environment (e.g., Mathlib theorem name)
+        referenceComparison = await compareTypesInLean({
+          projectDir,
+          solutionModule: targetModules[0],
+          solutionTheorem: mainTheorem.name,
+          referenceTheorem: options.referencePath,
+          referenceSourceLabel: options.referencePath,
+        });
+      }
+    }
+
+    // 7. Determine machine check pass/fail (strictly deterministic, zero LLM involvement)
+    const fatalFlags = staticFlags.filter((f) => f.severity === 'fatal');
+    let passedMachineChecks = true;
+    let machineVerdictReason: string | undefined;
+
+    if (!mainTheorem) {
+      passedMachineChecks = false;
+      machineVerdictReason =
+        'No theorem or lemma declaration was found in the target Lean file/project.';
+    } else if (mainTheorem.hasSorryAx) {
+      passedMachineChecks = false;
+      machineVerdictReason = `Theorem \`${mainTheorem.name}\` depends on \`sorryAx\` (an unproven sorry/admit, possibly in an imported file).`;
+    } else if (mainTheorem.disallowedAxioms.length > 0) {
+      passedMachineChecks = false;
+      machineVerdictReason = `Theorem \`${mainTheorem.name}\` uses disallowed axiom(s): ${mainTheorem.disallowedAxioms.join(', ')}.`;
+    } else if (fatalFlags.length > 0) {
+      passedMachineChecks = false;
+      const kinds = Array.from(new Set(fatalFlags.map((f) => f.kind))).join(', ');
+      machineVerdictReason = `Detected forbidden proof/trusted-code construct(s): ${kinds}.`;
+    } else if (kernelReplay.ran && !kernelReplay.passed) {
+      passedMachineChecks = false;
+      machineVerdictReason = `Kernel replay (${kernelReplay.tool}) rejected the compiled proof.`;
+    } else if (referenceComparison && !referenceComparison.matched) {
+      passedMachineChecks = false;
+      machineVerdictReason = `Reference formal statement mismatch detected by ${referenceComparison.tool}.`;
+    }
+
+    return {
+      toolchain: pinnedToolchain,
+      built: true,
+      buildOutput,
+      mainTheorem,
+      allTheorems: inspection.theorems,
+      staticFlags,
+      kernelReplay,
+      referenceComparison,
+      passedMachineChecks,
+      machineVerdictReason,
+      durationMs: Date.now() - start,
+    };
+  } finally {
+    if (cleanupDir) {
+      try {
+        fs.rmSync(cleanupDir, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
