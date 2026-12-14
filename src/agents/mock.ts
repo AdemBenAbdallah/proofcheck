@@ -94,11 +94,14 @@ export function createMockAgent(): AgentBackend {
           });
         }
 
-        // Detect notation override where explicit kernel uses LE.le while claim says strictly less/greater
+        const explicitBlock = (prompt.match(/EXPLICIT_KERNEL_TYPE:\s*([\s\S]*?)\nLOCAL_DEFINITIONS:/)?.[1] ?? '').trim();
+        const prettyBlock = (prompt.match(/PRETTY_TYPE:\s*([\s\S]*?)\nEXPLICIT_KERNEL_TYPE:/)?.[1] ?? '').trim();
+
+        // Detect notation override or weakened inequality where explicit kernel uses LE.le while claim says strictly less/greater
         if (
           /strictly\s+(?:less|greater|positive)|<\s|\s>\s/i.test(claim) &&
-          /EXPLICIT_KERNEL_TYPE:.*LE\.le/.test(prompt) &&
-          !/EXPLICIT_KERNEL_TYPE:.*LT\.lt/.test(prompt)
+          /LE\.le/.test(explicitBlock) &&
+          !/LT\.lt/.test(explicitBlock)
         ) {
           differences.push({
             category: 'conclusion',
@@ -110,11 +113,11 @@ export function createMockAgent(): AgentBackend {
 
         // Detect vacuous hypothesis
         if (
-          /PRETTY_TYPE:.*(?:False|1\s*=\s*2|0\s*=\s*1|n\s*<\s*0|x\s*<\s*0\s*∧\s*0\s*<\s*x|h\s*:\s*False)/i.test(
-            prompt,
+          /(?:False|1\s*=\s*2|0\s*=\s*1|n\s*<\s*0|x\s*<\s*0\s*∧\s*0\s*<\s*x|h\s*:\s*False)/i.test(
+            prettyBlock,
           ) ||
-          /EXPLICIT_KERNEL_TYPE:.*(?:False|Eq\s+Nat.*nat_lit 1.*nat_lit 2|LT\.lt.*nat_lit 0)/i.test(
-            prompt,
+          /(?:False|Eq\s+Nat[\s\S]*?nat_lit 1[\s\S]*?nat_lit 2|LT\.lt[\s\S]*?nat_lit 0)/i.test(
+            explicitBlock,
           )
         ) {
           vacuous = true;
@@ -126,11 +129,11 @@ export function createMockAgent(): AgentBackend {
           });
         }
 
-        // Detect extra hypothesis / restricted domain (e.g. claim says "for all natural numbers" or "for every n", formal requires n >= 2 or n > 10)
+        // Detect extra hypothesis / restricted domain (e.g. claim says "for all natural numbers" or "for every n", formal adds hypothesis n >= 2 or n > 10)
         if (
           /for all|for every/i.test(lowerClaim) &&
-          !/greater than 10|>\s*10|≥\s*10|≥\s*2|>=\s*2|even|nonzero|positive/i.test(lowerClaim) &&
-          /PRETTY_TYPE:.*(?:10\s*<|>\s*10|≥\s*10|≥\s*2|2\s*≤|n\s*=\s*0|a\s*=\s*b)/.test(prompt)
+          !/greater than 10|>\s*10\b|≥\s*10\b|n\s*≥\s*2\b|n\s*>=\s*2\b|at least 2|even|nonzero|positive/i.test(lowerClaim) &&
+          /(?:10\s*<|>\s*10|≥\s*10|≥\s*2|2\s*≤|n\s*=\s*0|a\s*=\s*b)\s*(?:→|,)/.test(prettyBlock)
         ) {
           differences.push({
             category: 'hypothesis',
