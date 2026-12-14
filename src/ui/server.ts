@@ -88,7 +88,7 @@ export function startUiServer(port = 4173): Promise<UiServerHandle> {
           fs.writeFileSync(proofPath, Buffer.from(contentBase64, 'base64'));
 
           const progress: string[] = [];
-          const report = await verifyProof({
+          const rawReport = await verifyProof({
             proofPath,
             claim,
             referencePath,
@@ -98,11 +98,17 @@ export function startUiServer(port = 4173): Promise<UiServerHandle> {
             },
           });
 
+          // Show the uploaded file's own name, not the temporary folder it was saved in.
+          const report = JSON.parse(
+            JSON.stringify(rawReport).split(JSON.stringify(workDir + path.sep).slice(1, -1)).join(''),
+          ) as typeof rawReport;
+          const cleanProgress = progress.map((line) => line.split(workDir + path.sep).join(''));
+
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(
             JSON.stringify({
               report,
-              progress,
+              progress: cleanProgress,
               html: formatHtmlReport(report),
               htmlBody: formatHtmlReportBody(report),
               markdown: formatMarkdownReport(report),

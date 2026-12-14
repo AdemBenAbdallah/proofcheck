@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="proofcheck logo">
+<img src="assets/logo.png" width="96" height="96" alt="proofcheck logo: a QED box broken open by a neon checkmark">
 
 # proofcheck
 

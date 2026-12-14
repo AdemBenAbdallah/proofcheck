@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#ea580c"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">P</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0a0a0f"/><g transform="translate(4 2) scale(.9)"><defs><linearGradient id="pcg" x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#39ff88"/><stop offset="1" stop-color="#4dffc3"/></linearGradient><clipPath id="pcc"><rect x="9" y="17" width="38" height="38" rx="2"/></clipPath></defs><rect x="9" y="17" width="38" height="38" rx="2" fill="url(#pcg)"/><path clip-path="url(#pcc)" d="M17 36 L27 46 L55 15" stroke="#0a0a0f" stroke-width="13" stroke-linecap="square" stroke-linejoin="miter"/><path d="M17 36 L27 46 L55 15" stroke="url(#pcg)" stroke-width="6.5" stroke-linecap="square" stroke-linejoin="miter"/></g></svg>
