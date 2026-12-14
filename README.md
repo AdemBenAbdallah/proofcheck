@@ -21,6 +21,143 @@ It uses the AI CLI subscription you already have installed (**Claude Code**, **C
 
 ---
 
+## How It Works (in Pictures)
+
+You give it two things: **what the proof claims** (one sentence) and **the proof**. You get back **one verdict**, with the evidence behind it.
+
+```mermaid
+flowchart LR
+    A["Your claim<br/>(plain English)"] --> P{"What kind<br/>of proof?"}
+    B["Your proof<br/>(file, folder or link)"] --> P
+    P -->|"Lean 4 code"| L["Formal path<br/>computer checks the proof,<br/>AI checks the statement"]
+    P -->|"Written text<br/>(.md .tex .pdf)"| I["Informal path<br/>AI reviewers attack each step,<br/>code tests small cases"]
+    L --> V1["VERIFIED<br/>PROVES SOMETHING ELSE<br/>NOT A PROOF<br/>NEEDS EXPERT"]
+    I --> V2["INFORMAL: NO GAP FOUND<br/>INFORMAL: GAP AT STEP n<br/>NEEDS EXPERT"]
+    V1 --> R["Report<br/>HTML + Markdown + JSON"]
+    V2 --> R
+```
+
+### The formal (Lean) path, step by step
+
+Green steps are done by **the computer, with no AI involved**: they give the same answer every time. Purple steps are **AI opinion**. The AI only ever looks at the statement; it never decides whether the proof itself is valid.
+
+```mermaid
+flowchart TD
+    S1["Step 1: Build the proof with Lean"] -->|fails| NP["NOT A PROOF"]
+    S1 --> S2["Step 2: Scan every file, including imported ones,<br/>for cheats: sorry, extra axioms, native_decide,<br/>trusted-code tricks, redefined words, notation tricks"]
+    S2 -->|cheat found| NP
+    S2 --> S3["Step 3: List every axiom the theorem depends on<br/>only the 3 standard ones are allowed"]
+    S3 -->|extra axiom| NP
+    S3 --> S4["Step 4: Re-check the compiled proof<br/>with Lean's independent checker"]
+    S4 -->|rejected| NP
+    S4 --> Q{"Official statement<br/>given with --ref?"}
+    Q -->|yes| S5["Step 5a: Compare the two statements<br/>symbol by symbol"]
+    S5 -->|match| VER["VERIFIED"]
+    S5 -->|differ| PSE["PROVES SOMETHING ELSE"]
+    Q -->|no| T["Step 5b: An AI translates the theorem back to English<br/>WITHOUT seeing your claim"]
+    T --> J["Step 6: Two separate AI judges compare<br/>that translation with your claim"]
+    J -->|both: same| VER
+    J -->|both: different| PSE
+    J -->|they disagree| NE["NEEDS EXPERT"]
+
+    classDef machine fill:#d1fae5,stroke:#059669,color:#064e3b
+    classDef ai fill:#f3e8ff,stroke:#9333ea,color:#3b0764
+    classDef bad fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef good fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef warn fill:#fef3c7,stroke:#d97706,color:#78350f
+    class S1,S2,S3,S4,S5 machine
+    class T,J ai
+    class NP,PSE bad
+    class VER good
+    class NE warn
+```
+
+Why translate back "blind"? If the AI saw your claim first, it would tend to read the theorem as matching it. Translating without the claim, then comparing, catches quiet changes like `≤` instead of `<` or an extra assumption.
+
+### The informal (written proof) path
+
+```mermaid
+flowchart LR
+    W["Written proof"] --> SP["Split into<br/>numbered steps"]
+    SP --> R1["Reviewer 1<br/>tries to break each step"]
+    SP --> R2["Reviewer 2<br/>works separately"]
+    SP --> C["Check cited<br/>theorems exist"]
+    SP --> PY["Run Python on<br/>small cases"]
+    R1 --> D{"Combine"}
+    R2 --> D
+    C --> D
+    PY --> D
+    D -->|"real gap found"| G["INFORMAL: GAP AT STEP n"]
+    D -->|"nothing found"| N["INFORMAL: NO GAP FOUND"]
+    D -->|"reviewers disagree"| E["NEEDS EXPERT"]
+
+    classDef ai fill:#f3e8ff,stroke:#9333ea,color:#3b0764
+    classDef machine fill:#d1fae5,stroke:#059669,color:#064e3b
+    class SP,R1,R2,C ai
+    class PY machine
+```
+
+A written proof can never get `VERIFIED`. The best it can get is "no gap found", which means "we tried to break it and couldn't", not "it is true".
+
+### What you get
+
+A report anyone can read. This is a real one: the proof claims *n < n + 1* but actually proves the weaker *n ≤ n + 1*. Lean accepts the proof, but proofcheck catches that it proves the wrong statement:
+
+<img src="assets/report-example.png" alt="Example proofcheck report showing the verdict PROVES SOMETHING ELSE, the machine-checked and AI-opinion sections side by side, and a table of the statement differences" width="720">
+
+Or use the drag-and-drop page (`proofcheck ui`), which runs only on your computer:
+
+<img src="assets/web-ui.png" alt="proofcheck local web page with a drop zone for the proof, a box for the claim, and a Verify button" width="720">
+
+---
+
+## Why You Can Trust It
+
+### 1. Every result says who decided it
+
+Each line in a report is tagged **MACHINE** (computed, repeatable, no AI) or **AI OPINION**. You never have to guess.
+
+| Question | Who answers it | How sure |
+|---|---|---|
+| Does the Lean proof build? | Lean compiler | Certain |
+| Is there a hidden `sorry`, extra axiom or trick? | File scan + Lean's axiom list | Certain |
+| Is the proof logically valid? | Lean's kernel, checked twice | Certain (as sure as Lean itself) |
+| Does the theorem match an official statement (`--ref`)? | Symbol-by-symbol comparison | Certain |
+| Does the theorem match your English sentence? | Two AI judges, blind translation | **Opinion**; disagreement gives `NEEDS EXPERT` |
+| Is a written proof right? | AI reviewers + Python tests | **Opinion**; never called "correct" |
+
+### 2. It fails safe
+
+When in doubt, it never says `VERIFIED`. Any cheat, failed check, or disagreement between AI judges pushes the verdict down to `NOT A PROOF`, `PROVES SOMETHING ELSE`, or `NEEDS EXPERT`. An AI can only *block* a `VERIFIED`; it can never overrule a failed machine check.
+
+### 3. It is tested against cheats
+
+The `bench/` folder holds 45 example proofs with known answers, including **18 Lean proofs that cheat on purpose**, one for every trick listed above, and **10 written proofs with real errors** (some taken from public AI-math failures, with sources linked). Run it yourself with `npm run bench`.
+
+| Run (full 45 cases, real AI) | Correct | Cheats wrongly marked VERIFIED |
+|---|---|---|
+| With Claude Code | 43 / 45 (95.6%) | **0 / 18** |
+| With Codex CLI | 44 / 45 (97.8%) | **0 / 18** |
+
+The few misses were all on the cautious side: honest proofs marked `NEEDS EXPERT` instead of `VERIFIED` or `NO GAP FOUND`.
+
+### 4. Your proof stays on your computer
+
+```mermaid
+flowchart LR
+    subgraph PC["Your computer"]
+        PF["proofcheck"] --> LEAN["Lean"]
+        PF --> PYT["Python small-case tests"]
+        PF --> CLI["Your AI CLI<br/>(claude / codex / gemini / opencode)"]
+        PF --> REP["Reports on disk"]
+    end
+    CLI -->|"your own subscription"| PROV["Your AI provider"]
+```
+
+No API keys, no server of ours, no telemetry. The only thing that leaves your computer is the prompt your own AI CLI sends to your own provider. An automated test (`test/network-audit.test.ts`) searches the code for network calls on every `npm test`, so this can't quietly change.
+
+---
+
 ## Quick Start (Fresh Clone)
 
 ### Prerequisites
