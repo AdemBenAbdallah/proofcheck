@@ -5,9 +5,9 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "proofcheck": "./dist/cli.js"
+    "proofcheck": "./dist/src/cli.js"
   },
-  "main": "./dist/index.js",
+  "main": "./dist/src/index.js",
   "files": [
     "dist",
     "assets",
