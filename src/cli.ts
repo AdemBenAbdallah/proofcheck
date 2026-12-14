@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { detectInstalledAgents } from './agents/detect.js';
@@ -9,14 +8,12 @@ import { formatHtmlReport } from './report/html.js';
 import { formatJsonReport } from './report/json.js';
 import { formatMarkdownReport } from './report/markdown.js';
 import type { AgentId } from './types.js';
-import { startUiServer } from './ui/server.js';
 
 function printHelp(): void {
   console.log(`proofcheck v${PROOFCHECK_VERSION} — Does this proof actually prove what it claims?
 
 USAGE:
   proofcheck <proof> --claim "<text>" [options]
-  proofcheck ui [--port 4173] [--no-open]
   proofcheck mcp           Run as an MCP server over stdio (for T3 Code, Claude Code, Codex...)
   proofcheck setup-lean
   proofcheck agents
@@ -47,23 +44,6 @@ OTHER OPTIONS:
   --help, -h               Show this help
   --version, -v            Show version
 `);
-}
-
-function tryOpenBrowser(url: string): void {
-  const opener =
-    process.platform === 'darwin'
-      ? 'open'
-      : process.platform === 'win32'
-        ? 'cmd'
-        : 'xdg-open';
-  const args =
-    process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
-  try {
-    const child = spawn(opener, args, { detached: true, stdio: 'ignore' });
-    child.unref();
-  } catch {
-    // non-fatal
-  }
 }
 
 async function main() {
@@ -102,23 +82,6 @@ async function main() {
   if (cmd === 'mcp') {
     const { runMcpServer } = await import('./mcp/server.js');
     await runMcpServer();
-    return;
-  }
-
-  if (cmd === 'ui') {
-    let port = 4173;
-    let shouldOpen = true;
-    for (let i = 1; i < argv.length; i++) {
-      if (argv[i] === '--port' && argv[i + 1]) port = Number(argv[++i]) || 4173;
-      if (argv[i] === '--no-open') shouldOpen = false;
-    }
-    const handle = await startUiServer(port);
-    console.log(`proofcheck UI running locally at ${handle.url}`);
-    console.log('Bound strictly to 127.0.0.1. Press Ctrl+C to stop.');
-    if (shouldOpen) tryOpenBrowser(handle.url);
-    await new Promise(() => {
-      // keep running until interrupted
-    });
     return;
   }
 

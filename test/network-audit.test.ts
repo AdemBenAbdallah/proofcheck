@@ -30,7 +30,6 @@ describe('Privacy & zero-network-leakage audit', () => {
     ];
 
     const allowedHttpImports = new Set([
-      path.join('src', 'ui', 'server.ts'), // Loopback 127.0.0.1 local UI server only
       path.join('src', 'input', 'url-fetch.ts'), // Read-only GET only when user passes http(s):// URL
     ]);
 
@@ -54,25 +53,12 @@ describe('Privacy & zero-network-leakage audit', () => {
         );
       }
 
-      // Check global fetch() usage in Node code (only browser-side relative fetch('/api/verify') inside src/ui/page.ts is permitted)
-      if (/\bfetch\s*\(/.test(content)) {
-        assert.equal(
-          rel,
-          path.join('src', 'ui', 'page.ts'),
-          `Unexpected fetch() call in ${rel}`,
-        );
-        assert.ok(
-          content.includes("fetch('/api/verify'"),
-          'UI page fetch must only call relative same-origin /api/verify',
-        );
-      }
+      // No fetch() anywhere: the only network code is the read-only URL loader (node:https GET)
+      assert.equal(/\bfetch\s*\(/.test(content), false, `Unexpected fetch() call in ${rel}`);
+
+      // No listening servers at all (MCP runs over stdio, not a port)
+      assert.equal(/\.listen\s*\(|createServer\s*\(/.test(content), false, `Unexpected network server in ${rel}`);
     }
 
-    // Verify local UI server binds strictly to 127.0.0.1
-    const serverSrc = fs.readFileSync(path.resolve('src/ui/server.ts'), 'utf8');
-    assert.ok(
-      serverSrc.includes("server.listen(port, '127.0.0.1'"),
-      'UI server must bind strictly to 127.0.0.1',
-    );
   });
 });

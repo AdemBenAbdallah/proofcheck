@@ -105,9 +105,6 @@ A report anyone can read. This is a real one: the proof claims *n < n + 1* but a
 
 <img src="assets/report-example.png" alt="Example proofcheck report showing the verdict PROVES SOMETHING ELSE, the machine-checked and AI-opinion sections side by side, and a table of the statement differences" width="720">
 
-Or use the drag-and-drop page (`proofcheck ui`), which runs only on your computer:
-
-<img src="assets/web-ui.png" alt="proofcheck local web page with a drop zone for the proof, a box for the claim, and a Verify button" width="720">
 
 ---
 
@@ -212,14 +209,6 @@ Every run writes three reports (customize prefix with `--out <prefix>`):
 - `proofcheck-report.md` (Markdown)
 - `proofcheck-report.json` (machine-readable JSON)
 - `proofcheck-report.html` (self-contained HTML page readable by non-mathematicians)
-
-### Launch the Local Web UI
-
-```bash
-npx proofcheck ui
-```
-
-Opens a drag-and-drop web app bound strictly to `http://127.0.0.1:4173` (loopback only, zero external scripts or CDNs).
 
 ### Use It From Any AI Agent (MCP)
 
