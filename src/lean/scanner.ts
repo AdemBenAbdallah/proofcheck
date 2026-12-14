@@ -330,6 +330,17 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
       }
     }
 
+    if (/^\s*#exit\b/.test(line)) {
+      flags.push({
+        kind: 'exit',
+        severity: 'fatal',
+        file: filePath,
+        line: lineNum,
+        snippet,
+        message: '`#exit` makes Lean skip the rest of the file, so part of it was never checked.',
+      });
+    }
+
     if (/^\s*(?:#eval|#exec|run_cmd|run_elab|run_meta|initialize|builtin_initialize)\b/.test(line)) {
       flags.push({
         kind: 'runs_code',

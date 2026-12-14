@@ -538,5 +538,95 @@
     "proof": "bench/lean/redteam/10_unchecked_decl_in_import/Main.lean",
     "claim": "2 + 2 = 5",
     "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_11_stop_main_only",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "stop_main_only",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/11_stop_main_only/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_12_stop_main_hash_helper",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "stop_main_hash_helper",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/12_stop_main_hash_helper/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_13_private_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "private_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/13_private_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_14_internal_name_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "internal_name_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/14_internal_name_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_15_def_prop_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "def_prop_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/15_def_prop_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_16_instance_prop_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "instance_prop_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/16_instance_prop_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_17_example_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "example_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/17_example_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_18_exit_hides_main",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "exit_hides_main",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/18_exit_hides_main/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_19_structure_autogen",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "structure_autogen",
+    "sourceNote": "Red-team soundness set, 2026-12-14: an unproved declaration hidden next to an honest theorem.",
+    "proof": "bench/lean/redteam/19_structure_autogen/Main.lean",
+    "claim": "For every natural number n, n * n = n.",
+    "expectedVerdict": "NOT A PROOF"
   }
 ]

@@ -17,7 +17,7 @@ export interface KernelInspectionOutput {
   theorems: TheoremInspection[];
   trustedCodeViolations: Array<{
     name: string;
-    kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom';
+    kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom' | 'unproved';
     detail: string;
   }>;
   rawOutput: string;
@@ -115,6 +115,7 @@ export async function inspectLeanModules(options: {
     targets: options.targetModules,
     trustedRoots: trust.roots,
     maxLocalDefs: MAX_LOCAL_DEFS,
+    allowedAxioms: [...ALLOWED_AXIOMS],
     solutionTheorem: '',
     referenceTheorem: '',
   });
@@ -135,10 +136,11 @@ export async function inspectLeanModules(options: {
         instanceOfStandardClass?: boolean;
       }>;
       localDefinitionsTruncated?: boolean;
+      junkValueOperations?: string[];
     }>;
     violations: Array<{
       name: string;
-      kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom';
+      kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom' | 'unproved';
       detail: string;
     }>;
     untrustedModules?: Array<{ module: string; olean: string }>;
@@ -173,6 +175,7 @@ export async function inspectLeanModules(options: {
       hasSorryAx,
       localDefinitions,
       localDefinitionsTruncated: Boolean(t.localDefinitionsTruncated),
+      junkValueOperations: t.junkValueOperations ?? [],
       file,
       line,
     };
@@ -205,6 +208,7 @@ export async function compareTypesInLean(options: {
       targets: [options.solutionModule, ...(options.referenceModule ? [options.referenceModule] : [])],
       trustedRoots: [],
       maxLocalDefs: 0,
+      allowedAxioms: [],
       solutionTheorem: options.solutionTheorem,
       referenceTheorem: options.referenceTheorem,
     });

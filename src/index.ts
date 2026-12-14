@@ -122,9 +122,26 @@ function buildLeanEvidence(lean: LeanMachineResult): EvidenceItem[] {
   return items;
 }
 
+export const MAX_CLAIM_CHARS = 2000;
+
+/**
+ * A claim is one mathematical statement. Line breaks are collapsed so a claim cannot
+ * imitate the structure of the prompts (fake "proof steps", fake instructions).
+ */
+export function normalizeClaim(claim: string): string {
+  const c = claim.replace(/\s+/g, ' ').trim();
+  if (c.length > MAX_CLAIM_CHARS) {
+    throw new Error(
+      `The claim is ${c.length} characters long. A claim should be one statement of at most ${MAX_CLAIM_CHARS} characters; put the proof in the proof file.`,
+    );
+  }
+  return c;
+}
+
 export async function verifyProof(
-  options: VerifyOptions,
+  rawOptions: VerifyOptions,
 ): Promise<ProofCheckReport> {
+  const options = { ...rawOptions, claim: normalizeClaim(rawOptions.claim ?? '') };
   const start = Date.now();
   const input = await loadProofInput(options.proofPath, {
     allowUrlFetch: options.allowUrlFetch,

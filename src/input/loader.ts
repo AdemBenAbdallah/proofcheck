@@ -21,6 +21,18 @@ function isLeanProjectDir(p: string): boolean {
 }
 
 async function extractPdfText(pdfPath: string): Promise<string> {
+  const head = Buffer.alloc(5);
+  const fd = fs.openSync(pdfPath, 'r');
+  try {
+    fs.readSync(fd, head, 0, 5, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (head.toString('latin1') !== '%PDF-') {
+    throw new Error(
+      `${path.basename(pdfPath)} is named .pdf but is not a PDF file. Rename it to its real type (.md, .tex, .txt) so it is read as the text a human sees.`,
+    );
+  }
   const pdftotext = whichBinary('pdftotext');
   if (pdftotext) {
     const res = await runProcess(pdftotext, ['-layout', pdfPath, '-'], {
@@ -30,13 +42,8 @@ async function extractPdfText(pdfPath: string): Promise<string> {
       return res.stdout.trim();
     }
   }
-  // Minimal fallback: extract printable ASCII strings from uncompressed PDF text runs
-  const buf = fs.readFileSync(pdfPath);
-  const raw = buf.toString('latin1');
-  const matches = Array.from(raw.matchAll(/\(([^()\\]{4,})\)\s*Tj/g)).map((m) => m[1]);
-  if (matches.length > 0) {
-    return matches.join('\n');
-  }
+  // No home-made PDF parsing: a crude parser can be shown different text than a
+  // human sees. Without pdftotext we refuse.
   throw new Error(
     'Could not extract text from PDF. Install `pdftotext` (poppler-utils) for reliable PDF reading.',
   );

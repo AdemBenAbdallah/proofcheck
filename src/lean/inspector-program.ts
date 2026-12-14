@@ -18,6 +18,7 @@ structure Job where
   targets : Array String
   trustedRoots : Array String
   maxLocalDefs : Nat
+  allowedAxioms : Array String := #[]
   solutionTheorem : String := ""
   referenceTheorem : String := ""
   deriving FromJson
@@ -71,6 +72,59 @@ def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
       if let some n := entry.globalName? then s := s.insert n
   return s
 
+/-- Operations whose Lean value on "out of domain" inputs is a convention
+    (a junk value) that ordinary mathematics does not share. -/
+def classifyJunk (n : String) (args : Array Expr) : Option String :=
+  let ty0 := (args[0]?.bind (·.constName?)).map (·.toString) |>.getD ""
+  let ty1 := (args[1]?.bind (·.constName?)).map (·.toString) |>.getD ""
+  match n with
+  | "HSub.hSub" => if ty0 == "Nat" then some "subtraction on natural numbers (truncated: a - b = 0 when a < b)" else none
+  | "HDiv.hDiv" =>
+    if ty0 == "Nat" then some "division on natural numbers (rounds down; x / 0 = 0)"
+    else if ty0 == "Int" then some "division on integers (rounds; x / 0 = 0)"
+    else some "division (x / 0 = 0)"
+  | "HMod.hMod" => some "remainder (x % 0 = x)"
+  | "Inv.inv" => some "inverse (0⁻¹ = 0)"
+  | "Real.log" => some "Real.log (log 0 = 0, and log x = log |x| for x < 0)"
+  | "Real.logb" => some "Real.logb (junk values at 0, negatives and base 1)"
+  | "Real.sqrt" => some "Real.sqrt (√x = 0 for x < 0)"
+  | "Nat.sqrt" => some "Nat.sqrt (floor of the square root)"
+  | "Real.rpow" => some "real power x ^ y (special values for x ≤ 0)"
+  | "HPow.hPow" => if ty0 == "Real" && ty1 == "Real" then some "real power x ^ y (special values for x ≤ 0)" else none
+  | "Real.arcsin" => some "Real.arcsin (clamped outside [-1, 1])"
+  | "Real.arccos" => some "Real.arccos (clamped outside [-1, 1])"
+  | "Real.tan" => some "Real.tan (tan x = 0 where cos x = 0)"
+  | "tsum" => some "infinite sum ∑' (= 0 when the series is not summable)"
+  | "deriv" => some "deriv (= 0 where the function is not differentiable)"
+  | "fderiv" => some "fderiv (= 0 where the function is not differentiable)"
+  | "MeasureTheory.integral" => some "integral (= 0 when the function is not integrable)"
+  | "intervalIntegral" => some "interval integral (= 0 when the function is not integrable)"
+  | "Nat.card" => some "Nat.card (= 0 for infinite types)"
+  | "Set.ncard" => some "Set.ncard (= 0 for infinite sets)"
+  | "Int.toNat" => some "Int.toNat (negative numbers become 0)"
+  | "Nat.pred" => some "Nat.pred (pred 0 = 0)"
+  | "limUnder" => some "limUnder (an arbitrary value when the limit does not exist)"
+  | _ => none
+
+partial def junkOps (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :=
+  match e with
+  | .app .. =>
+    let fn := e.getAppFn
+    let args := e.getAppArgs
+    let acc := match fn.constName? with
+      | some n => match classifyJunk n.toString args with
+        | some d => acc.insert d
+        | none => acc
+      | none => acc
+    let acc := junkOps fn acc
+    args.foldl (fun a x => junkOps x a) acc
+  | .lam _ t b _ => junkOps b (junkOps t acc)
+  | .forallE _ t b _ => junkOps b (junkOps t acc)
+  | .letE _ t v b _ => junkOps b (junkOps v (junkOps t acc))
+  | .mdata _ b => junkOps b acc
+  | .proj _ _ b => junkOps b acc
+  | _ => acc
+
 def inspect (env : Environment) (job : Job) : IO Json := do
   let (trusted, untrustedMods) ← trustedModules env job.trustedRoots
   let insts := instanceNames env
@@ -96,6 +150,16 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         violations := violations.push (viol "unsafe" s!"{name} is declared unsafe in module {modName}")
       if let .axiomInfo _ := info then
         violations := violations.push (viol "axiom" s!"Custom axiom {name} declared in module {modName}")
+      -- EVERY declaration in the proof's own files must be fully proved, not just the
+      -- theorem we report on: a private theorem, an instance or a def proved with
+      -- sorry (or stop, which inserts it) must not hide next to an honest theorem.
+      match info with
+      | .axiomInfo _ => pure ()
+      | _ =>
+        let axs ← runMeta env (collectAxioms name)
+        let bad := axs.filter (fun a => !job.allowedAxioms.contains a.toString)
+        if !bad.isEmpty then
+          violations := violations.push (viol "unproved" s!"{name} (module {modName}) depends on {bad.toList}")
 
   let mut theorems : Array Json := #[]
   for t in job.targets do
@@ -153,7 +217,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),
-        ("localDefinitionsTruncated", toJson truncated)]
+        ("localDefinitionsTruncated", toJson truncated),
+        ("junkValueOperations", toJson (junkOps info.type {}).toArray)]
   return Json.mkObj [
     ("theorems", Json.arr theorems),
     ("violations", Json.arr violations),

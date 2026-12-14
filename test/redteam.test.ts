@@ -110,3 +110,32 @@ describe('Red-team regressions: informal step numbers', () => {
     );
   });
 });
+
+describe('Red-team round 2 regressions', () => {
+  it('treats #exit as a cheat (the rest of the file is never checked)', () => {
+    const flags = scanLeanSource('theorem a : True := trivial\n#exit\ntheorem b : False := sorry\n', 'Exit.lean');
+    assert.ok(flags.some((f) => f.kind === 'exit' && f.severity === 'fatal'));
+  });
+
+  it('rejects a file whose PRIVATE theorem is unproved, even if the checked one is honest', async () => {
+    const dir = fs.mkdtempSync(path.join(os.homedir(), '.cache', 'proofcheck', 'priv-'));
+    const file = path.join(dir, 'Main.lean');
+    fs.writeFileSync(
+      file,
+      'theorem small (n : Nat) (h : n ≤ 1) : n * n = n := by\n  match n, h with\n  | 0, _ => rfl\n  | 1, _ => rfl\n\nprivate theorem big (n : Nat) : n * n = n := by\n  stop\n  omega\n',
+    );
+    try {
+      const res = await verifyLeanProof({ proofPath: file });
+      assert.equal(res.passedMachineChecks, false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('measures how much of a written proof the steps cover', async () => {
+    const { stepCoverage } = await import('../src/informal/steps.js');
+    const proof = 'Step 1: a b c.\n\nStep 2: d e f.';
+    assert.equal(stepCoverage(proof, [{ number: 1, title: '', text: 'Step 1: a b c.' }]) < 0.8, true);
+    assert.equal(stepCoverage(proof, heuristicSplitSteps(proof)), 1);
+  });
+});

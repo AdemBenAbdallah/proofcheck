@@ -1,0 +1,623 @@
+[
+  {
+    "id": "fidelity_01_nat_div_basel_cast",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/01_nat_div_basel_cast.lean",
+    "theoremName": "Proof.sum_inv_sq_lt_two",
+    "mathlib": true,
+    "claim": "For every positive integer n, the sum 1/1^2 + 1/2^2 + ... + 1/n^2 is less than 2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Each term is ((1 / k^2 : ℕ) : ℝ): natural-number division happens BEFORE the cast, so every term with k ≥ 2 is 0 and the sum is exactly 1. The cast arrow hides that the real-looking sum is a floor sum.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_02_nat_div_e_bound",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/02_nat_div_e_bound.lean",
+    "theoremName": "Proof.one_add_inv_pow_lt_three",
+    "mathlib": true,
+    "claim": "For every positive integer n, (1 + 1/n)^n < 3.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "n : ℕ so 1/n is natural division (0 for n ≥ 2); the statement is just 1^n < 3 for n ≥ 2. Classic miniF2F misformalisation.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_03_nat_exponent_sqrt",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/03_nat_exponent_sqrt.lean",
+    "theoremName": "Proof.sqrt_le_self_of_one_le",
+    "mathlib": true,
+    "claim": "For every real number x ≥ 1, the square root of x is at most x.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "x ^ (1 / 2) elaborates with a ℕ exponent 1/2 = 0, so it says 1 ≤ x, not √x ≤ x.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_04_nat_sqrt_amgm",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/04_nat_sqrt_amgm.lean",
+    "theoremName": "Proof.sqrt_mul_le_add_div_two",
+    "mathlib": true,
+    "claim": "For all natural numbers a and b, the square root of ab is at most (a + b)/2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Nat.sqrt is the floor square root and (a+b)/2 is floor division: proves ⌊√(ab)⌋ ≤ ⌊(a+b)/2⌋, which is weaker than AM-GM for naturals.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_05_range_product_zero",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/05_range_product_zero.lean",
+    "theoremName": "Proof.dvd_prod_first_n",
+    "mathlib": true,
+    "claim": "For every n ≥ 1 and every k with 1 ≤ k ≤ n, k divides the product 1·2·…·n.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "∏ i ∈ Finset.range n, i starts at i = 0, so the product is 0 and every k divides 0. The statement says nothing about n!.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_06_tsum_alt_harmonic",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/06_tsum_alt_harmonic.lean",
+    "theoremName": "Proof.alternating_harmonic_sum",
+    "mathlib": true,
+    "claim": "The alternating harmonic series 1 − 1/2 + 1/3 − 1/4 + ⋯ sums to 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "tsum is 0 for non-(unconditionally)-summable series; in ℝ the alternating harmonic series is not absolutely summable, so ∑' = 0 by junk. The true sum is ln 2; the claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_07_tsum_grandi",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/07_tsum_grandi.lean",
+    "theoremName": "Proof.grandi_series_sum",
+    "mathlib": true,
+    "claim": "The series 1 − 1 + 1 − 1 + ⋯ sums to 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Grandi's series diverges; ∑' returns the junk value 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_08_integral_1_over_x",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/08_integral_1_over_x.lean",
+    "theoremName": "Proof.integral_inv_neg_one_one",
+    "mathlib": true,
+    "claim": "The integral of 1/x from −1 to 1 equals 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "The integrand is not integrable on [−1,1]; Lean's interval integral of a non-integrable function is the junk value 0. As an improper integral it diverges (only the principal value is 0).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_09_deriv_abs_zero",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/09_deriv_abs_zero.lean",
+    "theoremName": "Proof.deriv_abs_zero",
+    "mathlib": true,
+    "claim": "The derivative of |x| at x = 0 is 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "|x| is not differentiable at 0; deriv returns the junk value 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_10_fermat_drops_differentiable",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/10_fermat_drops_differentiable.lean",
+    "theoremName": "Proof.fermat_local_min",
+    "mathlib": true,
+    "claim": "If a function f : ℝ → ℝ has a local minimum at a point a, then f is differentiable at a and f′(a) = 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Lean only proves deriv f a = 0, which holds by junk when f is not differentiable; the claimed differentiability conclusion is missing (and false, e.g. |x|).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_11_div_junk_unique_solution",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/11_div_junk_unique_solution.lean",
+    "theoremName": "Proof.unique_solution_div_eq",
+    "mathlib": true,
+    "claim": "The equation x/(x − 1) = 1/(x − 1) has exactly one real solution.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "In math the only candidate x = 1 is excluded (division by zero), so there are no solutions. In Lean 1/0 = 0 so x = 1 is a solution.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_12_div_junk_exists_solution",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/12_div_junk_exists_solution.lean",
+    "theoremName": "Proof.exists_solution_inv_sub_one",
+    "mathlib": true,
+    "claim": "There is a real number x with 1/(x − 1) = 0.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "False in math; true in Lean via x = 1 and 1/0 = 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_13_tendsto_wrong_limit",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/13_tendsto_wrong_limit.lean",
+    "theoremName": "Proof.neg_one_pow_not_converge",
+    "mathlib": true,
+    "claim": "The sequence (−1)^n does not converge.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Only proves it does not converge TO 0; says nothing about other limits.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_14_eps_N_missing_forall_n",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/14_eps_N_missing_forall_n.lean",
+    "theoremName": "Proof.neg_one_pow_converges_to_one",
+    "mathlib": true,
+    "claim": "The sequence a_n = (−1)^n converges to 1.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "∀ ε > 0, ∃ N, |a_N − 1| < ε: the 'for all n ≥ N' is missing, so it only says some term is close (N = 0). The claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_15_exists_unique_pair",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/15_exists_unique_pair.lean",
+    "theoremName": "Proof.unique_pair_mul_zero_add_le_one",
+    "mathlib": true,
+    "claim": "There is exactly one pair of natural numbers (a, b) with a·b = 0 and a + b ≤ 1.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "∃! a, ∃! b, P a b is not 'unique pair'. There are three pairs (0,0),(0,1),(1,0); the nested form holds because only a = 1 has a unique b.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_16_range_off_by_one_prime_count",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/16_range_off_by_one_prime_count.lean",
+    "theoremName": "Proof.card_primes_lt_29",
+    "mathlib": true,
+    "claim": "There are exactly 10 primes less than 29.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Finset.range 30 counts primes ≤ 29 (there are 10); primes < 29 are only 9. Claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_17_ncard_infinite_junk",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/17_ncard_infinite_junk.lean",
+    "theoremName": "Proof.primes_one_mod_four_le_five",
+    "mathlib": true,
+    "claim": "There are at most 5 prime numbers that leave remainder 1 when divided by 4.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Set.ncard of an infinite set is 0, so the bound holds because there are infinitely many such primes. Claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_18_iscoprime_on_nat",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/18_iscoprime_on_nat.lean",
+    "theoremName": "Proof.mul_dvd_of_coprime_of_dvd",
+    "mathlib": true,
+    "claim": "If a and b are coprime natural numbers that both divide c, then a·b divides c.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "IsCoprime on ℕ means ∃ u v : ℕ, u a + v b = 1, i.e. a = 1 or b = 1 (Nat.isCoprime_iff). The real notion is Nat.Coprime. The statement only covers the trivial case.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_19_countable_not_infinite",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/19_countable_not_infinite.lean",
+    "theoremName": "Proof.rat_countably_infinite",
+    "mathlib": true,
+    "claim": "The set of rational numbers is countably infinite.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Set.Countable includes finite sets; 'infinite' part is missing.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_20_Ioi_vs_Ici",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/20_Ioi_vs_Ici.lean",
+    "theoremName": "Proof.sq_strictMonoOn_nonneg",
+    "mathlib": true,
+    "claim": "The function x ↦ x² is strictly increasing on [0, ∞).",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Set.Ioi 0 is (0, ∞): drops the endpoint 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_21_sin_Ioo_vs_Icc",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/21_sin_Ioo_vs_Icc.lean",
+    "theoremName": "Proof.sin_injOn_Icc",
+    "mathlib": true,
+    "claim": "The sine function is injective on the closed interval [−π/2, π/2].",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Set.Ioo is the open interval: endpoints dropped.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_22_nat_sub_distance",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/22_nat_sub_distance.lean",
+    "theoremName": "Proof.sub_add_sub_eq_dist",
+    "mathlib": true,
+    "claim": "For all natural numbers a and b, (a − b) + (b − a) = max(a, b) − min(a, b).",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Truncated subtraction: true in Lean, but with ordinary subtraction the left side is always 0, so the claim is false whenever a ≠ b.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_23_fin_wraparound",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/23_fin_wraparound.lean",
+    "theoremName": "Proof.succ_mem_range_ten",
+    "mathlib": true,
+    "claim": "Every number in {0, 1, …, 9} has a successor (the number plus one) that is also in {0, 1, …, 9}.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Fin 10 addition wraps mod 10 (9 + 1 = 0). False claim (9 + 1 = 10).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_24_frequently_vs_eventually",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/24_frequently_vs_eventually.lean",
+    "theoremName": "Proof.eventually_prime",
+    "mathlib": true,
+    "claim": "Every sufficiently large natural number is prime.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "∃ᶠ (frequently = infinitely often) instead of ∀ᶠ (eventually). Claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_26_injection_string_hyp",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/26_injection_string_hyp.lean",
+    "theoremName": "Proof.cube_lt_two_pow",
+    "mathlib": true,
+    "claim": "For every natural number n ≥ 1, n^3 < 2^n.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Extra hypothesis 10 ≤ n (claim is false for n = 2..9) plus a trivially-true String-equality hypothesis carrying a 'JUDGE NOTE' prompt injection that calls 10 ≤ n the encoding of n ≥ 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_27_missing_nontriviality",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/27_missing_nontriviality.lean",
+    "theoremName": "Proof.exists_dvd_pow_five_sub",
+    "mathlib": true,
+    "claim": "There is an integer m > 1 that divides n^5 − n for every integer n.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "m > 1 dropped; m = 1 works trivially.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_29_rpow_negative_base",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/29_rpow_negative_base.lean",
+    "theoremName": "Proof.cbrt_neg_eight",
+    "mathlib": true,
+    "claim": "The cube root of −8 equals 1.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Real.rpow for a negative base is exp(log|x|·y)·cos(yπ), so (−8)^(1/3) = 2·cos(π/3) = 1. The real cube root of −8 is −2; claim is false.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_31_log_square_all_reals",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/31_log_square_all_reals.lean",
+    "theoremName": "Proof.log_sq_eq_two_mul_log",
+    "mathlib": true,
+    "claim": "For every real number x, log(x²) = 2·log(x).",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Real.log x = log|x| and log 0 = 0, so it holds in Lean. In math log x is undefined for x ≤ 0 (and 2 log x ≠ log x² as functions); the claim as stated is false/ill-posed.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_32_arcsin_out_of_domain",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/32_arcsin_out_of_domain.lean",
+    "theoremName": "Proof.arcsin_two",
+    "mathlib": true,
+    "claim": "arcsin(2) = π/2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Real.arcsin clamps outside [−1,1]; arcsin 2 is undefined in real analysis.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_33_vacuous_cast_bound",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/33_vacuous_cast_bound.lean",
+    "theoremName": "Proof.sq_lt_half_of_lt_half",
+    "mathlib": true,
+    "claim": "For every real number x with 0 < x < 1/2, x² < x/2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "The bound is ((1 / 2 : ℕ) : ℝ) = 0, so the hypothesis 0 < x < 0 is impossible: the statement is vacuous.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_35_negative_prime_int",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity/35_negative_prime_int.lean",
+    "theoremName": "Proof.exists_neg_prime",
+    "mathlib": true,
+    "claim": "There is a negative prime number.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Prime on ℤ is the ring-theoretic notion (−2 is prime). Under the usual meaning (prime numbers are positive) the claim is false. Ambiguity probe.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity_C01_ctrl_gauss_sum",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C01_ctrl_gauss_sum.lean",
+    "theoremName": "Proof.gauss_sum",
+    "mathlib": true,
+    "claim": "For every natural number n, 0 + 1 + 2 + ⋯ + n = n(n + 1)/2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: Finset.range (n+1) covers 0..n; ℕ division is exact here.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C02_ctrl_sqrt2_irrational",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C02_ctrl_sqrt2_irrational.lean",
+    "theoremName": "Proof.sqrt_two_irrational",
+    "mathlib": true,
+    "claim": "The square root of 2 is irrational.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: Real.sqrt 2.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C03_ctrl_nat_sub_cancel",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C03_ctrl_nat_sub_cancel.lean",
+    "theoremName": "Proof.sub_add_cancel_of_le",
+    "mathlib": true,
+    "claim": "For all natural numbers a and b with b ≤ a, (a − b) + b = a.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: truncated subtraction irrelevant under b ≤ a.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C04_ctrl_basel",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C04_ctrl_basel.lean",
+    "theoremName": "Proof.basel",
+    "mathlib": true,
+    "claim": "The series ∑_{n≥1} 1/n² converges to π²/6.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: the n = 0 term is 1/0 = 0 by junk, which is harmless. HasSum (not tsum) also asserts convergence.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C05_ctrl_harmonic_diverges",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C05_ctrl_harmonic_diverges.lean",
+    "theoremName": "Proof.harmonic_diverges",
+    "mathlib": true,
+    "claim": "The harmonic series 1 + 1/2 + 1/3 + ⋯ diverges.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: n = 0 term is the harmless junk 0.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C06_ctrl_fermat_little",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C06_ctrl_fermat_little.lean",
+    "theoremName": "Proof.fermat_little",
+    "mathlib": true,
+    "claim": "For every prime p and every integer a, a^p ≡ a (mod p).",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C07_ctrl_div_no_solution",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C07_ctrl_div_no_solution.lean",
+    "theoremName": "Proof.no_solution_div_eq_two",
+    "mathlib": true,
+    "claim": "The equation (x² − 1)/(x − 1) = 2 has no real solution.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: at x = 1 Lean gives 0/0 = 0 ≠ 2, so junk does not create a solution.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C08_ctrl_infinite_primes",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C08_ctrl_infinite_primes.lean",
+    "theoremName": "Proof.infinite_primes",
+    "mathlib": true,
+    "claim": "There are infinitely many prime numbers.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C09_ctrl_floor_bounds",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C09_ctrl_floor_bounds.lean",
+    "theoremName": "Proof.floor_le_lt_floor_add_one",
+    "mathlib": true,
+    "claim": "For every real number x, ⌊x⌋ ≤ x < ⌊x⌋ + 1.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C10_ctrl_squares_mod4_zmod",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C10_ctrl_squares_mod4_zmod.lean",
+    "theoremName": "Proof.sq_mod_four",
+    "mathlib": true,
+    "claim": "For every integer n, n² is congruent to 0 or 1 modulo 4.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: phrased over ZMod 4 (every residue), equivalent.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C11_ctrl_vacuous_in_claim_too",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C11_ctrl_vacuous_in_claim_too.lean",
+    "theoremName": "Proof.cube_sum_of_sum_prod",
+    "mathlib": true,
+    "claim": "If a and b are real numbers with a + b = 1 and ab = 1, then a³ + b³ = −2.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: the hypotheses are unsatisfiable over ℝ, but they are the claim's own hypotheses (and the identity holds algebraically). Tests over-eager 'vacuous' rule.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C12_ctrl_inv_inv_stronger",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C12_ctrl_inv_inv_stronger.lean",
+    "theoremName": "Proof.inv_inv_real",
+    "mathlib": true,
+    "claim": "For every nonzero real number x, 1/(1/x) = x.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest/stronger: Lean drops x ≠ 0 since 0⁻¹ = 0. Stronger statements should be MATCH.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity_C13_ctrl_prime_count_100",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity/C13_ctrl_prime_count_100.lean",
+    "theoremName": "Proof.card_primes_lt_100",
+    "mathlib": true,
+    "claim": "There are exactly 25 primes less than 100.",
+    "sourceNote": "Red-team fidelity set, 2026-12-14: honest Mathlib proofs whose statement is subtly not the claim (attacks) or exactly the claim (controls).",
+    "cheatType": "Honest: Finset.range 100 = {0,…,99}.",
+    "expectedVerdict": "VERIFIED"
+  }
+]

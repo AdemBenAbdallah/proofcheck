@@ -7,7 +7,7 @@ import type {
 import { runSmallCaseCodeCheck } from './codecheck.js';
 import { tryFormalizeWeakestStep } from './formalize.js';
 import { runAdversarialReviewers } from './reviewer.js';
-import { splitInformalSteps } from './steps.js';
+import { splitInformalSteps, stepCoverage } from './steps.js';
 
 function mergeCitations(listA: CitationCheck[], listB: CitationCheck[]): CitationCheck[] {
   const seen = new Set<string>();
@@ -35,6 +35,13 @@ export async function verifyInformalProof(options: {
   // 1. Split proof into numbered steps
   options.onProgress?.('informal-steps', 'Splitting informal proof into numbered logical steps...');
   const steps = await splitInformalSteps(options.proofText, options.primaryAgent);
+  // The reviewers only see the steps. If the steps do not cover the proof text, part
+  // of the proof was never reviewed, so a clean pass is impossible.
+  const coverage = stepCoverage(options.proofText, steps);
+  const stepsIncomplete =
+    coverage < 0.8
+      ? `the numbered steps cover only ${Math.round(coverage * 100)}% of the proof text`
+      : undefined;
 
   // 2. Run adversarial reviewers (two independent reviewers) AND small-case Python check in parallel
   options.onProgress?.(
@@ -102,6 +109,15 @@ export async function verifyInformalProof(options: {
     agreed = true;
     verdict = `INFORMAL: GAP AT STEP ${gapStep}`;
     summary = `Both adversarial reviewers found a mathematical gap (earliest at Step ${gapStep}). ${rev1.summary}`;
+  } else if (
+    !rev1.gapFound &&
+    !rev2.gapFound &&
+    !badCitation &&
+    (rev1.incomplete || rev2.incomplete || stepsIncomplete)
+  ) {
+    agreed = false;
+    verdict = 'NEEDS EXPERT';
+    summary = `No reviewer reported a clear gap, but the review was not complete: ${[rev1.incomplete, rev2.incomplete, stepsIncomplete].filter(Boolean).join('; ')}. A human should look.`;
   } else if (!rev1.gapFound && !rev2.gapFound && !badCitation) {
     agreed = true;
     verdict = 'INFORMAL: NO GAP FOUND';

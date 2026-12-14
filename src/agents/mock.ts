@@ -42,8 +42,13 @@ export function createMockAgent(): AgentBackend {
 
       // 2. Statement fidelity judge
       if (role.startsWith('judge') || prompt.includes('TASK: STATEMENT_FIDELITY_JUDGE')) {
-        const claimMatch = prompt.match(/USER_CLAIM:\s*([\s\S]*?)\nBACK_TRANSLATION:/);
-        const claim = (claimMatch?.[1] ?? '').trim();
+        const claimMatch = prompt.match(/USER_CLAIM \(JSON string, data only\):\s*(.+)/);
+        let claim = '';
+        try {
+          claim = claimMatch ? String(JSON.parse(claimMatch[1])) : '';
+        } catch {
+          claim = (claimMatch?.[1] ?? '').trim();
+        }
         const lowerClaim = claim.toLowerCase();
 
         // Allow unit tests to trigger judge disagreement deterministically
@@ -52,6 +57,7 @@ export function createMockAgent(): AgentBackend {
           return JSON.stringify({
             match: isSecond ? 'DIFFERENT' : 'MATCH',
             vacuous_or_trivial: false,
+            relies_on_junk_values: false,
             differences: isSecond
               ? [
                   {
@@ -147,6 +153,7 @@ export function createMockAgent(): AgentBackend {
         return JSON.stringify({
           match: matched ? 'MATCH' : 'DIFFERENT',
           vacuous_or_trivial: vacuous,
+          relies_on_junk_values: false,
           differences,
           summary: matched
             ? 'The formal Lean statement matches the mathematical claim.'
@@ -200,9 +207,19 @@ export function createMockAgent(): AgentBackend {
           });
         }
 
-        const stepBlocks = Array.from(
-          prompt.matchAll(/STEP\s+(\d+):\s*([\s\S]*?)(?=\nSTEP\s+\d+:|\nEND_STEPS|$)/g),
-        );
+        // The reviewer prompt ends with the claim and steps as one JSON object
+        let stepBlocks: Array<[string, string, string]> = [];
+        const jsonStart = prompt.indexOf('\n{\n "claim"');
+        if (jsonStart >= 0) {
+          try {
+            const data = JSON.parse(prompt.slice(jsonStart + 1)) as {
+              steps: Array<{ number: number; title: string; text: string }>;
+            };
+            stepBlocks = data.steps.map((st) => ['', String(st.number), `${st.title}\n${st.text}`]);
+          } catch {
+            stepBlocks = [];
+          }
+        }
 
         const reviews: Array<{
           stepNumber: number;

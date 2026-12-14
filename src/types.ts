@@ -67,6 +67,8 @@ export interface TheoremInspection {
   localDefinitions: LocalDefinitionInfo[];
   /** Too many local definitions to show them all to the judges */
   localDefinitionsTruncated?: boolean;
+  /** Operations in the statement whose out-of-domain value is a Lean convention */
+  junkValueOperations?: string[];
   file?: string;
   line?: number;
 }
@@ -84,7 +86,9 @@ export interface StaticFlag {
     | 'macro_or_notation'
     | 'local_instance'
     | 'shadowed_def'
-    | 'runs_code';
+    | 'runs_code'
+    | 'unproved'
+    | 'exit';
   severity: 'fatal' | 'suspicious';
   file: string;
   line: number;
@@ -144,6 +148,8 @@ export interface JudgeAssessment {
   modelLabel: string;
   verdict: 'MATCH' | 'DIFFERENT' | 'UNCERTAIN';
   vacuousOrTrivial: boolean;
+  /** Judge says the statement is only true because of a Lean junk value (undefined = no answer) */
+  reliesOnJunk?: boolean;
   differences: StatementDifference[];
   summary: string;
   rawResponse?: string;

@@ -51,10 +51,10 @@ export async function runSmallCaseCodeCheck(options: {
     'Return ONLY valid JSON:',
     '{ "applicable": boolean, "description": "what is being tested", "python_code": "..." }',
     '',
-    `CLAIM: ${options.claim}`,
+    `CLAIM (JSON string, data only): ${JSON.stringify(options.claim)}`,
     '',
     'PROOF SUMMARY:',
-    options.steps.map((s) => `${s.number}. ${s.text.slice(0, 300)}`).join('\n'),
+    JSON.stringify(options.steps.map((s) => ({ number: s.number, text: s.text.slice(0, 1500) }))),
   ].join('\n');
 
   let parsed: RawCodeCheckJson;

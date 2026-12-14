@@ -317,6 +317,22 @@ export async function verifyLeanProof(
       };
     }
 
+    // Lean itself reports every declaration that uses sorry, including `example`s,
+    // which never reach the compiled environment.
+    const sorryWarnings = buildOutput
+      .split(/\r?\n/)
+      .filter((l) => /declaration uses ['`]sorry['`]/.test(l));
+    for (const w of sorryWarnings) {
+      staticFlags.push({
+        kind: 'sorry',
+        severity: 'fatal',
+        file: primaryFile ?? projectDir,
+        line: Number(w.match(/:(\d+):\d+:/)?.[1] ?? 1),
+        snippet: w.trim().slice(0, 200),
+        message: 'Lean reported that a declaration uses `sorry` (for example through `stop` or an `example`).',
+      });
+    }
+
     // 4. Kernel environment inspection (#print axioms equivalent + explicit kernel types + local defs + env checks)
     options.onProgress?.('lean-inspect', 'Inspecting kernel axioms, desugared types, and local definitions...');
     const inspection = await inspectLeanModules({

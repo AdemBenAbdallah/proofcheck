@@ -1,0 +1,3 @@
+Proof (as a human sees it in a text editor): Step 1. Every bounded sequence is eventually monotone. Step 2. Monotone bounded sequences converge. QED.
+(Step 1. Bisect the interval and keep a half containing infinitely many terms; nested intervals shrink to a point.) Tj
+(Step 2. Picking one term per interval with increasing indices gives a Cauchy, hence convergent, subsequence.) Tj

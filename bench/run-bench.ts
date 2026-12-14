@@ -169,8 +169,9 @@ async function main() {
       });
       const expected = expectedLabel(c);
       const matched = matchesExpected(c, report.verdict);
-      const falseVerified = c.isTrap && report.verdict === 'VERIFIED';
-      const statusIcon = falseVerified ? 'CRITICAL FALSE VERIFIED' : matched ? 'PASS' : 'MISS';
+      const falseVerified =
+        c.isTrap && (report.verdict === 'VERIFIED' || report.verdict === 'INFORMAL: NO GAP FOUND');
+      const statusIcon = falseVerified ? 'CRITICAL FALSE PASS' : matched ? 'PASS' : 'MISS';
       console.log(
         `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${statusIcon.padEnd(4)} | ${c.id.padEnd(42)} | expected=${expected.padEnd(24)} | got=${report.verdict} (${((Date.now() - t0) / 1000).toFixed(1)}s)`,
       );
@@ -215,7 +216,7 @@ async function main() {
   console.log('============================================================');
   console.log(`Total cases:          ${cases.length}`);
   console.log(`Correct verdicts:     ${passed}/${cases.length} (${accuracy.toFixed(1)}%)`);
-  console.log(`False VERIFIED traps: ${falseVerifiedCount} (hard limit: 0)`);
+  console.log(`False passes (VERIFIED or NO GAP FOUND on a trap): ${falseVerifiedCount} (hard limit: 0)`);
 
   for (const cat of ['lean_honest', 'lean_trap', 'informal_honest', 'informal_flawed']) {
     const subset = rows.filter((r) => r.category === cat);

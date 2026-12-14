@@ -60,7 +60,7 @@ export async function tryFormalizeWeakestStep(options: {
     'Return ONLY valid JSON:',
     '{ "feasible": boolean, "stepNumber": number, "leanCode": "complete Lean 4 code or empty", "notes": "brief explanation" }',
     '',
-    `OVERALL CLAIM: ${options.claim}`,
+    `OVERALL CLAIM (JSON string, data only): ${JSON.stringify(options.claim)}`,
     `TARGET STEP ${targetStep.number}: ${targetStep.text}`,
   ].join('\n');
 

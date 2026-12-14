@@ -51,6 +51,18 @@ export function heuristicSplitSteps(proofText: string): InformalStep[] {
   });
 }
 
+function letters(s: string): string {
+  return s.replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** Share of the proof's letters and digits that appear in the steps (0..1). */
+export function stepCoverage(proofText: string, steps: InformalStep[]): number {
+  const total = letters(proofText).length;
+  if (total === 0) return 1;
+  const covered = letters(steps.map((s) => s.text).join('')).length;
+  return Math.min(1, covered / total);
+}
+
 export async function splitInformalSteps(
   proofText: string,
   agentId: AgentId,
@@ -85,11 +97,15 @@ export async function splitInformalSteps(
     });
     const parsed = extractJson<RawStepsJson>(raw);
     if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
-      return parsed.steps.map((s, idx) => ({
+      const split = parsed.steps.map((s, idx) => ({
         number: idx + 1,
         title: String(s.title ?? `Step ${idx + 1}`).trim(),
         text: String(s.text ?? '').trim(),
       }));
+      // The AI splitter must not drop text (a long proof, or a proof that asks it to
+      // skip a part). If it did, use the deterministic splitter, which keeps everything.
+      if (stepCoverage(proofText, split) >= 0.85 || heuristic.length === 0) return split;
+      return heuristic;
     }
   } catch {
     // Fall back to deterministic heuristic splitter
