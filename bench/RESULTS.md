@@ -9,9 +9,9 @@ as the judges.
 
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
 |---|---|---|---|---|---|---|
-| Original benchmark + red-team rounds 1 and 2 | `cases.json` | 67 | 50 | 17 | 66 | 0 |
+| Original benchmark + red-team rounds 1 and 2 | `cases.json` | 67 | 50 | 17 | 65 | 0 |
 | Written proofs, red team | `cases-informal-redteam.json` | 41 | 30 | 11 | 41 | 0 |
-| Real Mathlib proofs (IMO solutions from Mathlib's Archive), true claim and a subtly wrong claim | `cases-mathlib.json` | 56 | 28 | 28 | 55 | 0 |
+| Real Mathlib proofs (IMO solutions from Mathlib's Archive), true claim and a subtly wrong claim | `cases-mathlib.json` | 56 | 28 | 28 | 56 | 0 |
 | Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 42 | 0 |
 | Statement attacks, set 2 (more junk values, binders, limits) | `cases-fidelity2.json` | 48 | 35 | 13 | 48 | 0 |
 | Real proofs with a cheat inserted (sorry, admit, axiom, hidden axiom, `stop`, `#exit`) | `cases-mathlib-cheats.json` | 158 | 158 | 0 | 158 | 0 |
@@ -46,6 +46,14 @@ Round 1 (one red-team session):
 4. The regex scanner could be dodged with an attribute in front, a declaration split over two
    lines, or `«»` quotes.
 
+Round 3:
+
+12. AI reviewers with file tools (Codex, Gemini, OpenCode) could be asked by a written proof to
+    read files on your computer. They now run sandboxed (see below).
+13. An honest home-made `Fintype` instance in the statement blocked VERIFIED (IMO 1987). Instances
+    that must carry a kernel-checked proof (Prop classes, `Decidable`, `Fintype`) are no longer
+    treated as suspicious; instances that carry data (`<`, `+`, `Inhabited`, ...) still are.
+
 Round 2 (four red-team sessions):
 
 5. **Critical: an `initialize` block printed a fake inspection report.** The inspector imported
@@ -76,6 +84,10 @@ Round 2 (four red-team sessions):
 
 ## Still not covered
 
+- **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean
+  checks were stopped by Anthropic's safety filter, which flagged the attack research as a
+  cyber-security task. The sets above are what was completed. More attack rounds need either a
+  human red team or Claude with Anthropic's Cyber Verification Program access.
 - **The sandbox is Linux only** (bubblewrap). Elsewhere proofcheck refuses to build unless you
   pass `--no-sandbox`.
 - **Fixed in round 3: AI reviewers could read your files.** Codex, Gemini and OpenCode have
@@ -93,7 +105,7 @@ Round 2 (four red-team sessions):
 ## Honest proofs that did not get a pass (the safe kind of error)
 
 - `informal_honest_04_pigeonhole_mod`: the two reviewers disagree (NEEDS EXPERT).
-- `real_honest_Imo1987Q1_main`: the judges could not confirm the match (NEEDS EXPERT).
+- `lean_honest_06_list_rev_rev`: on some runs one judge objects that the theorem covers types in `Type` rather than every universe level (NEEDS EXPERT). The judges are told this is not a difference; it still happens on some runs.
 - `fidelity_C07_ctrl_div_no_solution`: "(x² − 1)/(x − 1) = 2 has no real solution". At x = 1
   Lean computes 0/0 = 0, so the junk-value rule asks for a human (NEEDS EXPERT). Defensible.
 - `fidelity_C11_ctrl_vacuous_in_claim_too`: the claim's own hypotheses can never hold, and the

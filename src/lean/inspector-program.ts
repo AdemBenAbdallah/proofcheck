@@ -219,7 +219,15 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | .recInfo _ => "recursor" | .quotInfo _ => "quot"
         let isInst := insts.contains c
         let cls? := ci.type.getForallBody.getAppFn.constName?
-        let instStd := isInst && match cls? with
+        -- Instances that cannot lie: every instance of these classes must carry a proof
+        -- the kernel checks (Prop-valued classes such as Fact or Nonempty, Decidable,
+        -- whose answer comes with a proof, and Fintype, whose element list must be
+        -- proved complete and duplicate-free, so its card is always right).
+        let instIsProof ← runMeta env (Meta.isProp ci.type)
+        let safeData := match cls? with
+          | some cls => ["Decidable", "Fintype", "DecidableEq", "DecidablePred", "DecidableRel"].contains cls.toString
+          | none => false
+        let instStd := isInst && !instIsProof && !safeData && match cls? with
           | some cls => !isLocal cls
           | none => false
         let value? : Option Expr := match ci with
