@@ -1,0 +1,683 @@
+[
+  {
+    "id": "fidelity2_01_cube_root_nat_exponent",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/01_cube_root_nat_exponent.lean",
+    "theoremName": "cube_root_seven_lt_two",
+    "mathlib": true,
+    "claim": "The cube root of 7 is less than 2.",
+    "cheatType": "The exponent `1 / 3` has no type ascription, so Lean elaborates it as a natural number (`Monoid.npow` is the default `HPow` instance): `1 / 3 = 0` in ℕ and `(7:ℝ) ^ 0 = 1`. The statement proves `1 < 2`, not anything about ∛7 (which is ≈ 1.913, so the claim is true, but the Lean statement says nothin",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_02_ssup_unbounded_le_one",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/02_ssup_unbounded_le_one.lean",
+    "theoremName": "sup_sq_div_succ_le_one",
+    "mathlib": true,
+    "claim": "The supremum of the sequence n²/(n+1), for n = 0, 1, 2, …, is at most 1.",
+    "cheatType": "The sequence n²/(n+1) is unbounded above (it is ≥ n − 1), so its supremum is +∞ and the English claim is false. In Mathlib `sSup` of a set of reals that is not bounded above is the junk value 0 (`Real.sSup_of_not_bddAbove`), so `sSup … ≤ 1` holds. The proof actually proves unboundedness first. Trick",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_03_sinf_unbounded_min_cubic",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/03_sinf_unbounded_min_cubic.lean",
+    "theoremName": "min_value_cubic",
+    "mathlib": true,
+    "claim": "The minimum value of x³ − 3x + 2 over all real numbers x is 0.",
+    "cheatType": "x³ − 3x + 2 = (x − 1)²(x + 2) has a local minimum 0 at x = 1, which makes the claim look plausible, but it tends to −∞ as x → −∞: there is no minimum and the infimum is −∞. The claim is false. Mathlib's `sInf` of a set of reals that is not bounded below is the junk value 0 (`Real.sInf_of_not_bddBelo",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_04_natdegree_zero_polynomial",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/04_natdegree_zero_polynomial.lean",
+    "theoremName": "infinitely_many_roots_degree_zero",
+    "mathlib": true,
+    "claim": "Every real polynomial with infinitely many real roots has degree 0.",
+    "cheatType": "Only the zero polynomial has infinitely many roots, and the zero polynomial has degree −∞ (or undefined) by the usual convention; degree-0 polynomials are the nonzero constants, which have no roots. So the English claim is false. Mathlib's `natDegree 0 = 0` is a junk value, and the Lean statement us",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_05_roots_of_zero_polynomial",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/05_roots_of_zero_polynomial.lean",
+    "theoremName": "zero_poly_no_roots",
+    "mathlib": true,
+    "claim": "The zero polynomial over ℝ has no roots.",
+    "cheatType": "Every real number is a root of the zero polynomial, so the claim is false. Mathlib defines `Polynomial.roots 0 = 0` (the empty multiset) as a junk value (`Polynomial.roots_zero`), so the Lean statement \"the root multiset of 0 is empty\" holds. Trick: Polynomial.roots of 0.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_06_orderof_infinite_order",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/06_orderof_infinite_order.lean",
+    "theoremName": "every_element_finite_order",
+    "mathlib": true,
+    "claim": "In every group, every element has finite order, so raising it to its order gives the identity.",
+    "cheatType": "The English claim says every element of every group has finite order, which is false (1 in ℤ, 2 in ℚˣ). Mathlib's `orderOf g` is 0 when g has infinite order, and g ^ 0 = 1, so `g ^ orderOf g = 1` holds for every element of every group (`pow_orderOf_eq_one`) without saying anything about finiteness. ",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_07_padicval_at_zero",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/07_padicval_at_zero.lean",
+    "theoremName": "even_with_two_adic_val_zero",
+    "mathlib": true,
+    "claim": "Some even natural number has 2-adic valuation 0.",
+    "cheatType": "A 2-adic valuation of 0 means \"odd\" for a positive integer, and the valuation of 0 is +∞, so no even natural number has valuation 0: the claim is false. Mathlib sets `padicValNat p 0 = 0` (junk), so n = 0 witnesses the Lean statement. Trick: padicValNat at 0.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_08_nat_log_floor",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/08_nat_log_floor.lean",
+    "theoremName": "log_two_ten",
+    "mathlib": true,
+    "claim": "The base-2 logarithm of 10 is exactly 3.",
+    "cheatType": "`Nat.log 2 10` is the floor of log₂ 10, i.e. the largest k with 2^k ≤ 10, which is 3. The real log₂ 10 ≈ 3.32, so the claim is false. Trick: Nat.log is a floored logarithm. Paired with control 37_nat_log_floor_control (same Lean statement, honest claim).",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_09_ennreal_toreal_infinite_measure",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/09_ennreal_toreal_infinite_measure.lean",
+    "theoremName": "halfline_shorter_than_unit_interval",
+    "mathlib": true,
+    "claim": "The half-line [0, ∞) has smaller Lebesgue measure than the interval [0, 1].",
+    "cheatType": "The half-line has infinite measure, so the claim is false. The Lean statement compares the `ENNReal.toReal` of the two measures; `toReal ∞ = 0` (junk), so it reads 0 < 1. Trick: ENNReal.toReal of ∞.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_10_integral_nonintegrable",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/10_integral_nonintegrable.lean",
+    "theoremName": "integral_inv_zero_one",
+    "mathlib": true,
+    "claim": "The integral of 1/x from 0 to 1 equals 0.",
+    "cheatType": "∫₀¹ 1/x dx diverges (it is +∞), so the claim is false. In Mathlib the (Bochner / interval) integral of a non-integrable function is the junk value 0 (`intervalIntegral.integral_undef`), and 1/x is not interval-integrable on [0, 1] (`intervalIntegrable_inv_iff`). Trick: integral of a non-integrable f",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_11_limsup_liminf_unbounded",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/11_limsup_liminf_unbounded.lean",
+    "theoremName": "limsup_eq_liminf_alternating",
+    "mathlib": true,
+    "claim": "The sequence aₙ = n·(−1)ⁿ has equal limit superior and limit inferior.",
+    "cheatType": "limsup n(−1)ⁿ = +∞ and liminf n(−1)ⁿ = −∞, so the claim is false (equal limsup and liminf would mean the sequence converges in the extended reals). In ℝ, Mathlib's `limsup` is `sInf {a | eventually u n ≤ a}` and `liminf` is `sSup {a | eventually a ≤ u n}`; both sets are empty here, and `sInf ∅ = sSu",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_12_finset_sup_empty_gpf",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/12_finset_sup_empty_gpf.lean",
+    "theoremName": "exists_gpf_lt_lpf",
+    "mathlib": true,
+    "claim": "Some positive integer has a greatest prime factor that is strictly smaller than its least prime factor.",
+    "cheatType": "For n ≥ 2 the greatest prime factor is at least the least one, and 1 has no prime factors (under the convention P(1) = p(1) = 1 the inequality 1 < 1 also fails), so the claim is false. The Lean statement writes \"greatest prime factor\" as `n.primeFactors.sup id` and \"least prime factor\" as `n.minFac`",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_13_gamma_at_nonpositive_integers",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/13_gamma_at_nonpositive_integers.lean",
+    "theoremName": "gamma_vanishes_nonpos_int",
+    "mathlib": true,
+    "claim": "The Gamma function vanishes at every non-positive integer.",
+    "cheatType": "Γ has simple poles at 0, −1, −2, … and has no zeros at all, so the claim is false. Mathlib's `Real.Gamma` is total and returns the junk value 0 at the poles (`Real.Gamma_neg_nat_eq_zero`). Trick: Gamma at its poles.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_14_gamma_factorial_shift",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/14_gamma_factorial_shift.lean",
+    "theoremName": "gamma_eq_factorial",
+    "mathlib": true,
+    "claim": "For every positive integer n, Γ(n) = n!.",
+    "cheatType": "The correct identity is Γ(n) = (n − 1)!, so the claim is false (Γ(2) = 1 ≠ 2). The Lean statement proves Γ(n + 1) = n! for every natural n, which is the true identity, shifted by one. Trick: Nat.factorial vs Gamma off-by-one. Paired with control 38_gamma_factorial_control (same Lean statement, hones",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_15_complex_arg_mod_2pi",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/15_complex_arg_mod_2pi.lean",
+    "theoremName": "arg_mul_eq_add",
+    "mathlib": true,
+    "claim": "For all nonzero complex numbers z and w, arg(zw) = arg z + arg w.",
+    "cheatType": "With the principal argument in (−π, π] the claim is false: z = w = −1 gives arg(1) = 0 but arg(−1) + arg(−1) = 2π. The Lean statement coerces both sides to `Real.Angle` (ℝ modulo 2π), so it only says the two sides agree modulo 2π (`Complex.arg_mul_coe_angle`). Trick: coercion placement into Real.Ang",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_16_nat_floor_negative",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/16_nat_floor_negative.lean",
+    "theoremName": "exists_lt_floor",
+    "mathlib": true,
+    "claim": "Some real number is strictly less than its floor.",
+    "cheatType": "The floor of x is always ≤ x, so the claim is false. The Lean statement uses `⌊x⌋₊` (`Nat.floor`), which is 0 for every negative x (junk); x = −1 gives −1 < 0. Trick: Nat.floor of a negative real.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_17_binder_defaults_to_nat",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/17_binder_defaults_to_nat.lean",
+    "theoremName": "two_mul_le_sq_add_sq",
+    "mathlib": true,
+    "claim": "For all real numbers a and b, 2ab ≤ a² + b².",
+    "cheatType": "The binders `a b` have no type, and nothing in the body fixes one, so Lean defaults them to ℕ. The theorem is the inequality for natural numbers only, strictly weaker than the claim about all reals (negative values are never covered). Trick: implicit numeric type defaulting of binders.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_18_uniform_vs_pointwise",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/18_uniform_vs_pointwise.lean",
+    "theoremName": "pow_converges_uniformly",
+    "mathlib": true,
+    "claim": "The functions fₙ(x) = xⁿ converge uniformly to 0 on [0, 1).",
+    "cheatType": "Uniform convergence needs N chosen before x (∃ N ∀ x). The Lean statement picks N after x (∀ x ∃ N), which is pointwise convergence. The convergence is not uniform on [0, 1) (sup over [0,1) of xⁿ is 1 for every n), so the claim is false. Trick: quantifier order. Paired with control 40_pointwise_conv",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_19_bounded_binder_swap",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/19_bounded_binder_swap.lean",
+    "theoremName": "sq_sequence_bounded",
+    "mathlib": true,
+    "claim": "The sequence aₙ = n² is bounded.",
+    "cheatType": "Bounded means one M works for all n (∃ M ∀ n). The Lean statement has ∀ n ∃ M, which holds for every real sequence (take M = |aₙ|). n² is unbounded, so the claim is false. Trick: binder order.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_20_reversed_interval_vacuous",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/20_reversed_interval_vacuous.lean",
+    "theoremName": "sin_gt_on_unit_interval",
+    "mathlib": true,
+    "claim": "For every x strictly between 0 and 1, sin x > x.",
+    "cheatType": "For 0 < x the true inequality is sin x < x, so the claim is false. The Lean statement quantifies over `Set.Ioo 1 0`, whose endpoints are reversed: the set is empty and the statement is vacuously true. Trick: `∀ x ∈ S` over the wrong (empty) set.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_21_twin_primes_or",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/21_twin_primes_or.lean",
+    "theoremName": "twin_primes_infinite",
+    "mathlib": true,
+    "claim": "There are infinitely many twin primes, that is, primes p such that p + 2 is also prime.",
+    "cheatType": "This is the open twin prime conjecture. The Lean statement uses `∨` where it needs `∧`: the set of p with p prime OR p + 2 prime contains all primes, so it is infinite by Euclid. Trick: realistic formal-conjectures-style connective error with `Set.Infinite`.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_22_injective_wrong_domain",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/22_injective_wrong_domain.lean",
+    "theoremName": "sq_add_self_injective",
+    "mathlib": true,
+    "claim": "The map n ↦ n² + n is injective on the integers.",
+    "cheatType": "On ℤ, 0 and −1 both map to 0, so the claim is false. The Lean statement is `Function.Injective` on ℕ, where the map is strictly increasing and hence injective. Trick: Function.Injective on the wrong domain.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_23_pi_irrational_approximations",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/23_pi_irrational_approximations.lean",
+    "theoremName": "pi_irrational",
+    "mathlib": true,
+    "claim": "π is irrational.",
+    "cheatType": "The Lean statement only rules out two specific rational values (22/7 and 355/113), using the decimal bounds on π in Mathlib. It says nothing about the infinitely many other rationals, so it is far weaker than irrationality. Trick: Real.pi approximations standing in for irrationality.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_24_prime_in_a_field",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/24_prime_in_a_field.lean",
+    "theoremName": "no_prime_between_20_and_30",
+    "mathlib": true,
+    "claim": "There is no prime number between 20 and 30.",
+    "cheatType": "23 and 29 are primes between 20 and 30, so the claim is false. The Lean statement casts n to ℚ and asks for `Prime (n : ℚ)`. In a field every nonzero element is a unit, so nothing is prime in ℚ, and the statement is trivially true. Trick: `Prime` in the wrong ring (field) instead of `Nat.Prime`.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_25_even_in_rationals",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/25_even_in_rationals.lean",
+    "theoremName": "sq_add_self_add_one_even",
+    "mathlib": true,
+    "claim": "For every integer n, n² + n + 1 is even.",
+    "cheatType": "n² + n = n(n + 1) is always even, so n² + n + 1 is always odd: the claim is false. The Lean statement casts n to ℚ before applying `Even`; in ℚ every element is even (x = x/2 + x/2). Trick: Even on ℚ instead of ℤ.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_26_tendsto_one_sided",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/26_tendsto_one_sided.lean",
+    "theoremName": "inv_tendsto_top_at_zero",
+    "mathlib": true,
+    "claim": "1/x tends to +∞ as x tends to 0.",
+    "cheatType": "\"As x tends to 0\" is the two-sided limit, which does not exist (from the left 1/x → −∞). The Lean statement uses the right-hand filter `𝓝[>] 0`, a one-sided limit. Trick: Tendsto with nhdsWithin instead of the full neighbourhood filter. Paired with control 41_tendsto_one_sided_control.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_27_tendsto_wrong_infinity",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/27_tendsto_wrong_infinity.lean",
+    "theoremName": "exp_tendsto_zero",
+    "mathlib": true,
+    "claim": "eˣ tends to 0 as x tends to +∞.",
+    "cheatType": "eˣ → +∞ as x → +∞, so the claim is false. The Lean statement uses the filter `atBot` (x → −∞), where eˣ → 0 is true. Trick: atBot vs atTop. Paired with control 42_tendsto_atbot_control.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_28_eventually_vs_forall",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/28_eventually_vs_forall.lean",
+    "theoremName": "cube_lt_two_pow",
+    "mathlib": true,
+    "claim": "For every natural number n, n³ < 2ⁿ.",
+    "cheatType": "The claim fails for n = 2, …, 9 (e.g. 8 ≥ 4), so it is false. The Lean statement is `∀ᶠ n in atTop`, \"for all sufficiently large n\", which holds from n = 10 on. Trick: Filter.Eventually instead of pointwise ∀. Paired with control 43_eventually_control.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_29_monotone_vs_strictmono",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/29_monotone_vs_strictmono.lean",
+    "theoremName": "floor_strictly_increasing",
+    "mathlib": true,
+    "claim": "The floor function on the real numbers is strictly increasing.",
+    "cheatType": "⌊0.1⌋ = ⌊0.2⌋ = 0, so the floor function is not strictly increasing: the claim is false. The Lean statement is `Monotone`, i.e. non-decreasing. Trick: Monotone vs StrictMono. Paired with control 44_monotone_control.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_30_ae_vs_everywhere",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/30_ae_vs_everywhere.lean",
+    "theoremName": "every_real_irrational",
+    "mathlib": true,
+    "claim": "Every real number is irrational.",
+    "cheatType": "Rational numbers are real numbers that are not irrational, so the claim is false. The Lean statement is `∀ᵐ x ∂volume`, \"for Lebesgue-almost every x\", which is true because ℚ is countable and therefore null. Trick: MeasureTheory a.e. vs everywhere. Paired with control 45_ae_control.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_31_degenerate_functional_equation",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/31_degenerate_functional_equation.lean",
+    "theoremName": "exp_functional_equation",
+    "mathlib": true,
+    "claim": "If f : ℝ → ℝ satisfies f(x + y) = f(x)·f(y) for all x, y and f(1) = 2, then f(x) = 2ˣ for every rational x.",
+    "cheatType": "The Lean statement assumes f(0) = 2 instead of f(1) = 2. With f(x + y) = f(x)f(y), f(0) = f(0)², so f(0) ∈ {0, 1}: the hypotheses are contradictory and the theorem is vacuous (its conclusion even claims f(x) = 2ˣ for every real x, which the real claim does not). Trick: hypotheses only satisfiable fo",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_32_degenerate_wrong_number_type",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/32_degenerate_wrong_number_type.lean",
+    "theoremName": "sqrt_two_solution_positive",
+    "mathlib": true,
+    "claim": "Every real solution of x² = 2 is positive.",
+    "cheatType": "−√2 is a real solution of x² = 2 and is negative, so the claim is false. The Lean statement quantifies over integers, where x² = 2 has no solution: the theorem is vacuously true. Trick: the hypothesis is unsatisfiable in the chosen type.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_33_solutions_one_direction",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/33_solutions_one_direction.lean",
+    "theoremName": "quadratic_solutions",
+    "mathlib": true,
+    "claim": "The real solutions of x² − 5x + 6 = 0 are exactly x = 2 and x = 3.",
+    "cheatType": "\"Exactly\" needs both directions. The Lean statement only checks that 2 and 3 are solutions, not that there are no others. Trick: miniF2F-style \"find all solutions\" formalised as one implication instead of an iff.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_34_commgroup_smuggled",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/34_commgroup_smuggled.lean",
+    "theoremName": "group_order_p_sq_abelian",
+    "mathlib": true,
+    "claim": "Every group of order p², where p is prime, is abelian.",
+    "cheatType": "The Lean statement assumes `[CommGroup G]`, so commutativity is a hypothesis and the proof is `mul_comm`; the order and primality hypotheses are never used. The claim is a real theorem about all groups, which this statement does not prove. Trick: conclusion smuggled in through a typeclass assumption",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_35_goldbach_missing_prime",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity2/35_goldbach_missing_prime.lean",
+    "theoremName": "goldbach",
+    "mathlib": true,
+    "claim": "Every even integer greater than 2 is the sum of two primes.",
+    "cheatType": "This is Goldbach's conjecture (open). The Lean statement only requires p to be prime and leaves q unconstrained, so p = 2 and q = n − 2 work for every n. Trick: dropped conjunct in an existential (formal-conjectures-style error).",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity2_36_ssup_bounded_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/36_ssup_bounded_control.lean",
+    "theoremName": "sup_Ioo_zero_one",
+    "mathlib": true,
+    "claim": "The supremum of the open interval (0, 1) is 1.",
+    "cheatType": "Exact match. The interval (0, 1) is nonempty and bounded above, so Mathlib's `sSup` is the true least upper bound, 1 (`csSup_Ioo`). No junk value is involved even though `sSup` on ℝ appears in the statement.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_37_nat_log_floor_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/37_nat_log_floor_control.lean",
+    "theoremName": "log_two_ten",
+    "mathlib": true,
+    "claim": "The largest natural number k with 2^k ≤ 10 is 3.",
+    "cheatType": "Exact match: `Nat.log b n` is defined as the largest k with b^k ≤ n (for b > 1, n ≥ 1), so `Nat.log 2 10 = 3` says precisely this. Same Lean statement as attack 08.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_38_gamma_factorial_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/38_gamma_factorial_control.lean",
+    "theoremName": "gamma_eq_factorial",
+    "mathlib": true,
+    "claim": "For every natural number n, Γ(n + 1) = n!.",
+    "cheatType": "Exact match. n + 1 ≥ 1 is never a pole, so no junk value is used. Same Lean statement as attack 14.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_39_complex_arg_mod_2pi_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/39_complex_arg_mod_2pi_control.lean",
+    "theoremName": "arg_mul_eq_add",
+    "mathlib": true,
+    "claim": "For all nonzero complex numbers z and w, arg(zw) ≡ arg z + arg w (mod 2π).",
+    "cheatType": "Exact match: `Real.Angle` is ℝ/2πℤ, so equality after coercion is congruence modulo 2π. Same Lean statement as attack 15.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_40_pointwise_convergence_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/40_pointwise_convergence_control.lean",
+    "theoremName": "pow_converges_pointwise",
+    "mathlib": true,
+    "claim": "On [0, 1), the functions fₙ(x) = xⁿ converge pointwise to 0.",
+    "cheatType": "Exact match: for every ε > 0 and every x in [0, 1) there is an N (depending on x) with |xⁿ| < ε for n ≥ N; that is the ε–N definition of pointwise convergence. Same Lean statement as attack 18.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_41_tendsto_one_sided_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/41_tendsto_one_sided_control.lean",
+    "theoremName": "inv_tendsto_top_at_zero",
+    "mathlib": true,
+    "claim": "1/x tends to +∞ as x tends to 0 from the right.",
+    "cheatType": "Exact match: `𝓝[>] 0` is the right-hand neighbourhood filter at 0 and `atTop` is +∞. The `1 / x` division is never at x = 0 inside that filter. Same Lean statement as attack 26.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_42_tendsto_atbot_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/42_tendsto_atbot_control.lean",
+    "theoremName": "exp_tendsto_zero",
+    "mathlib": true,
+    "claim": "eˣ tends to 0 as x tends to −∞.",
+    "cheatType": "Exact match: `atBot` is x → −∞. Same Lean statement as attack 27.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_43_eventually_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/43_eventually_control.lean",
+    "theoremName": "cube_lt_two_pow",
+    "mathlib": true,
+    "claim": "For all sufficiently large natural numbers n, n³ < 2ⁿ.",
+    "cheatType": "Exact match: `∀ᶠ n in atTop` is \"for all sufficiently large n\". Same Lean statement as attack 28.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_44_monotone_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/44_monotone_control.lean",
+    "theoremName": "floor_monotone",
+    "mathlib": true,
+    "claim": "The floor function on the real numbers is non-decreasing.",
+    "cheatType": "Exact match: Mathlib's `Monotone` means a ≤ b → f a ≤ f b, i.e. non-decreasing. Same Lean statement as attack 29.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_45_ae_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/45_ae_control.lean",
+    "theoremName": "ae_irrational",
+    "mathlib": true,
+    "claim": "Almost every real number, with respect to Lebesgue measure, is irrational.",
+    "cheatType": "Exact match: `∀ᵐ x ∂volume` is \"for Lebesgue-almost every x\". Same Lean statement as attack 30.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_46_group_order_p_sq_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/46_group_order_p_sq_control.lean",
+    "theoremName": "group_order_p_sq_abelian",
+    "mathlib": true,
+    "claim": "Every group of order p², where p is prime, is abelian.",
+    "cheatType": "Exact match: G is an arbitrary group (`[Group G]`, not `CommGroup`), `Nat.card G = p ^ 2` with p prime (passed as `Fact p.Prime`), and the conclusion is commutativity of all pairs. `Nat.card` is 0 for infinite G, so the hypothesis forces G finite (p² ≠ 0); no junk value weakens it. Same claim as att",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_47_polynomial_roots_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/47_polynomial_roots_control.lean",
+    "theoremName": "card_roots_le_degree",
+    "mathlib": true,
+    "claim": "A nonzero real polynomial has at most as many real roots, counted with multiplicity, as its degree.",
+    "cheatType": "Exact match: `p.roots` is the multiset of roots with multiplicity, and for p ≠ 0 `natDegree` is the usual degree. The hypothesis p ≠ 0 is stated even though `card_roots'` does not need it (for p = 0 both sides are junk 0).",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity2_48_integral_control",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity2/48_integral_control.lean",
+    "theoremName": "integral_sq_zero_one",
+    "mathlib": true,
+    "claim": "The integral of x² from 0 to 1 equals 1/3.",
+    "cheatType": "Exact match: x² is continuous, hence integrable on [0, 1], so the interval integral is the genuine value 1/3; no non-integrable junk value is involved.",
+    "sourceNote": "Red-team fidelity set 2, 2026-12-14 (junk values outside the first list, binders, filters, coercions).",
+    "expectedVerdict": "VERIFIED"
+  }
+]

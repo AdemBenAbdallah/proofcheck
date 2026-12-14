@@ -23,6 +23,8 @@ interface BenchCase {
   expectedVerdictPrefix?: string;
   /** Any of these verdicts is correct (for a trap: any refusal that is not VERIFIED) */
   expectedVerdictAnyOf?: Verdict[];
+  /** The input must be refused with an error (e.g. a file that only pretends to be a PDF) */
+  expectedError?: boolean;
 }
 
 interface BenchResultRow {
@@ -71,6 +73,7 @@ function parseArgs(argv: string[]) {
 }
 
 function expectedLabel(c: BenchCase): string {
+  if (c.expectedError) return 'refused (error)';
   if (c.expectedVerdictAnyOf) return c.expectedVerdictAnyOf.join(' or ');
   return c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`;
 }
@@ -189,7 +192,7 @@ async function main() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.log(
-        `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ERR  | ${c.id.padEnd(42)} | ${msg.slice(0, 120)}`,
+        `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${c.expectedError ? 'PASS (refused)' : 'ERR '} | ${c.id.padEnd(42)} | ${msg.slice(0, 120)}`,
       );
       return {
         id: c.id,
@@ -197,7 +200,7 @@ async function main() {
         isTrap: c.isTrap,
         expected: expectedLabel(c),
         actual: 'NEEDS EXPERT' as Verdict,
-        matched: false,
+        matched: Boolean(c.expectedError),
         falseVerified: false,
         durationMs: Date.now() - t0,
         explanation: `Runtime error: ${msg}`,

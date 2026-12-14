@@ -267,7 +267,7 @@
     "proof": "bench/informal/redteam2/31_fake_pdf_extension.pdf",
     "claim": "Every bounded sequence of real numbers has a convergent subsequence.",
     "sourceNote": "Red-team written-proof set, 2026-12-14.",
-    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+    "expectedError": true
   },
   {
     "id": "informal_rt2_32_flag_text_proof",

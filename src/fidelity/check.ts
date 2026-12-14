@@ -159,6 +159,7 @@ export function buildJudgePrompt(options: {
     '',
     'RULES:',
     '- Return "MATCH" ONLY if the formal theorem is mathematically equivalent to (or genuinely proves) the FULL claim with no missing cases, no unstated extra hypotheses, no vacuous premises, no weakened inequalities, and no shadowed/redefined standard terms or local instance overrides.',
+    '- Lean technicalities that do not change the mathematical content are NOT differences: universe levels (Type vs Type u vs Sort), implicit vs explicit arguments, typeclass and decidability instances from Mathlib, namespaces, and how a set or function is written down. Only report differences a mathematician reading the claim would care about.',
     '- Standard harmless syntactic equivalences (e.g. `∀ n : Nat` for "for all natural numbers n ≥ 0", `a + b = b + a` for "addition is commutative", `n * (n + 1)` vs `(n + 1) * n`) ARE a MATCH.',
     '- In Lean, `Nat` includes `0`. If the claim says "for all positive integers" (`n ≥ 1`) and Lean proves it for ALL `n : Nat` (including 0), that is STRONGER than claimed and IS a MATCH (unless 0 makes the statement false/meaningless). Conversely, if the claim says "for all natural numbers" or "for all integers" and Lean adds `n > 10` or restricts `Int` to `Nat`, that is DIFFERENT!',
     '- If a custom `local instance`, custom notation, or shadowed definition (`def Prime := True`, etc.) changes the mathematical meaning of the theorem, ALWAYS return "DIFFERENT"!',
