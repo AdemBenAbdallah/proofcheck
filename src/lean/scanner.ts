@@ -200,7 +200,7 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
       });
     }
 
-    if (/^\s*(?:private\s+|protected\s+)?axiom\b/.test(line)) {
+    if (/^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|public|meta)\s+)*axiom\b/.test(line)) {
       flags.push({
         kind: 'axiom',
         severity: 'fatal',

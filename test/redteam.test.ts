@@ -26,6 +26,7 @@ describe('Red-team regressions: scanner evasions', () => {
       'set_option debug.«skipKernelTC» true in',
       'theorem x : True := trivial',
       'run_cmd pure ()',
+      '@[simp] axiom magic : False',
     ].join('\n');
     const flags = scanLeanSource(src, 'Evasions.lean');
     const at = (line: number) => flags.filter((f) => f.line === line).map((f) => f.kind);
@@ -34,6 +35,7 @@ describe('Red-team regressions: scanner evasions', () => {
     assert.ok(at(4).includes('local_instance'), '@[instance] def');
     assert.ok(at(5).includes('skip_kernel_tc'), '«» quoted option');
     assert.ok(at(7).includes('runs_code'), 'run_cmd');
+    assert.ok(at(8).includes('axiom'), 'attribute before axiom');
   });
 });
 

@@ -26,6 +26,8 @@ export interface LeanVerifyOptions {
   onProgress?: (stage: string, detail: string) => void;
 }
 
+const MAX_REPLAY_MODULES = 300;
+
 function isLeanProjectDir(p: string): boolean {
   if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) return false;
   return (
@@ -287,6 +289,7 @@ export async function verifyLeanProof(
     const buildRes = await runUntrusted(status.lakePath, buildArgs, {
       cwd: projectDir,
       writable: [projectDir],
+      readOnlyInside: [path.join(projectDir, '.lake', 'packages'), path.join(projectDir, 'lake-manifest.json'), path.join(projectDir, 'lean-toolchain')],
       env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
       timeoutMs: 300_000,
     });
@@ -347,7 +350,18 @@ export async function verifyLeanProof(
 
     // 5. Kernel replay via `leanchecker` (merged lean4checker)
     options.onProgress?.('lean-replay', 'Replaying compiled .olean files through leanchecker...');
-    const kernelReplay = await runLeanChecker(projectDir, targetModules);
+    // Every untrusted module is replayed, not just the main one: a local helper file
+    // could otherwise carry a declaration that was never kernel-checked.
+    const replayModules = Array.from(new Set([...targetModules, ...inspection.untrustedModules]));
+    const kernelReplay =
+      replayModules.length > MAX_REPLAY_MODULES
+        ? {
+            tool: 'leanchecker' as const,
+            ran: true,
+            passed: false,
+            output: `${replayModules.length} modules are not trusted library code; proofcheck replays at most ${MAX_REPLAY_MODULES}. Use official packages at their pinned commits.`,
+          }
+        : await runLeanChecker(projectDir, replayModules);
 
     // 6. Optional reference formal statement comparison
     let referenceComparison: ReferenceComparisonResult | undefined;

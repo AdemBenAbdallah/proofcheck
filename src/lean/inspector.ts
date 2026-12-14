@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -6,9 +7,10 @@ import {
   type ReferenceComparisonResult,
   type TheoremInspection,
 } from '../types.js';
-import { findDeclarationLine } from './scanner.js';
-import { getLeanEnv, getSafeTmpDir, whichBinary } from './toolchain.js';
 import { runUntrusted } from '../sandbox.js';
+import { INSPECTOR_PROGRAM } from './inspector-program.js';
+import { findDeclarationLine } from './scanner.js';
+import { getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
 import { computeTrustedRoots, type TrustedRoots } from './trust.js';
 
 export interface KernelInspectionOutput {
@@ -25,182 +27,80 @@ export interface KernelInspectionOutput {
   rejectedPackages: string[];
 }
 
-/**
- * Generates a Lean 4 MetaM inspection script that loads the target module(s)
- * and emits structured JSON with:
- * - all theorems/lemmas in the target module(s)
- * - exact pretty-printed type AND notation-free explicit kernel type
- * - full transitive axiom closure via `Lean.collectAxioms`
- * - transitive local (non-stdlib/non-Mathlib) definitions/instances used in the theorem's type
- * - environment-level detection of `implemented_by`, `extern`, `unsafe`, and custom `axiom`s
- */
-function leanStr(s: string): string {
-  return JSON.stringify(s);
-}
-
 const MAX_LOCAL_DEFS = 400;
 
-function buildInspectorLeanScript(targetModules: string[], trustedRoots: string[]): string {
-  const imports = targetModules.map((m) => `import ${m}`).join('\n');
-  const modList = targetModules.map((m) => `\`${m}`).join(', ');
-  const rootList = trustedRoots.map(leanStr).join(', ');
-  return `import Lean
-${imports}
+/**
+ * The module search path, built by proofcheck itself from the project layout.
+ * We do not use `lake env`: that would evaluate the proof's lakefile, which could
+ * point Lean at other files.
+ */
+/** The project's pinned toolchain, so the inspector reads .olean files with the Lean that wrote them. */
+export function toolchainEnvFor(projectDir: string): NodeJS.ProcessEnv {
+  const tc = readPinnedToolchain(projectDir);
+  return tc ? { ELAN_TOOLCHAIN: tc } : {};
+}
 
-open Lean Meta Elab Command
+export function leanPathFor(projectDir: string): string {
+  const entries = [path.join(projectDir, '.lake', 'build', 'lib', 'lean')];
+  let packagesDir = path.join(projectDir, '.lake', 'packages');
+  const manifestPath = path.join(projectDir, 'lake-manifest.json');
+  let names: string[] = [];
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+        packagesDir?: string;
+        packages?: Array<{ name?: string }>;
+      };
+      if (m.packagesDir) packagesDir = path.resolve(projectDir, m.packagesDir);
+      names = (m.packages ?? []).map((p) => p.name ?? '').filter(Boolean);
+    } catch {
+      // ignore: no packages
+    }
+  }
+  for (const n of names) {
+    entries.push(path.join(packagesDir, n, '.lake', 'build', 'lib', 'lean'));
+  }
+  return entries.join(path.delimiter);
+}
 
-#eval show CommandElabM Unit from do
-  let env ← getEnv
-  let targetMods : List Name := [${modList}]
-  let trustedRoots : List String := [${rootList}]
-  let mut declJson : Array Json := #[]
-  let mut violations : Array Json := #[]
-
-  -- Trusted = the module's .olean lives under the toolchain or a verified official package.
-  -- Never decided by module name: a proof may ship its own "Mathlib/..." files.
-  let mut trusted : Std.HashSet Name := {}
-  let mut moduleOrigins : Array Json := #[]
-  for modName in env.header.moduleNames do
-    let pathRes ← (findOLean modName).toBaseIO
-    let p? ← match pathRes with
-      | .ok p =>
-        match (← (IO.FS.realPath p).toBaseIO) with
-        | .ok rp => pure (some rp.toString)
-        | .error _ => pure (some p.toString)
-      | .error _ => pure none
-    let isTrusted := match p? with
-      | some p => trustedRoots.any (fun r => p.startsWith (r ++ "/"))
-      | none => false
-    if isTrusted then
-      trusted := trusted.insert modName
-    else
-      moduleOrigins := moduleOrigins.push <| Json.mkObj [
-        ("module", Json.str modName.toString),
-        ("olean", Json.str (p?.getD ""))
-      ]
-
-  -- Trusted-code violations in every untrusted module
-  for i in [:env.header.moduleNames.size] do
-    let modName := env.header.moduleNames[i]!
-    if trusted.contains modName then continue
-    let modData := env.header.moduleData[i]!
-    for name in modData.constNames do
-      let some info := env.find? name | continue
-      if let some impl := Lean.Compiler.getImplementedBy? env name then
-        violations := violations.push <| Json.mkObj [
-          ("name", Json.str name.toString),
-          ("kind", Json.str "implemented_by"),
-          ("detail", Json.str s!"{name} has @[implemented_by {impl}] in module {modName}")
-        ]
-      if (Lean.getExternAttrData? env name).isSome then
-        violations := violations.push <| Json.mkObj [
-          ("name", Json.str name.toString),
-          ("kind", Json.str "extern"),
-          ("detail", Json.str s!"{name} has @[extern] in module {modName}")
-        ]
-      -- partial defs compile to internal *._unsafe_rec helpers; those are harmless
-      if info.isUnsafe && !name.isInternal then
-        violations := violations.push <| Json.mkObj [
-          ("name", Json.str name.toString),
-          ("kind", Json.str "unsafe"),
-          ("detail", Json.str s!"{name} is declared unsafe in module {modName}")
-        ]
-      match info with
-      | .axiomInfo _ =>
-        violations := violations.push <| Json.mkObj [
-          ("name", Json.str name.toString),
-          ("kind", Json.str "axiom"),
-          ("detail", Json.str s!"Custom axiom {name} declared in module {modName}")
-        ]
-      | _ => pure ()
-
-  let isLocalConst (c : Name) : Bool :=
-    match env.getModuleIdxFor? c with
-    | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
-    | none => true
-
-  for targetMod in targetMods do
-    let some modIdx := env.getModuleIdx? targetMod | continue
-    let modData := env.header.moduleData[modIdx.toNat]!
-    for name in modData.constNames do
-      if name.isInternal || name.isInternalDetail then continue
-      let some info := env.find? name | continue
-      match info with
-      | .thmInfo _ =>
-        let axioms ← liftCoreM (Lean.collectAxioms name)
-        let prettyTy ← liftTermElabM do
-          pure (← ppExpr info.type).pretty
-        let explicitTy ← liftTermElabM do
-          withOptions (fun o => ((o.setBool \`pp.notation false).setBool \`pp.explicit true)) do
-            pure (← ppExpr info.type).pretty
-        -- Every local constant the statement depends on, transitively, with no depth
-        -- limit. Private (internal) names are included on purpose.
-        let mut seen : Std.HashSet Name := {}
-        let mut ldefs : Array Json := #[]
-        let mut stack : Array Name := info.type.getUsedConstants
-        let mut truncated := false
-        while !stack.isEmpty do
-          let c := stack.back!
-          stack := stack.pop
-          if seen.contains c then continue
-          seen := seen.insert c
-          if !isLocalConst c then continue
-          let some cinfo := env.find? c | continue
-          if ldefs.size >= ${MAX_LOCAL_DEFS} then
-            truncated := true
-            break
-          let kind := match cinfo with
-            | .thmInfo _ => "theorem"
-            | .defnInfo _ => "def"
-            | .axiomInfo _ => "axiom"
-            | .opaqueInfo _ => "opaque"
-            | .inductInfo _ => "inductive"
-            | .ctorInfo _ => "ctor"
-            | .recInfo _ => "recursor"
-            | .quotInfo _ => "quot"
-          let isInst := Lean.Meta.isInstanceCore env c
-          let clsName? := cinfo.type.getForallBody.getAppFn.constName?
-          let instOfTrustedClass := isInst && match clsName? with
-            | some cls => !isLocalConst cls
-            | none => false
-          let tyStr ← liftTermElabM do pure (← ppExpr cinfo.type).pretty
-          let valStr ← match cinfo with
-            | .defnInfo d => liftTermElabM do pure (some (← ppExpr d.value).pretty)
-            | _ => pure none
-          let modName? := env.getModuleIdxFor? c |>.map (fun idx => env.header.moduleNames[idx.toNat]!)
-          ldefs := ldefs.push <| Json.mkObj [
-            ("name", Json.str c.toString),
-            ("kind", Json.str kind),
-            ("module", Json.str (modName?.map (·.toString) |>.getD "")),
-            ("type", Json.str tyStr),
-            ("value", match valStr with | some v => Json.str v | none => Json.null),
-            ("isInstance", Json.bool isInst),
-            ("instanceOfStandardClass", Json.bool instOfTrustedClass)
-          ]
-          stack := stack ++ cinfo.type.getUsedConstants
-          match cinfo with
-          | .defnInfo d => stack := stack ++ d.value.getUsedConstants
-          | .opaqueInfo d => stack := stack ++ d.value.getUsedConstants
-          | .inductInfo d => stack := stack ++ d.ctors.toArray
-          | _ => pure ()
-        declJson := declJson.push <| Json.mkObj [
-          ("name", Json.str name.toString),
-          ("module", Json.str targetMod.toString),
-          ("prettyType", Json.str prettyTy),
-          ("explicitType", Json.str explicitTy),
-          ("axioms", Json.arr (axioms.map (fun a => Json.str a.toString))),
-          ("localDefinitions", Json.arr ldefs),
-          ("localDefinitionsTruncated", Json.bool truncated)
-        ]
-      | _ => pure ()
-
-  let out := Json.mkObj [
-    ("theorems", Json.arr declJson),
-    ("violations", Json.arr violations),
-    ("untrustedModules", Json.arr moduleOrigins)
-  ]
-  IO.println ("PROOFCHECK_INSPECT_JSON:" ++ out.compress)
-`;
+/**
+ * Run the safe inspector program (see inspector-program.ts). The proof's code is
+ * never executed: modules are read with `importModules (loadExts := false)`.
+ */
+async function runInspectorProgram(
+  projectDir: string,
+  job: Record<string, unknown>,
+): Promise<{ json: unknown; combined: string }> {
+  const leanPath = whichBinary('lean');
+  if (!leanPath) throw new Error('Lean binary not found on PATH');
+  const jobDir = fs.mkdtempSync(path.join(getSafeTmpDir(), 'inspect-'));
+  const nonce = crypto.randomBytes(12).toString('hex');
+  try {
+    const programFile = path.join(jobDir, 'ProofcheckInspector.lean');
+    const jobFile = path.join(jobDir, 'job.json');
+    fs.writeFileSync(programFile, INSPECTOR_PROGRAM, 'utf8');
+    fs.writeFileSync(jobFile, JSON.stringify(job), 'utf8');
+    const res = await runUntrusted(
+      leanPath,
+      ['--run', programFile, nonce, jobFile],
+      {
+        cwd: jobDir,
+        env: { ...getLeanEnv(), ...toolchainEnvFor(projectDir), LEAN_PATH: leanPathFor(projectDir) },
+        timeoutMs: 600_000,
+        readable: [projectDir],
+        writable: [jobDir],
+      },
+    );
+    const combined = [res.stdout, res.stderr].filter(Boolean).join('\n');
+    const marker = `PROOFCHECK_${nonce}:`;
+    const line = res.stdout.split(/\r?\n/).find((l) => l.startsWith(marker));
+    if (!line || res.code !== 0) {
+      throw new Error(`Lean inspector failed (exit ${res.code}):\n${combined.slice(0, 2000)}`);
+    }
+    return { json: JSON.parse(line.slice(marker.length)), combined };
+  } finally {
+    fs.rmSync(jobDir, { recursive: true, force: true });
+  }
 }
 
 export async function inspectLeanModules(options: {
@@ -209,127 +109,87 @@ export async function inspectLeanModules(options: {
   moduleFileMap: Map<string, string>;
   trustedRoots?: TrustedRoots;
 }): Promise<KernelInspectionOutput> {
-  const lakePath = whichBinary('lake');
-  const leanPath = whichBinary('lean');
-  if (!lakePath || !leanPath) {
-    throw new Error('Lean/Lake binaries not found on PATH');
-  }
-
-  const tmpDir = getSafeTmpDir();
-  const inspectFile = path.join(
-    tmpDir,
-    `proofcheck_inspect_${Date.now()}_${Math.random().toString(36).slice(2)}.lean`,
-  );
   const trust = options.trustedRoots ?? (await computeTrustedRoots(options.projectDir));
-  const script = buildInspectorLeanScript(options.targetModules, trust.roots);
-  fs.writeFileSync(inspectFile, script, 'utf8');
-
-  try {
-    const res = await runUntrusted(
-      lakePath,
-      ['env', leanPath, inspectFile],
-      {
-        cwd: options.projectDir,
-        writable: [options.projectDir],
-        env: { ...getLeanEnv(), TMPDIR: tmpDir },
-        timeoutMs: 120_000,
-      },
-    );
-    const combined = [res.stdout, res.stderr].filter(Boolean).join('\n');
-    const marker = 'PROOFCHECK_INSPECT_JSON:';
-    const markerLine = combined
-      .split(/\r?\n/)
-      .find((line) => line.includes(marker));
-
-    if (!markerLine) {
-      throw new Error(
-        `Lean kernel inspector failed (exit ${res.code}):\n${combined.slice(0, 2000)}`,
-      );
-    }
-
-    const jsonText = markerLine.slice(markerLine.indexOf(marker) + marker.length);
-    const parsed = JSON.parse(jsonText) as {
-      theorems: Array<{
+  const { json, combined } = await runInspectorProgram(options.projectDir, {
+    mode: 'inspect',
+    targets: options.targetModules,
+    trustedRoots: trust.roots,
+    maxLocalDefs: MAX_LOCAL_DEFS,
+    solutionTheorem: '',
+    referenceTheorem: '',
+  });
+  const parsed = json as {
+    theorems: Array<{
+      name: string;
+      module: string;
+      prettyType: string;
+      explicitType: string;
+      axioms: string[];
+      localDefinitions: Array<{
         name: string;
+        kind: string;
         module: string;
-        prettyType: string;
-        explicitType: string;
-        axioms: string[];
-        localDefinitions: Array<{
-          name: string;
-          kind: string;
-          module: string;
-          type: string;
-          value: string | null;
-          isInstance?: boolean;
-          instanceOfStandardClass?: boolean;
-        }>;
-        localDefinitionsTruncated?: boolean;
+        type: string;
+        value: string | null;
+        isInstance?: boolean;
+        instanceOfStandardClass?: boolean;
       }>;
-      violations: Array<{
-        name: string;
-        kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom';
-        detail: string;
-      }>;
-      untrustedModules?: Array<{ module: string; olean: string }>;
-    };
+      localDefinitionsTruncated?: boolean;
+    }>;
+    violations: Array<{
+      name: string;
+      kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom';
+      detail: string;
+    }>;
+    untrustedModules?: Array<{ module: string; olean: string }>;
+  };
 
-    const allowedSet = new Set<string>(ALLOWED_AXIOMS);
-
-    const theorems: TheoremInspection[] = parsed.theorems.map((t) => {
-      const file = options.moduleFileMap.get(t.module);
-      const line = file ? findDeclarationLine(file, t.name) : undefined;
-      const disallowedAxioms = t.axioms.filter((a) => !allowedSet.has(a));
-      const hasSorryAx = t.axioms.some((a) => a === 'sorryAx' || a.endsWith('.sorryAx'));
-      const localDefinitions: LocalDefinitionInfo[] = t.localDefinitions.map((d) => {
-        const dFile = d.module ? options.moduleFileMap.get(d.module) : undefined;
-        const dLine = dFile ? findDeclarationLine(dFile, d.name) : undefined;
-        return {
-          name: d.name,
-          kind: d.kind,
-          type: d.type,
-          value: d.value ?? undefined,
-          file: dFile,
-          line: dLine,
-          isInstance: Boolean(d.isInstance),
-          instanceOfStandardClass: Boolean(d.instanceOfStandardClass),
-        };
-      });
-
+  const allowedSet = new Set<string>(ALLOWED_AXIOMS);
+  const theorems: TheoremInspection[] = parsed.theorems.map((t) => {
+    const file = options.moduleFileMap.get(t.module);
+    const line = file ? findDeclarationLine(file, t.name) : undefined;
+    const disallowedAxioms = t.axioms.filter((a) => !allowedSet.has(a));
+    const hasSorryAx = t.axioms.some((a) => a === 'sorryAx' || a.endsWith('.sorryAx'));
+    const localDefinitions: LocalDefinitionInfo[] = t.localDefinitions.map((d) => {
+      const dFile = d.module ? options.moduleFileMap.get(d.module) : undefined;
+      const dLine = dFile ? findDeclarationLine(dFile, d.name) : undefined;
       return {
-        name: t.name,
-        prettyType: t.prettyType,
-        explicitType: t.explicitType,
-        axioms: t.axioms,
-        disallowedAxioms,
-        hasSorryAx,
-        localDefinitions,
-        localDefinitionsTruncated: Boolean(t.localDefinitionsTruncated),
-        file,
-        line,
+        name: d.name,
+        kind: d.kind,
+        type: d.type,
+        value: d.value ?? undefined,
+        file: dFile,
+        line: dLine,
+        isInstance: Boolean(d.isInstance),
+        instanceOfStandardClass: Boolean(d.instanceOfStandardClass),
       };
     });
-
     return {
-      theorems,
-      trustedCodeViolations: parsed.violations,
-      rawOutput: combined,
-      untrustedModules: (parsed.untrustedModules ?? []).map((m) => m.module),
-      rejectedPackages: trust.rejectedPackages,
+      name: t.name,
+      prettyType: t.prettyType,
+      explicitType: t.explicitType,
+      axioms: t.axioms,
+      disallowedAxioms,
+      hasSorryAx,
+      localDefinitions,
+      localDefinitionsTruncated: Boolean(t.localDefinitionsTruncated),
+      file,
+      line,
     };
-  } finally {
-    try {
-      fs.unlinkSync(inspectFile);
-    } catch {
-      // ignore
-    }
-  }
+  });
+
+  return {
+    theorems,
+    trustedCodeViolations: parsed.violations,
+    rawOutput: combined,
+    untrustedModules: (parsed.untrustedModules ?? []).map((m) => m.module),
+    rejectedPackages: trust.rejectedPackages,
+  };
 }
 
 /**
- * Fallback / general term-by-term definitional equality check inside Lean's MetaM
- * comparing a proved theorem's type against a reference theorem's type (supporting
- * reference files, Mathlib constants, or formal-conjectures files).
+ * Term-by-term definitional equality check comparing a proved theorem's type with a
+ * reference theorem's type (reference file, Mathlib constant, formal-conjectures file).
  */
 export async function compareTypesInLean(options: {
   projectDir: string;
@@ -339,86 +199,22 @@ export async function compareTypesInLean(options: {
   referenceTheorem: string;
   referenceSourceLabel: string;
 }): Promise<ReferenceComparisonResult> {
-  const lakePath = whichBinary('lake');
-  const leanPath = whichBinary('lean');
-  if (!lakePath || !leanPath) {
-    return {
-      referenceSource: options.referenceSourceLabel,
-      referenceTheorem: options.referenceTheorem,
-      tool: 'none',
-      matched: false,
-      diffSummary: 'Lean/Lake binaries not found.',
-    };
-  }
-
-  const tmpDir = getSafeTmpDir();
-  const cmpFile = path.join(
-    tmpDir,
-    `proofcheck_refcmp_${Date.now()}_${Math.random().toString(36).slice(2)}.lean`,
-  );
-
-  const imports = [
-    'import Lean',
-    `import ${options.solutionModule}`,
-    ...(options.referenceModule ? [`import ${options.referenceModule}`] : []),
-  ].join('\n');
-
-  const script = `${imports}
-
-open Lean Meta Elab Command
-
-#eval show CommandElabM Unit from do
-  let env ← getEnv
-  let solName := \`${options.solutionTheorem}
-  let refName := \`${options.referenceTheorem}
-  let some solInfo := env.find? solName | throwError s!"Solution theorem {solName} not found"
-  let some refInfo := env.find? refName | throwError s!"Reference theorem {refName} not found"
-  let (matched, solPretty, refPretty, solExpl, refExpl) ← liftTermElabM do
-    let eq ← withTransparency .reducible (isDefEq solInfo.type refInfo.type)
-    let solP ← ppExpr solInfo.type
-    let refP ← ppExpr refInfo.type
-    let (solE, refE) ← withOptions (fun o => ((o.setBool \`pp.notation false).setBool \`pp.explicit true)) do
-      pure ((← ppExpr solInfo.type).pretty, (← ppExpr refInfo.type).pretty)
-    pure (eq && solInfo.levelParams.length == refInfo.levelParams.length, solP.pretty, refP.pretty, solE, refE)
-  let out := Json.mkObj [
-    ("matched", Json.bool matched),
-    ("provedType", Json.str solPretty),
-    ("referenceType", Json.str refPretty),
-    ("provedExplicit", Json.str solExpl),
-    ("referenceExplicit", Json.str refExpl)
-  ]
-  IO.println ("PROOFCHECK_CMP_JSON:" ++ out.compress)
-`;
-
-  fs.writeFileSync(cmpFile, script, 'utf8');
-
   try {
-    const res = await runUntrusted(lakePath, ['env', leanPath, cmpFile], {
-      cwd: options.projectDir,
-      writable: [options.projectDir],
-      env: { ...getLeanEnv(), TMPDIR: tmpDir },
-      timeoutMs: 120_000,
+    const { json } = await runInspectorProgram(options.projectDir, {
+      mode: 'compare',
+      targets: [options.solutionModule, ...(options.referenceModule ? [options.referenceModule] : [])],
+      trustedRoots: [],
+      maxLocalDefs: 0,
+      solutionTheorem: options.solutionTheorem,
+      referenceTheorem: options.referenceTheorem,
     });
-    const combined = [res.stdout, res.stderr].filter(Boolean).join('\n');
-    const marker = 'PROOFCHECK_CMP_JSON:';
-    const line = combined.split(/\r?\n/).find((l) => l.includes(marker));
-    if (!line) {
-      return {
-        referenceSource: options.referenceSourceLabel,
-        referenceTheorem: options.referenceTheorem,
-        tool: 'lean-defeq',
-        matched: false,
-        diffSummary: `Reference comparison failed to elaborate:\n${combined.slice(0, 1200)}`,
-      };
-    }
-    const parsed = JSON.parse(line.slice(line.indexOf(marker) + marker.length)) as {
+    const parsed = json as {
       matched: boolean;
       provedType: string;
       referenceType: string;
       provedExplicit: string;
       referenceExplicit: string;
     };
-
     const diffSummary = parsed.matched
       ? `Term-by-term Lean kernel check confirmed exact type equivalence with reference \`${options.referenceTheorem}\`.`
       : [
@@ -432,7 +228,6 @@ open Lean Meta Elab Command
               ]
             : []),
         ].join('\n');
-
     return {
       referenceSource: options.referenceSourceLabel,
       referenceTheorem: options.referenceTheorem,
@@ -442,12 +237,13 @@ open Lean Meta Elab Command
       provedType: parsed.provedType,
       diffSummary,
     };
-  } finally {
-    try {
-      fs.unlinkSync(cmpFile);
-    } catch {
-      // ignore
-    }
+  } catch (err) {
+    return {
+      referenceSource: options.referenceSourceLabel,
+      referenceTheorem: options.referenceTheorem,
+      tool: 'lean-defeq',
+      matched: false,
+      diffSummary: `Reference comparison failed:\n${err instanceof Error ? err.message.slice(0, 1200) : String(err)}`,
+    };
   }
 }
-

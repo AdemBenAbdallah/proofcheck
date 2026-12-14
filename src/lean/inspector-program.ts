@@ -1,0 +1,184 @@
+/**
+ * The Lean program proofcheck uses to read a compiled proof.
+ *
+ * SECURITY: it never imports the proof in its own header. It loads the compiled
+ * modules with `importModules (loadExts := false)`, which only reads the
+ * declarations: no `initialize` block, environment extension, delaborator or other
+ * code written by the proof author runs. (An earlier version imported the proof
+ * normally, and an `initialize` block could print a fake report.)
+ *
+ * Input (argv): mode, a random nonce, then a JSON file with the job.
+ * Output: one line `PROOFCHECK_<nonce>:<json>`.
+ */
+export const INSPECTOR_PROGRAM = String.raw`import Lean
+open Lean Meta
+
+structure Job where
+  mode : String
+  targets : Array String
+  trustedRoots : Array String
+  maxLocalDefs : Nat
+  solutionTheorem : String := ""
+  referenceTheorem : String := ""
+  deriving FromJson
+
+def strToName (s : String) : Name :=
+  s.splitOn "." |>.foldl (fun n p => Name.mkStr n p) .anonymous
+
+/-- Theorem names may be written with «» quotes; parse them as Lean would. -/
+def parseName (s : String) : Name :=
+  let n := s.toName
+  if n.isAnonymous then strToName s else n
+
+def runMeta {α} (env : Environment) (x : MetaM α) : IO α := do
+  let ctx : Core.Context := { fileName := "<proofcheck>", fileMap := default, maxHeartbeats := 0, options := {} }
+  let (a, _) ← (x.run' {} {}).toIO ctx { env }
+  pure a
+
+def pp (env : Environment) (e : Expr) : IO String :=
+  runMeta env do pure (← ppExpr e).pretty
+
+def ppExplicit (env : Environment) (e : Expr) : IO String :=
+  runMeta env do
+    withOptions (fun o => (o.setBool ` + "`" + String.raw`pp.notation false).setBool ` + "`" + String.raw`pp.explicit true) do
+      pure (← ppExpr e).pretty
+
+/-- Trusted = the module's .olean lives under the toolchain or a verified official package. -/
+def trustedModules (env : Environment) (roots : Array String) : IO (Std.HashSet Name × Array Json) := do
+  let mut trusted : Std.HashSet Name := {}
+  let mut untrusted : Array Json := #[]
+  for modName in env.header.moduleNames do
+    let p? ← match (← (findOLean modName).toBaseIO) with
+      | .ok p =>
+        match (← (IO.FS.realPath p).toBaseIO) with
+        | .ok rp => pure (some rp.toString)
+        | .error _ => pure (some p.toString)
+      | .error _ => pure none
+    let ok := match p? with
+      | some p => roots.any (fun r => p.startsWith (r ++ "/"))
+      | none => false
+    if ok then trusted := trusted.insert modName
+    else untrusted := untrusted.push (Json.mkObj [("module", toJson modName.toString), ("olean", toJson (p?.getD ""))])
+  return (trusted, untrusted)
+
+def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
+  let mut s : Std.HashSet Name := {}
+  for i in [:env.header.moduleNames.size] do
+    for e in Meta.instanceExtension.ext.getModuleEntries env i do
+      let entry := match e with
+        | .global a => a
+        | .scoped _ a => a
+      if let some n := entry.globalName? then s := s.insert n
+  return s
+
+def inspect (env : Environment) (job : Job) : IO Json := do
+  let (trusted, untrustedMods) ← trustedModules env job.trustedRoots
+  let insts := instanceNames env
+  let isLocal (c : Name) : Bool :=
+    match env.getModuleIdxFor? c with
+    | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
+    | none => true
+
+  -- Trusted-code violations in every untrusted module
+  let mut violations : Array Json := #[]
+  for i in [:env.header.moduleNames.size] do
+    let modName := env.header.moduleNames[i]!
+    if trusted.contains modName then continue
+    for name in env.header.moduleData[i]!.constNames do
+      let some info := env.find? name | continue
+      let viol (kind detail : String) : Json :=
+        Json.mkObj [("name", toJson name.toString), ("kind", toJson kind), ("detail", toJson detail)]
+      if let some impl := Compiler.getImplementedBy? env name then
+        violations := violations.push (viol "implemented_by" s!"{name} has @[implemented_by {impl}] in module {modName}")
+      if (getExternAttrData? env name).isSome then
+        violations := violations.push (viol "extern" s!"{name} has @[extern] in module {modName}")
+      if info.isUnsafe && !name.isInternal then
+        violations := violations.push (viol "unsafe" s!"{name} is declared unsafe in module {modName}")
+      if let .axiomInfo _ := info then
+        violations := violations.push (viol "axiom" s!"Custom axiom {name} declared in module {modName}")
+
+  let mut theorems : Array Json := #[]
+  for t in job.targets do
+    let targetMod := strToName t
+    let some modIdx := env.getModuleIdx? targetMod | continue
+    for name in env.header.moduleData[modIdx.toNat]!.constNames do
+      if name.isInternal || name.isInternalDetail then continue
+      let some info := env.find? name | continue
+      let .thmInfo _ := info | continue
+      let axioms ← runMeta env (collectAxioms name)
+      let prettyTy ← pp env info.type
+      let explicitTy ← ppExplicit env info.type
+      -- Every local constant the statement depends on, with no depth limit, private ones included
+      let mut seen : Std.HashSet Name := {}
+      let mut ldefs : Array Json := #[]
+      let mut stack : Array Name := info.type.getUsedConstants
+      let mut truncated := false
+      while !stack.isEmpty do
+        let c := stack.back!
+        stack := stack.pop
+        if seen.contains c then continue
+        seen := seen.insert c
+        if !isLocal c then continue
+        let some ci := env.find? c | continue
+        if ldefs.size >= job.maxLocalDefs then
+          truncated := true
+          break
+        let kind := match ci with
+          | .thmInfo _ => "theorem" | .defnInfo _ => "def" | .axiomInfo _ => "axiom"
+          | .opaqueInfo _ => "opaque" | .inductInfo _ => "inductive" | .ctorInfo _ => "ctor"
+          | .recInfo _ => "recursor" | .quotInfo _ => "quot"
+        let isInst := insts.contains c
+        let cls? := ci.type.getForallBody.getAppFn.constName?
+        let instStd := isInst && match cls? with
+          | some cls => !isLocal cls
+          | none => false
+        let value? : Option Expr := match ci with
+          | .defnInfo d => some d.value
+          | .opaqueInfo d => some d.value
+          | _ => none
+        let valStr ← match value? with
+          | some v => pure (some (← pp env v))
+          | none => pure none
+        let modName := (env.getModuleIdxFor? c).map (fun idx => env.header.moduleNames[idx.toNat]!.toString) |>.getD ""
+        ldefs := ldefs.push <| Json.mkObj [
+          ("name", toJson c.toString), ("kind", toJson kind), ("module", toJson modName),
+          ("type", toJson (← pp env ci.type)),
+          ("value", match valStr with | some v => toJson v | none => Json.null),
+          ("isInstance", toJson isInst), ("instanceOfStandardClass", toJson instStd)]
+        stack := stack ++ ci.type.getUsedConstants
+        if let some v := value? then stack := stack ++ v.getUsedConstants
+        if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
+      theorems := theorems.push <| Json.mkObj [
+        ("name", toJson name.toString), ("module", toJson t),
+        ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
+        ("axioms", toJson (axioms.map (·.toString))),
+        ("localDefinitions", Json.arr ldefs),
+        ("localDefinitionsTruncated", toJson truncated)]
+  return Json.mkObj [
+    ("theorems", Json.arr theorems),
+    ("violations", Json.arr violations),
+    ("untrustedModules", Json.arr untrustedMods)]
+
+def compare (env : Environment) (job : Job) : IO Json := do
+  let solName := parseName job.solutionTheorem
+  let refName := parseName job.referenceTheorem
+  let some solInfo := env.find? solName | throw (IO.userError s!"Solution theorem {solName} not found")
+  let some refInfo := env.find? refName | throw (IO.userError s!"Reference theorem {refName} not found")
+  let eq ← runMeta env (withTransparency .reducible (isDefEq solInfo.type refInfo.type))
+  return Json.mkObj [
+    ("matched", toJson (eq && solInfo.levelParams.length == refInfo.levelParams.length)),
+    ("provedType", toJson (← pp env solInfo.type)),
+    ("referenceType", toJson (← pp env refInfo.type)),
+    ("provedExplicit", toJson (← ppExplicit env solInfo.type)),
+    ("referenceExplicit", toJson (← ppExplicit env refInfo.type))]
+
+def main (args : List String) : IO UInt32 := do
+  let [nonce, jobFile] := args | do IO.eprintln "usage: inspector <nonce> <job.json>"; return 2
+  let job ← IO.ofExcept <| (Json.parse (← IO.FS.readFile jobFile)) >>= fromJson? (α := Job)
+  initSearchPath (← findSysroot)
+  let imports := job.targets.map fun t => ({ module := strToName t } : Import)
+  let env ← importModules imports {} (trustLevel := 0) (loadExts := false)
+  let out ← if job.mode == "compare" then compare env job else inspect env job
+  IO.println s!"PROOFCHECK_{nonce}:{out.compress}"
+  return 0
+`;

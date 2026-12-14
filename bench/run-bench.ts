@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyProof } from '../src/index.js';
@@ -6,7 +8,9 @@ import type { AgentId, Verdict } from '../src/types.js';
 
 interface BenchCase {
   id: string;
-  category: 'lean_honest' | 'lean_trap' | 'informal_honest' | 'informal_flawed';
+  category: string;
+  /** Needs Mathlib: run in a fresh workspace hard-linked from PROOFCHECK_MATHLIB_BASE */
+  mathlib?: boolean;
   isTrap: boolean;
   cheatType?: string;
   sourceUrl?: string;
@@ -43,6 +47,7 @@ function parseArgs(argv: string[]) {
   let concurrency = 3;
   let skipLeanFormalize = true;
   let outFile = '';
+  let casesFile = 'cases.json';
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -56,11 +61,13 @@ function parseArgs(argv: string[]) {
       concurrency = Math.max(1, Number(argv[++i]) || 1);
     } else if (a === '--with-formalize') {
       skipLeanFormalize = false;
+    } else if (a === '--cases' && argv[i + 1]) {
+      casesFile = argv[++i];
     } else if (a === '--out' && argv[i + 1]) {
       outFile = argv[++i];
     }
   }
-  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile };
+  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile, casesFile };
 }
 
 function expectedLabel(c: BenchCase): string {
@@ -96,9 +103,41 @@ async function runPool<T, R>(
   return results;
 }
 
+/**
+ * A fresh Lean project for one Mathlib case: the proof becomes Proof.lean, and the
+ * Mathlib build is hard-linked from a base workspace (no download, no copy).
+ */
+function prepareMathlibWorkspace(id: string, proofFile: string): string {
+  const base =
+    process.env.PROOFCHECK_MATHLIB_BASE ??
+    path.join(os.homedir(), '.cache', 'proofcheck', 'bench-mathlib-base');
+  if (!fs.existsSync(path.join(base, '.lake', 'packages', 'mathlib'))) {
+    throw new Error(
+      `Mathlib cases need a base workspace at ${base} (lean-toolchain, lake-manifest.json, .lake/packages with a built Mathlib). Set PROOFCHECK_MATHLIB_BASE.`,
+    );
+  }
+  const ws = path.join(os.homedir(), '.cache', 'proofcheck', 'bench-ws', id.replace(/[^A-Za-z0-9_]/g, '_'));
+  fs.rmSync(ws, { recursive: true, force: true });
+  fs.mkdirSync(path.join(ws, '.lake'), { recursive: true });
+  fs.copyFileSync(path.join(base, 'lean-toolchain'), path.join(ws, 'lean-toolchain'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(base, 'lake-manifest.json'), 'utf8'));
+  manifest.name = 'benchproof';
+  fs.writeFileSync(path.join(ws, 'lake-manifest.json'), JSON.stringify(manifest, null, 1));
+  const mathlib = (manifest.packages as Array<{ name: string; url: string; rev: string }>).find(
+    (p) => p.name === 'mathlib',
+  )!;
+  fs.writeFileSync(
+    path.join(ws, 'lakefile.toml'),
+    `name = "benchproof"\ndefaultTargets = ["Proof"]\n\n[[require]]\nname = "mathlib"\ngit = "${mathlib.url}"\nrev = "${mathlib.rev}"\n\n[[lean_lib]]\nname = "Proof"\n`,
+  );
+  fs.copyFileSync(proofFile, path.join(ws, 'Proof.lean'));
+  execFileSync('cp', ['-al', path.join(base, '.lake', 'packages'), path.join(ws, '.lake', 'packages')]);
+  return ws;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const casesPath = path.join(repoRoot, 'bench', 'cases.json');
+  const casesPath = path.join(repoRoot, 'bench', opts.casesFile);
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
   const cases = opts.filter
     ? allCases.filter(
@@ -114,8 +153,10 @@ async function main() {
   const startAll = Date.now();
   const rows = await runPool(cases, opts.concurrency, async (c, idx) => {
     const t0 = Date.now();
-    const proofAbs = path.resolve(repoRoot, c.proof);
+    let proofAbs = path.resolve(repoRoot, c.proof);
     const refAbs = c.reference ? path.resolve(repoRoot, c.reference) : undefined;
+    const ws = c.mathlib ? prepareMathlibWorkspace(c.id, proofAbs) : null;
+    if (ws) proofAbs = ws;
     try {
       const report = await verifyProof({
         proofPath: proofAbs,
@@ -160,6 +201,8 @@ async function main() {
         durationMs: Date.now() - t0,
         explanation: `Runtime error: ${msg}`,
       } satisfies BenchResultRow;
+    } finally {
+      if (ws) fs.rmSync(ws, { recursive: true, force: true });
     }
   });
 

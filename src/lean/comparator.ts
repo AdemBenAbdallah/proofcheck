@@ -9,6 +9,7 @@ import {
   detectToolchain,
   getLeanEnv,
   getSafeTmpDir,
+  whichBinary,
 } from './toolchain.js';
 import { runUntrusted } from '../sandbox.js';
 
@@ -21,32 +22,34 @@ export async function runLeanChecker(
   moduleNames: string[],
 ): Promise<KernelReplayResult> {
   const status = detectToolchain(projectDir);
-  if (!status.lakePath || !status.leancheckerPath) {
+  if (!status.leancheckerPath) {
     return {
       tool: 'none',
       ran: false,
       passed: false,
-      output: status.leancheckerPath
-        ? 'lake not found on PATH'
-        : 'leanchecker / lean4checker binary not found in active Lean toolchain',
+      output: 'leanchecker / lean4checker binary not found in active Lean toolchain',
     };
   }
 
+  // Call leanchecker directly with our own search path (no `lake env`, which would
+  // evaluate the proof's lakefile).
+  const { leanPathFor, toolchainEnvFor } = await import('./inspector.js');
   const env = {
     ...getLeanEnv(),
-    TMPDIR: getSafeTmpDir(),
+    ...toolchainEnvFor(projectDir),
+    LEAN_PATH: leanPathFor(projectDir),
   };
 
   const outputs: string[] = [];
   for (const mod of moduleNames) {
     const res = await runUntrusted(
-      status.lakePath,
-      ['env', status.leancheckerPath, mod],
+      whichBinary('leanchecker') ?? status.leancheckerPath,
+      [mod],
       {
         cwd: projectDir,
-        writable: [projectDir],
         env,
-        timeoutMs: 120_000,
+        timeoutMs: 600_000,
+        readable: [projectDir],
       },
     );
     const combined = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();

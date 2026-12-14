@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getSafeTmpDir, runProcess, whichBinary, type CommandResult } from './lean/toolchain.js';
+import { runProcess, whichBinary, type CommandResult } from './lean/toolchain.js';
 
 /**
  * Sandbox for everything that runs code we did not write: building a Lean proof
@@ -85,6 +85,8 @@ export interface UntrustedRunOptions {
   readable?: string[];
   /** Allow network access (only for fetching the Mathlib cache). */
   network?: boolean;
+  /** Folders inside a writable folder that must stay read-only (mounted last). */
+  readOnlyInside?: string[];
 }
 
 export function buildBwrapArgs(
@@ -127,6 +129,9 @@ export function buildBwrapArgs(
     const real = realDir(w);
     if (real !== w) b.push('--bind', real, real);
   }
+  for (const r of options.readOnlyInside ?? []) {
+    if (fs.existsSync(r)) b.push('--ro-bind', r, r);
+  }
   if (options.cwd) b.push('--chdir', options.cwd);
   b.push('--', cmd, ...args);
   return b;
@@ -149,10 +154,10 @@ export async function runUntrusted(
     throw new SandboxUnavailableError();
   }
   const bwrap = whichBinary('bwrap')!;
-  // The tool's own temp folder always has to be writable (work dirs live there)
-  const writable = [getSafeTmpDir(), ...(options.writable ?? [])];
-  return runProcess(bwrap, buildBwrapArgs(cmd, args, { ...options, writable }), {
-    env: options.env,
+  // Only the folders the caller names are visible/writable; temp files go to the
+  // sandbox's own empty /tmp.
+  return runProcess(bwrap, buildBwrapArgs(cmd, args, options), {
+    env: { ...(options.env ?? process.env), TMPDIR: '/tmp' },
     stdin: options.stdin,
     timeoutMs: options.timeoutMs,
   });

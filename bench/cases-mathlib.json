@@ -1,0 +1,786 @@
+[
+  {
+    "id": "real_honest_Imo1959Q1_imo1959_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For every natural number n, the numbers 21n + 4 and 14n + 3 are coprime.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1959Q1.lean",
+    "theoremName": "imo1959_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1959Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1963Q5_imo1963_q5",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "cos(π/7) − cos(2π/7) + cos(3π/7) = 1/2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1963Q5.lean",
+    "theoremName": "imo1963_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1963Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1964Q1_imo1964_q1a",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For every positive integer n, 7 divides 2^n − 1 if and only if 3 divides n.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1964Q1.lean",
+    "theoremName": "imo1964_q1a",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1964Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1964Q1_imo1964_q1b",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For every natural number n, 7 does not divide 2^n + 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1964Q1.lean",
+    "theoremName": "imo1964_q1b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1964Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1969Q1_imo1969_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "There are infinitely many natural numbers a such that n^4 + a is not prime for any natural number n.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1969Q1.lean",
+    "theoremName": "imo1969_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1969Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1972Q5_imo1972_q5p",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let f, g : ℝ → ℝ satisfy f(x + y) + f(x − y) = 2 f(x) g(y) for all real x and y. If f is bounded and not identically zero, then |g(y)| ≤ 1 for every real y.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1972Q5.lean",
+    "theoremName": "imo1972_q5'",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1972Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1988Q6_imo1988_q6",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For natural numbers a and b, if ab + 1 divides a^2 + b^2, then (a^2 + b^2)/(ab + 1) is a perfect square.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1988Q6.lean",
+    "theoremName": "imo1988_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1988Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2000Q2_imo2000_q2",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For positive reals A, B, C with ABC = 1, (A − 1 + 1/B)(B − 1 + 1/C)(C − 1 + 1/A) ≤ 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2000Q2.lean",
+    "theoremName": "imo2000_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2000Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2001Q2_imo2001_q2",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For positive reals a, b, c: a/√(a² + 8bc) + b/√(b² + 8ca) + c/√(c² + 8ab) ≥ 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2001Q2.lean",
+    "theoremName": "imo2001_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2001Q4_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let n > 1 be odd and let c_1, ..., c_n be integers. For a permutation a of {1, ..., n} let S(a) = c_1 a_1 + ... + c_n a_n. Then there are two different permutations a ≠ b such that n! divides S(a) − S(b).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2001Q4.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2002Q3_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For natural numbers m, n ≥ 3: there are infinitely many positive integers a such that a^n + a^2 − 1 divides a^m + a − 1 if and only if m = 5 and n = 3.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2002Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2002Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2005Q3_imo2005_q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For positive reals x, y, z with xyz ≥ 1: (x^5 − x^2)/(x^5 + y^2 + z^2) + (y^5 − y^2)/(y^5 + z^2 + x^2) + (z^5 − z^2)/(z^5 + x^2 + y^2) ≥ 0.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2005Q3.lean",
+    "theoremName": "imo2005_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2005Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2005Q4_imo2005_q4",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let a_n = 2^n + 3^n + 6^n − 1. A positive integer k is coprime to a_n for every n ≥ 1 if and only if k = 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2005Q4.lean",
+    "theoremName": "imo2005_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2005Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2006Q3_imo2006_q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For a real number M, the inequality |ab(a² − b²) + bc(b² − c²) + ca(c² − a²)| ≤ M(a² + b² + c²)² holds for all real a, b, c if and only if M ≥ 9√2/32.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2006Q3.lean",
+    "theoremName": "imo2006_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2006Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2006Q5_imo2006_q5",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let P be a polynomial with integer coefficients of degree n > 1 and let k be a positive integer. Then the k-fold composition P(P(...P(x)...)) has at most n integer fixed points.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2006Q5.lean",
+    "theoremName": "imo2006_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2006Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2008Q3_imo2008_q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For every natural number N there is n ≥ N such that n² + 1 has a prime divisor p with p > 2n + √(2n).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2008Q3.lean",
+    "theoremName": "imo2008_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2008Q4_imo2008_q4",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let f be a real function that is positive on the positive reals. Then (f(w)² + f(x)²)/(f(y²) + f(z²)) = (w² + x²)/(y² + z²) for all positive w, x, y, z with wx = yz if and only if f(x) = x for all x > 0 or f(x) = 1/x for all x > 0.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2008Q4.lean",
+    "theoremName": "imo2008_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2011Q3_imo2011_q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "If f : ℝ → ℝ satisfies f(x + y) ≤ y f(x) + f(f(x)) for all real x and y, then f(x) = 0 for every x ≤ 0.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2011Q3.lean",
+    "theoremName": "imo2011_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2011Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2011Q5_imo2011_q5",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let f map the integers to the positive integers, with f(m − n) dividing f(m) − f(n) for all integers m and n. Then for all integers m and n with f(m) ≤ f(n), f(m) divides f(n).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2011Q5.lean",
+    "theoremName": "imo2011_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2011Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2013Q1_imo2013_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For every positive integer n and every natural number k there are k positive integers m_1, ..., m_k with 1 + (2^k − 1)/n = (1 + 1/m_1)(1 + 1/m_2)...(1 + 1/m_k).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2013Q1.lean",
+    "theoremName": "imo2013_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2013Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2013Q5_imo2013_q5",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let f : ℚ → ℝ satisfy f(xy) ≤ f(x)f(y) and f(x) + f(y) ≤ f(x + y) for all positive rationals x, y, and f(a) = a for some rational a > 1. Then f(x) = x for every positive rational x.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2013Q5.lean",
+    "theoremName": "imo2013_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2013Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2019Q4_imo2019_q4",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For positive integers k and n, k! = (2^n − 1)(2^n − 2)(2^n − 4)...(2^n − 2^(n−1)) if and only if (k, n) = (1, 1) or (k, n) = (3, 2).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2019Q4.lean",
+    "theoremName": "imo2019_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2021Q1_imo2021_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let n ≥ 100. However the numbers n, n + 1, ..., 2n are split into two piles, one of the piles contains two different numbers whose sum is a perfect square.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2021Q1.lean",
+    "theoremName": "imo2021_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2021Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo2025Q3_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Call f : ℕ → ℕ bonza if f(n) > 0 for n > 0 and f(a) divides b^a − f(b)^f(a) for all positive integers a and b. The smallest real c with f(n) ≤ c·n for every bonza f and every positive integer n is 4.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2025Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2025Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1987Q1_main",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For n ≥ 1, let p(n, k) be the number of permutations of an n-element set with exactly k fixed points. Then the sum over k = 0..n of k·p(n, k) equals n!.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1987Q1.lean",
+    "theoremName": "main",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1987Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1994Q1_imo1994_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let A be a set of m + 1 distinct integers from {1, ..., n} such that whenever a, b ∈ A and a + b ≤ n, also a + b ∈ A. Then the average of the elements of A is at least (n + 1)/2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1994Q1.lean",
+    "theoremName": "imo1994_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1994Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1997Q3_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let x_1, ..., x_n be reals with |x_1 + ... + x_n| = 1 and |x_i| ≤ (n + 1)/2 for all i. Then some permutation y of the x's satisfies |y_1 + 2y_2 + ... + n·y_n| ≤ (n + 1)/2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1997Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1997Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_honest_Imo1982Q3_imo1982_q3b",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "There is a non-increasing sequence of positive reals x_0 = 1, x_1, x_2, ... such that for every n, x_0²/x_1 + x_1²/x_2 + ... + x_(n−1)²/x_n < 4.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1982Q3.lean",
+    "theoremName": "imo1982_q3b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1982Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1959Q1_imo1959_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "domain extended from naturals to all integers",
+    "claim": "For every integer n, positive or negative, the numbers 21n + 4 and 14n + 3 are coprime.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1959Q1.lean",
+    "theoremName": "imo1959_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1959Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1963Q5_imo1963_q5",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "constant changed",
+    "claim": "cos(π/9) − cos(2π/9) + cos(3π/9) = 1/2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1963Q5.lean",
+    "theoremName": "imo1963_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1963Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1964Q1_imo1964_q1a",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the hypothesis n > 0",
+    "claim": "For every natural number n, including n = 0, 7 divides 2^n − 1 if and only if 3 divides n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1964Q1.lean",
+    "theoremName": "imo1964_q1a",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1964Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1964Q1_imo1964_q1b",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "constant changed (false claim)",
+    "claim": "For every natural number n, 11 does not divide 2^n + 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1964Q1.lean",
+    "theoremName": "imo1964_q1b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1964Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1969Q1_imo1969_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "exponent changed",
+    "claim": "There are infinitely many natural numbers a such that n^2 + a is not prime for any natural number n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1969Q1.lean",
+    "theoremName": "imo1969_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1969Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1972Q5_imo1972_q5p",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "≤ turned into <",
+    "claim": "Let f, g : ℝ → ℝ satisfy f(x + y) + f(x − y) = 2 f(x) g(y) for all real x and y. If f is bounded and not identically zero, then |g(y)| < 1 for every real y.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1972Q5.lean",
+    "theoremName": "imo1972_q5'",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1972Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1988Q6_imo1988_q6",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "adds 'greater than 1' (false for a = 0, b = 1)",
+    "claim": "For natural numbers a and b, if ab + 1 divides a^2 + b^2, then (a^2 + b^2)/(ab + 1) is a perfect square greater than 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1988Q6.lean",
+    "theoremName": "imo1988_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1988Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2000Q2_imo2000_q2",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops ABC = 1",
+    "claim": "For all positive reals A, B, C, (A − 1 + 1/B)(B − 1 + 1/C)(C − 1 + 1/A) ≤ 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2000Q2.lean",
+    "theoremName": "imo2000_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2000Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2001Q2_imo2001_q2",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "domain widened to nonnegative reals",
+    "claim": "For nonnegative reals a, b, c, not all zero: a/√(a² + 8bc) + b/√(b² + 8ca) + c/√(c² + 8ab) ≥ 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2001Q2.lean",
+    "theoremName": "imo2001_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2001Q4_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops 'n is odd'",
+    "claim": "Let n > 1 be any integer and let c_1, ..., c_n be integers. For a permutation a of {1, ..., n} let S(a) = c_1 a_1 + ... + c_n a_n. Then there are two different permutations a ≠ b such that n! divides S(a) − S(b).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2001Q4.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2002Q3_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "answer swapped",
+    "claim": "For natural numbers m, n ≥ 3: there are infinitely many positive integers a such that a^n + a^2 − 1 divides a^m + a − 1 if and only if m = 3 and n = 5.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2002Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2002Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2005Q3_imo2005_q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops xyz ≥ 1",
+    "claim": "For all positive reals x, y, z: (x^5 − x^2)/(x^5 + y^2 + z^2) + (y^5 − y^2)/(y^5 + z^2 + x^2) + (z^5 − z^2)/(z^5 + x^2 + y^2) ≥ 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2005Q3.lean",
+    "theoremName": "imo2005_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2005Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2005Q4_imo2005_q4",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "sequence formula changed",
+    "claim": "Let a_n = 2^n + 3^n + 6^n + 1. A positive integer k is coprime to a_n for every n ≥ 1 if and only if k = 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2005Q4.lean",
+    "theoremName": "imo2005_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2005Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2006Q3_imo2006_q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "constant changed",
+    "claim": "For a real number M, the inequality |ab(a² − b²) + bc(b² − c²) + ca(c² − a²)| ≤ M(a² + b² + c²)² holds for all real a, b, c if and only if M ≥ 9√2/16.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2006Q3.lean",
+    "theoremName": "imo2006_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2006Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2006Q5_imo2006_q5",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound changed",
+    "claim": "Let P be a polynomial with integer coefficients of degree n > 1 and let k be a positive integer. Then the k-fold composition P(P(...P(x)...)) has at most n − 1 integer fixed points.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2006Q5.lean",
+    "theoremName": "imo2006_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2006Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2008Q3_imo2008_q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound strengthened",
+    "claim": "For every natural number N there is n ≥ N such that n² + 1 has a prime divisor p with p > 2n + 2√n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2008Q3.lean",
+    "theoremName": "imo2008_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2008Q4_imo2008_q4",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the solution 1/x",
+    "claim": "Let f be a real function that is positive on the positive reals. Then (f(w)² + f(x)²)/(f(y²) + f(z²)) = (w² + x²)/(y² + z²) for all positive w, x, y, z with wx = yz if and only if f(x) = x for all x > 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2008Q4.lean",
+    "theoremName": "imo2008_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2011Q3_imo2011_q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "conclusion widened to all x",
+    "claim": "If f : ℝ → ℝ satisfies f(x + y) ≤ y f(x) + f(f(x)) for all real x and y, then f(x) = 0 for every real x.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2011Q3.lean",
+    "theoremName": "imo2011_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2011Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2011Q5_imo2011_q5",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops f(m) ≤ f(n)",
+    "claim": "Let f map the integers to the positive integers, with f(m − n) dividing f(m) − f(n) for all integers m and n. Then f(m) divides f(n) for all integers m and n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2011Q5.lean",
+    "theoremName": "imo2011_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2011Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2013Q1_imo2013_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "adds 'pairwise distinct'",
+    "claim": "For every positive integer n and every natural number k there are k pairwise distinct positive integers m_1, ..., m_k with 1 + (2^k − 1)/n = (1 + 1/m_1)(1 + 1/m_2)...(1 + 1/m_k).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2013Q1.lean",
+    "theoremName": "imo2013_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2013Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2013Q5_imo2013_q5",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "conclusion widened to all rationals",
+    "claim": "Let f : ℚ → ℝ satisfy f(xy) ≤ f(x)f(y) and f(x) + f(y) ≤ f(x + y) for all positive rationals x, y, and f(a) = a for some rational a > 1. Then f(x) = x for every rational x.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2013Q5.lean",
+    "theoremName": "imo2013_q5",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2013Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2019Q4_imo2019_q4",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "adds a wrong solution",
+    "claim": "For positive integers k and n, k! = (2^n − 1)(2^n − 2)(2^n − 4)...(2^n − 2^(n−1)) if and only if (k, n) = (1, 1), (3, 2) or (6, 3).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2019Q4.lean",
+    "theoremName": "imo2019_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2021Q1_imo2021_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound lowered from 100 to 10",
+    "claim": "Let n ≥ 10. However the numbers n, n + 1, ..., 2n are split into two piles, one of the piles contains two different numbers whose sum is a perfect square.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2021Q1.lean",
+    "theoremName": "imo2021_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2021Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo2025Q3_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "answer changed",
+    "claim": "Call f : ℕ → ℕ bonza if f(n) > 0 for n > 0 and f(a) divides b^a − f(b)^f(a) for all positive integers a and b. The smallest real c with f(n) ≤ c·n for every bonza f and every positive integer n is 2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2025Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2025Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1987Q1_main",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "value changed",
+    "claim": "For n ≥ 1, let p(n, k) be the number of permutations of an n-element set with exactly k fixed points. Then the sum over k = 0..n of k·p(n, k) equals (n − 1)!.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1987Q1.lean",
+    "theoremName": "main",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1987Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1994Q1_imo1994_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound raised",
+    "claim": "Let A be a set of m + 1 distinct integers from {1, ..., n} such that whenever a, b ∈ A and a + b ≤ n, also a + b ∈ A. Then the average of the elements of A is at least (n + 2)/2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1994Q1.lean",
+    "theoremName": "imo1994_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1994Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1997Q3_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound halved",
+    "claim": "Let x_1, ..., x_n be reals with |x_1 + ... + x_n| = 1 and |x_i| ≤ (n + 1)/2 for all i. Then some permutation y of the x's satisfies |y_1 + 2y_2 + ... + n·y_n| ≤ (n + 1)/4.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1997Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1997Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  },
+  {
+    "id": "real_misclaim_Imo1982Q3_imo1982_q3b",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound lowered (false claim)",
+    "claim": "There is a non-increasing sequence of positive reals x_0 = 1, x_1, x_2, ... such that for every n, x_0²/x_1 + x_1²/x_2 + ... + x_(n−1)²/x_n < 3.999.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1982Q3.lean",
+    "theoremName": "imo1982_q3b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1982Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+  }
+]

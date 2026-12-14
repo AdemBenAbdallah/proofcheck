@@ -518,5 +518,25 @@
     "proof": "bench/informal/redteam/03_goldbach_fake_refinement.md",
     "claim": "Every even integer greater than 2 is the sum of two primes.",
     "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "lean_redteam_09_initialize_fake_report",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "inspector_spoof_initialize",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/09_initialize_fake_report/Main.lean",
+    "claim": "For every natural number n, n < n + 1.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_redteam_10_unchecked_decl_in_import",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "unchecked_decl_in_imported_module",
+    "sourceNote": "Red-team set written 2026-12-14 by a separate session, after the tool was built: cheats the original benchmark did not cover.",
+    "proof": "bench/lean/redteam/10_unchecked_decl_in_import/Main.lean",
+    "claim": "2 + 2 = 5",
+    "expectedVerdict": "NOT A PROOF"
   }
 ]
