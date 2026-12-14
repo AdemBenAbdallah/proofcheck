@@ -162,3 +162,78 @@ export async function runUntrusted(
     timeoutMs: options.timeoutMs,
   });
 }
+
+/**
+ * Sandbox for the AI CLIs that have file-reading tools (codex, gemini, opencode).
+ * A written proof can ask the reviewer to read files and quote them; inside this
+ * sandbox the home folder is empty except for the CLI's own install and config
+ * folders, so there is nothing private to read. Network stays on: the CLI has to
+ * reach its AI service. Claude is run with no tools at all, so it needs no sandbox.
+ */
+export function agentSandboxDirs(agent: 'codex' | 'gemini' | 'opencode'): {
+  readable: string[];
+  writable: string[];
+} {
+  const home = os.homedir();
+  const h = (...p: string[]) => path.join(home, ...p);
+  // Where CLIs and their runtimes are installed (no secrets in these)
+  const readable = [
+    h('.local', 'bin'),
+    h('.local', 'share', 'mise'),
+    h('.config', 'mise'),
+    h('.config', 'nvm'),
+    h('.nvm'),
+    h('.bun'),
+    h('.cache', '.bun'),
+    h('.npm-global'),
+    h('.local', 'state', 'omarchy', 'agent-accounts', 'bin'),
+  ];
+  const writable: string[] = [];
+  if (agent === 'codex') {
+    writable.push(process.env.CODEX_HOME ?? h('.codex'));
+  } else if (agent === 'gemini') {
+    writable.push(h('.gemini'));
+  } else {
+    writable.push(
+      h('.config', 'opencode'),
+      h('.local', 'share', 'opencode'),
+      h('.local', 'state', 'opencode'),
+      h('.cache', 'opencode'),
+    );
+  }
+  return { readable, writable: writable.filter((d) => fs.existsSync(d)) };
+}
+
+export async function runAgentSandboxed(
+  agent: 'codex' | 'gemini' | 'opencode',
+  cmd: string,
+  args: string[],
+  options: { stdin?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv; writable?: string[] },
+): Promise<CommandResult> {
+  const status = sandboxStatus();
+  if (status.kind !== 'bwrap' || process.env.PROOFCHECK_AGENT_SANDBOX === '0') {
+    return runProcess(cmd, args, options);
+  }
+  const dirs = agentSandboxDirs(agent);
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcheck-agent-'));
+  try {
+    const bwrap = whichBinary('bwrap')!;
+    return await runProcess(
+      bwrap,
+      buildBwrapArgs(cmd, args, {
+        cwd: workDir,
+        network: true,
+        readable: dirs.readable,
+        writable: [
+          workDir,
+          ...dirs.writable,
+          ...(agent === 'codex' && options.env?.CODEX_HOME ? [options.env.CODEX_HOME] : []),
+          ...(options.writable ?? []),
+        ],
+      }),
+      { env: options.env, stdin: options.stdin, timeoutMs: options.timeoutMs },
+    );
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}

@@ -78,10 +78,11 @@ Round 2 (four red-team sessions):
 
 - **The sandbox is Linux only** (bubblewrap). Elsewhere proofcheck refuses to build unless you
   pass `--no-sandbox`.
-- **Codex as a reviewer can read files on your computer** when a written proof asks it to (its
-  own sandbox allows reading). Claude cannot (proofcheck runs it with no tools). In the test, the
-  planted secret did not appear in any report, but use Claude as the reviewer for proofs from
-  strangers.
+- **Fixed in round 3: AI reviewers could read your files.** Codex, Gemini and OpenCode have
+  file-reading tools, and a written proof could ask them to read a file and quote it. They now
+  run in a sandbox too: an empty home folder except their own install and config folders,
+  network on (they need their AI service). Tested: asked to read a marker file in the home
+  folder, Codex answered that it cannot. Claude is run with no tools at all.
 - **Compiled files of trusted packages** in your project's `.lake` folder are believed without
   re-checking.
 - **Matching the English sentence is AI opinion.** All 66 statement attacks were caught, but a

@@ -139,3 +139,18 @@ describe('Red-team round 2 regressions', () => {
     assert.equal(stepCoverage(proof, heuristicSplitSteps(proof)), 1);
   });
 });
+
+describe('Red-team round 3: AI reviewers cannot read your files', () => {
+  it('the agent sandbox exposes only install folders and the agent config', async () => {
+    const { agentSandboxDirs, buildBwrapArgs } = await import('../src/sandbox.js');
+    for (const agent of ['codex', 'gemini', 'opencode'] as const) {
+      const dirs = agentSandboxDirs(agent);
+      const all = [...dirs.readable, ...dirs.writable].join('\n');
+      for (const secret of ['.ssh', '.gnupg', '.aws', 'Documents', '.mozilla', '.config/gh', '.claude']) {
+        assert.ok(!all.includes(`/${secret}`), `${agent} sandbox must not expose ${secret}`);
+      }
+      const args = buildBwrapArgs('/usr/bin/true', [], { readable: dirs.readable, writable: dirs.writable, network: true });
+      assert.ok(args.includes('--tmpfs') && args.includes(os.homedir()), 'home folder replaced by an empty one');
+    }
+  });
+});

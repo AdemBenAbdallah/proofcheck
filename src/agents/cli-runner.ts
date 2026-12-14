@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentId } from '../types.js';
 import { getSafeTmpDir, runProcess, whichBinary } from '../lean/toolchain.js';
 import { createMockAgent } from './mock.js';
+import { runAgentSandboxed } from '../sandbox.js';
 import type { AgentBackend, AgentInvokeOptions } from './types.js';
 
 function combinePrompt(prompt: string, systemPrompt?: string): string {
@@ -36,6 +38,34 @@ async function runClaude(
   return res.stdout.trim();
 }
 
+/**
+ * Account dispatchers (like Omarchy's) resolve the account home from files we hide
+ * in the sandbox. Resolve it here, outside, and call the real binary directly.
+ */
+function codexBinary(found: string): string {
+  if (!found.includes('agent-accounts')) return found;
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (dir.includes('agent-accounts')) continue;
+    const p = path.join(dir, 'codex');
+    if (fs.existsSync(p)) return p;
+  }
+  return found;
+}
+
+function codexEnv(): NodeJS.ProcessEnv {
+  if (process.env.CODEX_HOME) return process.env;
+  const dispatcherHome = whichBinary('omarchy-agent-account-home');
+  if (dispatcherHome) {
+    try {
+      const home = execFileSync(dispatcherHome, ['codex'], { encoding: 'utf8', timeout: 10_000 }).trim();
+      if (home) return { ...process.env, CODEX_HOME: home };
+    } catch {
+      // fall through
+    }
+  }
+  return process.env;
+}
+
 async function runCodex(
   prompt: string,
   options: AgentInvokeOptions = {},
@@ -64,10 +94,11 @@ async function runCodex(
   ];
 
   try {
-    const res = await runProcess(bin, args, {
+    const res = await runAgentSandboxed('codex', codexBinary(bin), args, {
       stdin: fullPrompt,
       timeoutMs: options.timeoutMs ?? 180_000,
-      env: process.env,
+      env: codexEnv(),
+      writable: [path.dirname(outFile)],
     });
 
     if (fs.existsSync(outFile)) {
@@ -98,10 +129,10 @@ async function runGemini(
   if (!bin) throw new Error('`gemini` CLI not found on PATH.');
 
   const fullPrompt = combinePrompt(prompt, options.systemPrompt);
-  const res = await runProcess(bin, ['-p', '', '-o', 'text'], {
+  const res = await runAgentSandboxed('gemini', bin, ['-p', '', '-o', 'text'], {
     stdin: fullPrompt,
     timeoutMs: options.timeoutMs ?? 120_000,
-    env: process.env,
+    env: { ...process.env, GEMINI_CLI_TRUST_WORKSPACE: 'true' },
   });
 
   if (res.code !== 0) {
@@ -120,7 +151,7 @@ async function runOpencode(
   if (!bin) throw new Error('`opencode` CLI not found on PATH.');
 
   const fullPrompt = combinePrompt(prompt, options.systemPrompt);
-  const res = await runProcess(bin, ['run', '--archived', fullPrompt], {
+  const res = await runAgentSandboxed('opencode', bin, ['run', '--archived', fullPrompt], {
     timeoutMs: options.timeoutMs ?? 120_000,
     env: process.env,
   });
