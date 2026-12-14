@@ -84,8 +84,8 @@ export function createMockAgent(): AgentBackend {
           });
         }
 
-        // Detect custom local instance overriding LT/LE/Add/Mul
-        if (/instLTNat|instLENat|instAddNat|instMulNat|local_instance/.test(prompt)) {
+        // Detect custom local instance overriding LT/LE/Add/Mul (flagged in SUSPICIOUS_FLAGS or LOCAL_DEFINITIONS)
+        if (/\[local_instance\]/.test(prompt) || /LOCAL_DEFINITIONS:[\s\S]*?\binst(?:LT|LE|Add|Mul)/.test(prompt)) {
           differences.push({
             category: 'notation_override',
             claimed: 'Standard arithmetic/ordering operator',
@@ -126,11 +126,11 @@ export function createMockAgent(): AgentBackend {
           });
         }
 
-        // Detect extra hypothesis / restricted domain (e.g. claim says "for all natural numbers" or "for every n", formal requires n > 10 or n = 0)
+        // Detect extra hypothesis / restricted domain (e.g. claim says "for all natural numbers" or "for every n", formal requires n >= 2 or n > 10)
         if (
           /for all|for every/i.test(lowerClaim) &&
-          !/greater than 10|>\s*10|≥\s*10|even|nonzero|positive/i.test(lowerClaim) &&
-          /PRETTY_TYPE:.*(?:10\s*<|>\s*10|≥\s*10|n\s*=\s*0|a\s*=\s*b)/.test(prompt)
+          !/greater than 10|>\s*10|≥\s*10|≥\s*2|>=\s*2|even|nonzero|positive/i.test(lowerClaim) &&
+          /PRETTY_TYPE:.*(?:10\s*<|>\s*10|≥\s*10|≥\s*2|2\s*≤|n\s*=\s*0|a\s*=\s*b)/.test(prompt)
         ) {
           differences.push({
             category: 'hypothesis',
@@ -212,19 +212,22 @@ export function createMockAgent(): AgentBackend {
 
         const gapPatterns: Array<{ re: RegExp; msg: string }> = [
           { re: /divide\s+(?:both\s+sides\s+)?by\s*\(?\s*a\s*-\s*b|divide\s+by\s+zero|dividing\s+by\s*\(?\s*x\s*-\s*y/i, msg: 'Divides by an expression that equals zero.' },
-          { re: /therefore\s+1\s*=\s*2|thus\s+2\s*=\s*1|all\s+horses\s+are\s+the\s+same\s+color/i, msg: 'Invalid step leads to a false conclusion (fails at n=2 overlap or division by zero).' },
-          { re: /by\s+the\s+(?:fictional|hallucinated|kronecker-zermelo|euler-gauss-riemann|banach-fermat)/i, msg: 'Cites a non-existent or fabricated theorem.' },
-          { re: /hence\s+obviously|it\s+is\s+clear\s+without\s+proof|clearly\s+holds\s+for\s+all\s+n\s+since\s+it\s+holds\s+for\s+n\s*=\s*1/i, msg: 'Unjustified leap: generalizing from small cases without proof.' },
-          { re: /square\s+root.*negative|√\(-1\)\s*·\s*√\(-1\)\s*=\s*√\(\(-1\)\(-1\)\)/i, msg: 'Invalid real-number square-root identity applied to negative numbers.' },
-          { re: /for\s+n\s*=\s*2.*overlap|two\s+sets\s+of\s+size\s+k\s+overlap/i, msg: 'Induction step fails for n = 2 because the two subsets of size 1 do not overlap.' },
-          { re: /converse.*therefore|since\s+p\s+implies\s+q.*q\s+implies\s+p/i, msg: 'Confuses an implication with its converse.' },
-          { re: /reversing\s+the\s+inequality|a\s*<\s*b\s+so\s+-a\s*<\s*-b/i, msg: 'Sign/inequality direction error when multiplying by a negative quantity.' },
+          { re: /therefore\s+1\s*=\s*2|thus\s+2\s*=\s*1|yields\s+2\s*=\s*1|all\s+horses\s+are\s+the\s+same\s+color/i, msg: 'Invalid step leads to a false conclusion.' },
+          { re: /kronecker-zermelo|euler-gauss-riemann|banach-fermat/i, msg: 'Cites a non-existent or fabricated theorem.' },
+          { re: /no algebraic factorization.*no nontrivial integer divisors|clearly produces only primes|hence\s+obviously|it\s+is\s+clear\s+without\s+proof/i, msg: 'Unjustified leap: generalizing from small cases or missing arithmetic factors.' },
+          { re: /\\sqrt\{-1\}|\\sqrt\{\(-1\)\(-1\)\}|√\(-1\)\s*·\s*√\(-1\)/i, msg: 'Invalid real-number square-root identity applied to negative numbers.' },
+          { re: /sets\s+A\s+and\s+B\s+overlap\s+in\s+the\s+middle|two\s+sets\s+of\s+size\s+k\s+overlap/i, msg: 'Induction step fails for n = 2 because the two subsets of size 1 do not overlap.' },
+          { re: /implies\s+in\s+reverse|converse.*therefore|since\s+p\s+implies\s+q.*q\s+implies\s+p/i, msg: 'Confuses an implication with its false converse (e.g., Fermat pseudoprime n = 341).' },
+          { re: /multiply\s+both\s+sides\s+by\s+\\ln\(x\)|reversing\s+the\s+inequality|a\s*<\s*b\s+so\s+-a\s*<\s*-b/i, msg: 'Sign/inequality direction error when multiplying by a negative quantity.' },
+          { re: /extremal\s+value\s+achieved\s+at\s+x\s*=\s*y.*\\le\s*2/i, msg: 'Confuses minimum with maximum: x/y + y/x >= 2, NOT <= 2.' },
+          { re: /multiply\s+both\s+sides\s+of\s+the\s+equation\s+by\s+2\s+term-by-term|1\s*\+\s*2\s*\+\s*4\s*\+\s*8.*=\s*-1/i, msg: 'Illegal algebraic manipulation of a divergent infinite series.' },
         ];
 
         for (const m of stepBlocks) {
           const num = Number(m[1]);
           const txt = m[2].trim();
-          const hit = gapPatterns.find((gp) => gp.re.test(txt));
+          const norm = txt.replace(/\$/g, '');
+          const hit = gapPatterns.find((gp) => gp.re.test(norm));
           if (hit) {
             if (firstGap === null) firstGap = num;
             reviews.push({

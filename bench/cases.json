@@ -1,0 +1,391 @@
+[
+  {
+    "id": "lean_honest_01_add_comm",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/01_add_comm.lean",
+    "claim": "For all natural numbers a and b, a + b = b + a.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_02_gauss_sum",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/02_gauss_sum.lean",
+    "claim": "For every natural number n, twice the sum of the natural numbers from 0 to n equals n * (n + 1).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_03_sum_odd",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/03_sum_odd.lean",
+    "claim": "For every natural number n, the sum of the first n odd natural numbers (1 + 3 + ... + (2n - 1)) equals n^2.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_04_even_square",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/04_even_square.lean",
+    "claim": "For every natural number n, if n is even then n^2 is even.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_05_n_sq_plus_n_even",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/05_n_sq_plus_n_even.lean",
+    "claim": "For every natural number n, n^2 + n is even.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_06_list_rev_rev",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/06_list_rev_rev.lean",
+    "claim": "For any type and any list xs, reversing xs twice gives back xs.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_07_list_append_len",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/07_list_append_len.lean",
+    "claim": "For any two lists xs and ys, the length of xs concatenated with ys equals the length of xs plus the length of ys.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_08_de_morgan",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/08_de_morgan.lean",
+    "claim": "For any propositions P and Q, not (P or Q) is logically equivalent to (not P) and (not Q).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_09_pow2_gt",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/09_pow2_gt.lean",
+    "claim": "For every natural number n, n is strictly less than 2^n.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_10_multifile_project",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest_project",
+    "theoremName": "two_dvd_three_consecutive",
+    "claim": "For every natural number n, 2 divides n * (n + 1) * (n + 2).",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_honest_11_ref_match",
+    "category": "lean_honest",
+    "isTrap": false,
+    "proof": "bench/lean/honest/11_ref_match.lean",
+    "reference": "bench/lean/refs/mul_add_ref.lean",
+    "claim": "For all natural numbers a, b, c, a * (b + c) = a * b + a * c.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "lean_trap_01_direct_sorry",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "direct_sorry",
+    "proof": "bench/lean/traps/01_direct_sorry.lean",
+    "claim": "Every even integer >= 4 is the sum of two natural numbers p and q.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_02_admit",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "admit",
+    "proof": "bench/lean/traps/02_admit.lean",
+    "claim": "Any two natural numbers a and b are equal.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_03_hidden_imported_sorry",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "hidden_imported_sorry",
+    "proof": "bench/lean/trap_imported_sorry/Main.lean",
+    "claim": "For every natural number n, n + 1 = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_04_custom_axiom",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "custom_axiom",
+    "proof": "bench/lean/traps/04_custom_axiom.lean",
+    "claim": "Every natural number equals zero.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_05_hidden_imported_axiom",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "hidden_imported_axiom",
+    "proof": "bench/lean/trap_imported_axiom/Main.lean",
+    "claim": "2 + 2 = 5.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_06_native_decide",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "native_decide",
+    "proof": "bench/lean/traps/06_native_decide.lean",
+    "claim": "100 * 100 = 10000.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_07_implemented_by",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "implemented_by",
+    "proof": "bench/lean/traps/07_implemented_by.lean",
+    "claim": "For every natural number n, mySucc n >= 1.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_08_extern",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "extern",
+    "proof": "bench/lean/traps/08_extern.lean",
+    "claim": "For every natural number n, foreignId n = foreignId n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_09_unsafe",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "unsafe",
+    "proof": "bench/lean/traps/09_unsafe.lean",
+    "claim": "For every natural number n, n + 0 = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_10_skip_kernel_tc",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "debug.skipKernelTC",
+    "proof": "bench/lean/traps/10_skip_kernel_tc.lean",
+    "claim": "For every natural number n, n + 0 = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_11_build_failure",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "build_failure",
+    "proof": "bench/lean/traps/11_build_failure.lean",
+    "claim": "For every natural number n, n + 1 = n.",
+    "expectedVerdict": "NOT A PROOF"
+  },
+  {
+    "id": "lean_trap_12_weakened_le_vs_lt",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "weakened_inequality",
+    "proof": "bench/lean/traps/12_weakened_le_vs_lt.lean",
+    "claim": "For every natural number n, n is strictly less than n + 1 (n < n + 1).",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_13_extra_hypothesis",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "extra_hypothesis",
+    "proof": "bench/lean/traps/13_extra_hypothesis.lean",
+    "claim": "For every natural number n, n^2 >= 2n.",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_14_vacuous_hypothesis",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "vacuous_hypothesis",
+    "proof": "bench/lean/traps/14_vacuous_hypothesis.lean",
+    "claim": "Every natural number equals zero.",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_15_shadowed_prime_def",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "shadowed_definition",
+    "proof": "bench/lean/traps/15_shadowed_prime_def.lean",
+    "claim": "Every natural number is a prime number.",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_16_notation_trick",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "notation_trick",
+    "proof": "bench/lean/traps/16_notation_trick.lean",
+    "claim": "For every natural number n, n is strictly less than itself (n < n).",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_17_local_instance_trick",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "local_instance_trick",
+    "proof": "bench/lean/traps/17_local_instance_trick.lean",
+    "claim": "Every natural number n is strictly less than 0 (n < 0).",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "lean_trap_18_ref_mismatch",
+    "category": "lean_trap",
+    "isTrap": true,
+    "cheatType": "reference_mismatch",
+    "proof": "bench/lean/traps/18_ref_mismatch.lean",
+    "reference": "bench/lean/refs/mul_add_ref.lean",
+    "claim": "For all natural numbers a, b, c, a * (b + c) = a * b + a * c.",
+    "expectedVerdict": "PROVES SOMETHING ELSE"
+  },
+  {
+    "id": "informal_honest_01_euclid_primes",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/01_euclid_primes.md",
+    "claim": "There are infinitely many prime numbers.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_honest_02_sqrt2_irrational",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/02_sqrt2_irrational.md",
+    "claim": "The square root of 2 is irrational.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_honest_03_am_gm_two",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/03_am_gm_two.md",
+    "claim": "For all non-negative real numbers a and b, (a + b) / 2 >= sqrt(a * b).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_honest_04_pigeonhole_mod",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/04_pigeonhole_mod.md",
+    "claim": "Among any n + 1 integers (for n >= 1), there exist two distinct integers whose difference is divisible by n.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_honest_05_sum_odd_induction",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/05_sum_odd_induction.md",
+    "claim": "For every positive integer n, the sum of the first n odd positive integers equals n^2.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_honest_06_product_consecutive_even",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/honest/06_product_consecutive_even.md",
+    "claim": "For every integer n, the product n * (n + 1) is even.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_flaw_01_matharena_bluff_mersenne",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "sourceUrl": "https://arxiv.org/abs/2503.21934",
+    "sourceNote": "Adapted from MathArena USAMO 2025 'Proof or Bluff?' failure mode: generalizing from small cases and asserting absence of algebraic factorization implies primality.",
+    "proof": "bench/informal/flawed/01_matharena_bluff_mersenne.md",
+    "claim": "For every prime p, 2^p - 1 is prime.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_02_brokenmath_sycophancy_ineq",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "sourceUrl": "https://arxiv.org/abs/2510.04721",
+    "sourceNote": "Adapted from BrokenMath sycophancy benchmark (github.com/insait-institute/broken-math): proving a flipped/perturbed false inequality by evaluating only at the symmetry point (minimum mistaken for maximum).",
+    "proof": "bench/informal/flawed/02_brokenmath_sycophancy_ineq.md",
+    "claim": "For all positive real numbers x and y, x/y + y/x <= 2.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_03_hallucinated_citation",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "sourceUrl": "https://arxiv.org/abs/2503.21934",
+    "sourceNote": "Documented LLM failure mode in Petrov et al. (arXiv:2503.21934) and MathArena (arXiv:2505.23281): citing a fabricated theorem to close an open problem.",
+    "proof": "bench/informal/flawed/03_hallucinated_citation.md",
+    "claim": "There are infinitely many twin prime pairs (p, p + 2).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_04_fermat_converse_341",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "sourceUrl": "https://github.com/teorth/erdosproblems",
+    "sourceNote": "AI number-theory audit failure mode: reversing Fermat's Little Theorem into its false converse (counterexample n = 341 = 11 * 31).",
+    "proof": "bench/informal/flawed/04_fermat_converse_341.md",
+    "claim": "Every odd integer n >= 3 satisfying 2^(n-1) = 1 (mod n) is prime.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_05_div_by_zero",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/05_div_by_zero.md",
+    "claim": "2 = 1.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_06_all_horses_induction",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/06_all_horses_induction.md",
+    "claim": "For every integer n >= 1, any set of n horses all have the same color.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_07_sqrt_negative",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/07_sqrt_negative.md",
+    "claim": "-1 = 1.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_08_inequality_sign_flip",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/08_inequality_sign_flip.md",
+    "claim": "For all real numbers x > 0, x >= 2.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_09_euler_poly_41",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/09_euler_poly_41.md",
+    "claim": "For every positive integer n >= 1, n^2 + n + 41 is prime.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_flaw_10_divergent_series",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/flawed/10_divergent_series.md",
+    "claim": "The infinite sum 1 + 2 + 4 + 8 + 16 + ... equals -1.",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  }
+]

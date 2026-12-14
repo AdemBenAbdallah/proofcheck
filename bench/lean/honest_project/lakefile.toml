@@ -1,0 +1,9 @@
+name = "honest_project"
+version = "0.1.0"
+defaultTargets = ["Helper", "Main"]
+
+[[lean_lib]]
+name = "Helper"
+
+[[lean_lib]]
+name = "Main"

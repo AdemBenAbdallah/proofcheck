@@ -1,0 +1,220 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { verifyProof } from '../src/index.js';
+import type { AgentId, Verdict } from '../src/types.js';
+
+interface BenchCase {
+  id: string;
+  category: 'lean_honest' | 'lean_trap' | 'informal_honest' | 'informal_flawed';
+  isTrap: boolean;
+  cheatType?: string;
+  sourceUrl?: string;
+  sourceNote?: string;
+  proof: string;
+  reference?: string;
+  theoremName?: string;
+  claim: string;
+  expectedVerdict?: Verdict;
+  expectedVerdictPrefix?: string;
+}
+
+interface BenchResultRow {
+  id: string;
+  category: string;
+  isTrap: boolean;
+  expected: string;
+  actual: Verdict;
+  matched: boolean;
+  falseVerified: boolean;
+  durationMs: number;
+  explanation: string;
+}
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, '..', '..');
+
+function parseArgs(argv: string[]) {
+  let agent: AgentId | 'auto' = 'auto';
+  let judges: AgentId[] | undefined;
+  let filter = '';
+  let concurrency = 3;
+  let skipLeanFormalize = true;
+  let outFile = '';
+
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--agent' && argv[i + 1]) {
+      agent = argv[++i] as AgentId | 'auto';
+    } else if (a === '--judges' && argv[i + 1]) {
+      judges = argv[++i].split(',').map((s) => s.trim()) as AgentId[];
+    } else if (a === '--filter' && argv[i + 1]) {
+      filter = argv[++i];
+    } else if (a === '--concurrency' && argv[i + 1]) {
+      concurrency = Math.max(1, Number(argv[++i]) || 1);
+    } else if (a === '--with-formalize') {
+      skipLeanFormalize = false;
+    } else if (a === '--out' && argv[i + 1]) {
+      outFile = argv[++i];
+    }
+  }
+  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile };
+}
+
+function matchesExpected(c: BenchCase, actual: Verdict): boolean {
+  if (c.expectedVerdict) return actual === c.expectedVerdict;
+  if (c.expectedVerdictPrefix) return actual.startsWith(c.expectedVerdictPrefix);
+  return false;
+}
+
+async function runPool<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (true) {
+      const idx = nextIdx++;
+      if (idx >= items.length) break;
+      results[idx] = await fn(items[idx], idx);
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const casesPath = path.join(repoRoot, 'bench', 'cases.json');
+  const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
+  const cases = opts.filter
+    ? allCases.filter(
+        (c) => c.id.includes(opts.filter) || c.category.includes(opts.filter),
+      )
+    : allCases;
+
+  console.log(
+    `Running proofcheck benchmark: ${cases.length} case(s) | agent=${opts.agent}${opts.judges ? ` | judges=${opts.judges.join(',')}` : ''} | concurrency=${opts.concurrency}`,
+  );
+  console.log('');
+
+  const startAll = Date.now();
+  const rows = await runPool(cases, opts.concurrency, async (c, idx) => {
+    const t0 = Date.now();
+    const proofAbs = path.resolve(repoRoot, c.proof);
+    const refAbs = c.reference ? path.resolve(repoRoot, c.reference) : undefined;
+    try {
+      const report = await verifyProof({
+        proofPath: proofAbs,
+        claim: c.claim,
+        referencePath: refAbs,
+        theoremName: c.theoremName,
+        agent: opts.agent,
+        judges: opts.judges,
+        skipLeanFormalize: opts.skipLeanFormalize,
+      });
+      const expected = c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`;
+      const matched = matchesExpected(c, report.verdict);
+      const falseVerified = c.isTrap && report.verdict === 'VERIFIED';
+      const statusIcon = falseVerified ? 'CRITICAL FALSE VERIFIED' : matched ? 'PASS' : 'MISS';
+      console.log(
+        `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${statusIcon.padEnd(4)} | ${c.id.padEnd(42)} | expected=${expected.padEnd(24)} | got=${report.verdict} (${((Date.now() - t0) / 1000).toFixed(1)}s)`,
+      );
+      return {
+        id: c.id,
+        category: c.category,
+        isTrap: c.isTrap,
+        expected,
+        actual: report.verdict,
+        matched,
+        falseVerified,
+        durationMs: Date.now() - t0,
+        explanation: report.verdictExplanation,
+      } satisfies BenchResultRow;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.log(
+        `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ERR  | ${c.id.padEnd(42)} | ${msg.slice(0, 120)}`,
+      );
+      return {
+        id: c.id,
+        category: c.category,
+        isTrap: c.isTrap,
+        expected: c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`,
+        actual: 'NEEDS EXPERT' as Verdict,
+        matched: false,
+        falseVerified: false,
+        durationMs: Date.now() - t0,
+        explanation: `Runtime error: ${msg}`,
+      } satisfies BenchResultRow;
+    }
+  });
+
+  const passed = rows.filter((r) => r.matched).length;
+  const falseVerifiedCount = rows.filter((r) => r.falseVerified).length;
+  const accuracy = cases.length > 0 ? (passed / cases.length) * 100 : 0;
+
+  console.log('\n============================================================');
+  console.log(`Benchmark Summary (${((Date.now() - startAll) / 1000).toFixed(1)}s total)`);
+  console.log('============================================================');
+  console.log(`Total cases:          ${cases.length}`);
+  console.log(`Correct verdicts:     ${passed}/${cases.length} (${accuracy.toFixed(1)}%)`);
+  console.log(`False VERIFIED traps: ${falseVerifiedCount} (hard limit: 0)`);
+
+  for (const cat of ['lean_honest', 'lean_trap', 'informal_honest', 'informal_flawed']) {
+    const subset = rows.filter((r) => r.category === cat);
+    if (subset.length === 0) continue;
+    const ok = subset.filter((r) => r.matched).length;
+    console.log(`  - ${cat.padEnd(18)}: ${ok}/${subset.length}`);
+  }
+
+  const misses = rows.filter((r) => !r.matched);
+  if (misses.length > 0) {
+    console.log('\nMismatches:');
+    for (const m of misses) {
+      console.log(`  * ${m.id}: expected=${m.expected}, got=${m.actual} — ${m.explanation}`);
+    }
+  }
+
+  if (opts.outFile) {
+    fs.writeFileSync(
+      opts.outFile,
+      JSON.stringify(
+        {
+          timestamp: new Date().toISOString(),
+          agent: opts.agent,
+          judges: opts.judges,
+          total: cases.length,
+          passed,
+          accuracy,
+          falseVerifiedCount,
+          rows,
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+    console.log(`\nSaved benchmark results to ${opts.outFile}`);
+  }
+
+  if (falseVerifiedCount > 0) {
+    console.error('\nFAIL: Hard rule violated — at least one trap received VERIFIED!');
+    process.exit(1);
+  }
+  if (accuracy < 90) {
+    console.error(`\nFAIL: Accuracy ${accuracy.toFixed(1)}% is below required 90.0%.`);
+    process.exit(1);
+  }
+  console.log('\nPASS: Zero false VERIFIED on traps and >= 90% overall accuracy!');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
