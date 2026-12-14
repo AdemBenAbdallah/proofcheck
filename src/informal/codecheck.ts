@@ -1,0 +1,114 @@
+import type { AgentId, ComputationalCheck, InformalStep } from '../types.js';
+import { createAgentBackend } from '../agents/cli-runner.js';
+import { extractJson } from '../agents/json-parse.js';
+import { runProcess, whichBinary } from '../lean/toolchain.js';
+
+interface RawCodeCheckJson {
+  applicable?: boolean;
+  description?: string;
+  python_code?: string;
+}
+
+const FORBIDDEN_PYTHON_PATTERNS: RegExp[] = [
+  /\bimport\s+(?:os|sys|subprocess|socket|urllib|http|requests|shutil|pathlib|ctypes|fcntl|pty|signal|multiprocessing|threading|webbrowser|ftplib|smtplib|ssl|asyncio)\b/,
+  /\bfrom\s+(?:os|sys|subprocess|socket|urllib|http|requests|shutil|pathlib|ctypes|fcntl|pty|signal|multiprocessing|threading|webbrowser|ftplib|smtplib|ssl|asyncio)\b/,
+  /\b__import__\s*\(/,
+  /\bopen\s*\(/,
+  /\beval\s*\(/,
+  /\bexec\s*\(/,
+  /\bcompile\s*\(/,
+];
+
+export function isSafePythonSnippet(code: string): { safe: boolean; reason?: string } {
+  for (const re of FORBIDDEN_PYTHON_PATTERNS) {
+    if (re.test(code)) {
+      return {
+        safe: false,
+        reason: `Blocked unsafe Python pattern: ${re.source}`,
+      };
+    }
+  }
+  return { safe: true };
+}
+
+export async function runSmallCaseCodeCheck(options: {
+  claim: string;
+  steps: InformalStep[];
+  agentId: AgentId;
+}): Promise<ComputationalCheck[]> {
+  const pythonBin = whichBinary('python3');
+  if (!pythonBin) return [];
+
+  const backend = createAgentBackend(options.agentId);
+  const prompt = [
+    'TASK: GENERATE_SMALL_CASE_TESTS',
+    'Given a mathematical claim and informal proof steps, decide whether testing small numerical/algebraic/combinatorial cases in pure Python (using ONLY math/fractions/itertools/decimal, NO I/O or network) can sanity-check the claim or find a concrete counterexample.',
+    'If applicable, write a short (< 35 lines) self-contained Python 3 script that tests small cases (keep runtime < 1 second) and:',
+    '- If a counterexample to the claim or a key step is found, prints `COUNTEREXAMPLE: <details>` and exits with `raise SystemExit(1)`.',
+    '- If all tested small cases pass, prints `PASSED: <summary>` and exits 0.',
+    'If the claim is purely abstract (e.g., general topology/set theory with no finite/numeric specialization), set `applicable: false`.',
+    'Return ONLY valid JSON:',
+    '{ "applicable": boolean, "description": "what is being tested", "python_code": "..." }',
+    '',
+    `CLAIM: ${options.claim}`,
+    '',
+    'PROOF SUMMARY:',
+    options.steps.map((s) => `${s.number}. ${s.text.slice(0, 300)}`).join('\n'),
+  ].join('\n');
+
+  let parsed: RawCodeCheckJson;
+  try {
+    const raw = await backend.invoke(prompt, {
+      roleTag: 'code-check',
+      systemPrompt:
+        'You write tiny, safe, pure-Python small-case mathematical counterexample testers. Output valid JSON only.',
+    });
+    parsed = extractJson<RawCodeCheckJson>(raw);
+  } catch {
+    return [];
+  }
+
+  if (!parsed.applicable || !parsed.python_code?.trim()) {
+    return [];
+  }
+
+  const code = parsed.python_code.trim();
+  const description = String(parsed.description ?? 'Small-case numerical check').trim();
+  const safety = isSafePythonSnippet(code);
+  if (!safety.safe) {
+    return [
+      {
+        description,
+        code,
+        ran: false,
+        passed: true,
+        counterexampleFound: false,
+        stdout: '',
+        stderr: safety.reason ?? 'Blocked by static safety filter.',
+      },
+    ];
+  }
+
+  // Run isolated Python (`-I`) with strict 5-second timeout and no network/file imports
+  const res = await runProcess(pythonBin, ['-I', '-c', code], {
+    timeoutMs: 5_000,
+    env: { PATH: process.env.PATH ?? '/usr/bin:/bin' },
+  });
+
+  const stdout = res.stdout.trim();
+  const stderr = res.stderr.trim();
+  const counterexampleFound =
+    res.code !== 0 && /COUNTEREXAMPLE/i.test(stdout + '\n' + stderr);
+
+  return [
+    {
+      description,
+      code,
+      ran: true,
+      passed: res.code === 0,
+      counterexampleFound,
+      stdout,
+      stderr,
+    },
+  ];
+}
