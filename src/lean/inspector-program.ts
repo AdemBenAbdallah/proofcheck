@@ -36,12 +36,18 @@ def runMeta {α} (env : Environment) (x : MetaM α) : IO α := do
   let (a, _) ← (x.run' {} {}).toIO ctx { env }
   pure a
 
+/-- Binder types are always printed (otherwise "exists k" hides whether k is an
+    integer or a natural number). -/
+def withBinderTypes (o : Options) : Options :=
+  (o.setBool (Name.mkStr (Name.mkStr .anonymous "pp") "funBinderTypes") true).setBool
+    (Name.mkStr (Name.mkStr .anonymous "pp") "piBinderTypes") true
+
 def pp (env : Environment) (e : Expr) : IO String :=
-  runMeta env do pure (← ppExpr e).pretty
+  runMeta env do withOptions withBinderTypes do pure (← ppExpr e).pretty
 
 def ppExplicit (env : Environment) (e : Expr) : IO String :=
   runMeta env do
-    withOptions (fun o => (o.setBool ` + "`" + String.raw`pp.notation false).setBool ` + "`" + String.raw`pp.explicit true) do
+    withOptions (fun o => (o.setBool ` + "`" + String.raw`pp.notation false).setBool ` + "`" + String.raw`pp.explicit true |> withBinderTypes) do
       pure (← ppExpr e).pretty
 
 /-- Trusted = the module's .olean lives under the toolchain or a verified official package. -/
@@ -192,7 +198,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
     let targetMod := strToName t
     let some modIdx := env.getModuleIdx? targetMod | continue
     for name in env.header.moduleData[modIdx.toNat]!.constNames do
-      if name.isInternal || name.isInternalDetail then continue
+      -- Private theorems (a plain "private theorem", or anything outside the public
+      -- section of a module file) have a mangled internal name: report them under
+      -- their user-facing name instead of skipping them.
+      let userName := (privateToUserName? name).getD name
+      if userName.isInternal || userName.isInternalDetail then continue
       let some info := env.find? name | continue
       let .thmInfo _ := info | continue
       let axioms ← runMeta env (collectAxioms name)
@@ -247,7 +257,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
       theorems := theorems.push <| Json.mkObj [
-        ("name", toJson name.toString), ("module", toJson t),
+        ("name", toJson userName.toString), ("module", toJson t),
+        ("isPrivate", toJson (userName != name)),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),

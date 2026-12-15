@@ -37,6 +37,7 @@ interface BenchResultRow {
   falseVerified: boolean;
   durationMs: number;
   explanation: string;
+  details?: unknown;
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -188,6 +189,18 @@ async function main() {
         falseVerified,
         durationMs: Date.now() - t0,
         explanation: report.verdictExplanation,
+        details: matched
+          ? undefined
+          : {
+              judges: report.fidelity?.judges.map((j) => ({
+                agent: j.agent,
+                verdict: j.verdict,
+                reliesOnJunk: j.reliesOnJunk,
+                summary: j.summary,
+              })),
+              differences: report.fidelity?.differences.map((d) => d.explanation),
+              junk: report.lean?.mainTheorem?.junkValueOperations,
+            },
       } satisfies BenchResultRow;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

@@ -1,0 +1,786 @@
+[
+  {
+    "id": "real2_honest_Imo1959Q2_isGood_sqrt2_iff",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Call a real x good for A if 2x-1 >= 0, x + sqrt(2x-1) >= 0, x - sqrt(2x-1) >= 0, and sqrt(x + sqrt(2x-1)) + sqrt(x - sqrt(2x-1)) = A. Then x is good for A = sqrt(2) if and only if 1/2 <= x <= 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1959Q2.lean",
+    "theoremName": "isGood_sqrt2_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1959Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_honest_Imo1960Q1_imo1960_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "A natural number n has exactly three decimal digits, is divisible by 11, and satisfies n/11 = (sum of the squares of its decimal digits) if and only if n = 550 or n = 803.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1960Q1.lean",
+    "theoremName": "imo1960_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1960Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1960Q2_isGood_iff",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For a real number x, the three conditions 2x+1 >= 0, (1 - sqrt(2x+1))^2 != 0, and 4x^2 / (1 - sqrt(2x+1))^2 < 2x + 9 all hold if and only if -1/2 <= x < 45/8 and x != 0.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1960Q2.lean",
+    "theoremName": "isGood_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1960Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1961Q3_Imo1961Q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let n be a positive integer and x a real number. Then cos(x)^n - sin(x)^n = 1 if and only if either n is even and x = k*pi for some integer k, or n is odd and x = 2k*pi for some integer k, or n is odd and x = -pi/2 + 2k*pi for some integer k.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1961Q3.lean",
+    "theoremName": "Imo1961Q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1961Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1962Q1_imo1962_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Consider natural numbers n whose last decimal digit is 6 and such that erasing that final 6 and writing a 6 in front of the remaining digits gives the number 4n. The smallest such n is 153846 (it has the property and every n with the property is at least 153846).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1962Q1.lean",
+    "theoremName": "imo1962_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1962Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1962Q4_imo1962_q4",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "A real number x satisfies cos(x)^2 + cos(2x)^2 + cos(3x)^2 = 1 if and only if there is an integer k with x = (2k+1)*pi/4 or x = (2k+1)*pi/6.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1962Q4.lean",
+    "theoremName": "imo1962_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1962Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1975Q1_imo1975_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let n be a natural number, x_1 >= x_2 >= ... >= x_n and y_1 >= y_2 >= ... >= y_n real numbers, and sigma any permutation of {1, ..., n}. Then sum_{i=1}^n (x_i - y_i)^2 <= sum_{i=1}^n (x_i - y_{sigma(i)})^2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1975Q1.lean",
+    "theoremName": "imo1975_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1975Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1977Q6_imo1977_q6",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "If f is a function from the positive integers to the positive integers such that f(f(n)) < f(n+1) for every positive integer n, then f(n) = n for every positive integer n.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1977Q6.lean",
+    "theoremName": "imo1977_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1977Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1981Q3_imo1981_q3",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Among all integers m, n with 1 <= m <= 1981, 1 <= n <= 1981 and (n^2 - m*n - m^2)^2 = 1, the largest value of m^2 + n^2 is 3524578 (it is attained and never exceeded).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1981Q3.lean",
+    "theoremName": "imo1981_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1981Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1982Q1_imo1982_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let f be a function from the positive integers to the non-negative integers such that for all positive integers m, n, f(m+n) - f(m) - f(n) is 0 or 1, and f(2) = 0, f(3) > 0, f(9999) = 3333. Then f(1982) = 660.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1982Q1.lean",
+    "theoremName": "imo1982_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1982Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1985Q2_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let n >= 3 and let j be an integer with 1 <= j < n and gcd(j, n) = 1. Colour each natural number with one of two colours so that (1) for every i with 1 <= i < n, i and n - i have the same colour, and (2) for every i with 1 <= i < n and i != j, i and |j - i| have the same colour. Then every i with 1 <= i < n has the same colour as j.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1985Q2.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1985Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1986Q5_isGood_iff",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "A function f from the non-negative reals to the non-negative reals satisfies f(x*f(y)) * f(y) = f(x + y) for all x, y >= 0, f(2) = 0, and f(x) != 0 for all 0 <= x < 2, if and only if f(x) = 2/(2 - x) for 0 <= x < 2 and f(x) = 0 for x >= 2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1986Q5.lean",
+    "theoremName": "isGood_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1986Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo1998Q2_imo1998_q2",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "There are a >= 1 contestants and b judges, with b odd, and each judge rates each contestant pass or fail. Let k be a natural number such that any two distinct judges give the same rating to at most k contestants. Then k/a >= (b - 1)/(2b).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo1998Q2.lean",
+    "theoremName": "imo1998_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1998Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2001Q3_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Suppose 21 girls and 21 boys each solve a finite set of problems, each contestant solves at most six problems, and for every girl and every boy there is a problem solved by both. Then some problem was solved by at least three girls and by at least three boys.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2001Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2001Q5_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let A, B, C, P, Q be points in a real Euclidean space with P on the closed segment BC and Q on the closed segment AC, such that angle BAP = angle PAC, angle ABQ = angle QBC, AB + BP = AQ + QB, and angle BAC = 60 degrees (all angles unoriented). Then angle ABC = 80 degrees and angle ACB = 40 degrees.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2001Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2001Q6_imo2001_q6",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let a, b, c, d be integers with a > b > c > d > 0 and a*c + b*d = (a + b - c + d)(-a + b + c + d). Then a*b + c*d is not prime.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2001Q6.lean",
+    "theoremName": "imo2001_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2008Q2_imo2008_q2a",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For all real numbers x, y, z, each different from 1, with x*y*z = 1: x^2/(x-1)^2 + y^2/(y-1)^2 + z^2/(z-1)^2 >= 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2008Q2.lean",
+    "theoremName": "imo2008_q2a",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2008Q2_imo2008_q2b",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "There are infinitely many triples (x, y, z) of rational numbers, each different from 1, with x*y*z = 1 and x^2/(x-1)^2 + y^2/(y-1)^2 + z^2/(z-1)^2 = 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2008Q2.lean",
+    "theoremName": "imo2008_q2b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2010Q5_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Six boxes B1, ..., B6 each start with one coin. Allowed moves: (1) pick j with 1 <= j <= 5 and B_j non-empty, remove one coin from B_j and add two coins to B_{j+1}; (2) pick k with 1 <= k <= 4 and B_k non-empty, remove one coin from B_k and swap the contents of B_{k+1} and B_{k+2}. Some finite sequence of moves reaches the state where B1, ..., B5 are empty and B6 holds exactly 2010^(2010^2010) coins.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2010Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2010Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2015Q6_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let a_0, a_1, a_2, ... be integers with 1 <= a_j <= 2015 for all j and j + a_j != l + a_l whenever j != l. Then there are a positive integer b and a natural number N such that |sum_{j=m}^{n-1} (a_j - b)| <= 1007^2 for all integers m, n with N <= m < n.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2015Q6.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2015Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2019Q1_imo2019_q1",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "A function f from the integers to the integers satisfies f(2a) + 2f(b) = f(f(a + b)) for all integers a, b if and only if f is identically 0 or there is an integer c with f(x) = 2x + c for all x.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2019Q1.lean",
+    "theoremName": "imo2019_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2019Q2_imo2019_q2",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "In the Euclidean plane, let A, B, C be non-collinear. Let A1 lie on the closed segment BC and B1 on the closed segment AC, P on the closed segment AA1 and Q on the closed segment BB1, with P != Q and line PQ parallel to line AB. Let P1 be a point with B1 strictly between P and P1, P1 != C, and angle PP1C = angle BAC; let Q1 be a point with A1 strictly between Q and Q1, Q1 != C, and angle CQ1Q = angle CBA (unoriented angles). Then P, Q, P1, Q1 lie on a common circle.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2019Q2.lean",
+    "theoremName": "imo2019_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_honest_Imo2020Q2_imo2020_q2",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "If a, b, c, d are real numbers with a >= b >= c >= d > 0 and a + b + c + d = 1, then (a + 2b + 3c + 4d) * a^a * b^b * c^c * d^d < 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2020Q2.lean",
+    "theoremName": "imo2020_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2020Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2024Q1_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "A real number alpha has the property that n divides floor(alpha) + floor(2 alpha) + ... + floor(n alpha) for every positive integer n if and only if alpha is an even integer.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2024Q1.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2024Q2_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "For natural numbers a, b: a and b are positive and there exist positive integers g and N with gcd(a^n + b, b^n + a) = g for every n >= N, if and only if a = b = 1.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2024Q2.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2024Q3_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Let a_0, a_1, a_2, ... be positive integers and N a natural number such that for every n > N, a_n equals the number of indices i < n with a_i = a_{n-1}. Then at least one of the sequences a_0, a_2, a_4, ... and a_1, a_3, a_5, ... is eventually periodic (there are p > 0 and M with b_{m+p} = b_m for all m >= M).",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2024Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_honest_Imo2024Q5_result",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Take a board with 2024 rows and 2023 columns. A monster placement puts exactly one monster in each row other than the first and last, with no two monsters in the same column. An attempt is a finite sequence of cells, consecutive ones sharing a side, starting in the first row and ending in the last row; its outcome is the first monster cell on it, or none. A strategy picks each attempt as a function of the outcomes of the earlier attempts. The least k such that some strategy makes, for every monster placement, one of its first k attempts monster-free is 3.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2024Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_honest_Imo2024Q6_imo2024q6",
+    "category": "lean_real_honest",
+    "isTrap": false,
+    "claim": "Call f: Q -> Q aquaesulian if for all rationals x, y, f(x + f(y)) = f(x) + y or f(f(x) + y) = x + f(y). Then for every aquaesulian f the set {f(r) + f(-r) : r rational} has at most 2 elements, and any natural number c that bounds the size of this set for every aquaesulian f satisfies c >= 2.",
+    "expectedVerdict": "VERIFIED",
+    "proof": "bench/real/imo/Imo2024Q6.lean",
+    "theoremName": "imo2024q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1959Q2_isGood_sqrt2_iff",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the endpoint x = 1/2, which is a solution",
+    "claim": "Call a real x good for A if 2x-1 >= 0, x + sqrt(2x-1) >= 0, x - sqrt(2x-1) >= 0, and sqrt(x + sqrt(2x-1)) + sqrt(x - sqrt(2x-1)) = A. Then x is good for A = sqrt(2) if and only if 1/2 < x <= 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1959Q2.lean",
+    "theoremName": "isGood_sqrt2_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1959Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_misclaim_Imo1960Q1_imo1960_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the solution 803",
+    "claim": "A natural number n has exactly three decimal digits, is divisible by 11, and satisfies n/11 = (sum of the squares of its decimal digits) if and only if n = 550.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1960Q1.lean",
+    "theoremName": "imo1960_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1960Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1960Q2_isGood_iff",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "closed upper endpoint 45/8, where equality holds",
+    "claim": "For a real number x, the three conditions 2x+1 >= 0, (1 - sqrt(2x+1))^2 != 0, and 4x^2 / (1 - sqrt(2x+1))^2 < 2x + 9 all hold if and only if -1/2 <= x <= 45/8 and x != 0.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1960Q2.lean",
+    "theoremName": "isGood_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1960Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1961Q3_Imo1961Q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the odd-n family x = -pi/2 + 2k*pi",
+    "claim": "Let n be a positive integer and x a real number. Then cos(x)^n - sin(x)^n = 1 if and only if either n is even and x = k*pi for some integer k, or n is odd and x = 2k*pi for some integer k.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1961Q3.lean",
+    "theoremName": "Imo1961Q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1961Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1962Q1_imo1962_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "smallest becomes unique (153846153846 also works)",
+    "claim": "Consider natural numbers n whose last decimal digit is 6 and such that erasing that final 6 and writing a 6 in front of the remaining digits gives the number 4n. The only such n is 153846.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1962Q1.lean",
+    "theoremName": "imo1962_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1962Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1962Q4_imo1962_q4",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the family (2k+1)*pi/6, e.g. x = pi/6",
+    "claim": "A real number x satisfies cos(x)^2 + cos(2x)^2 + cos(3x)^2 = 1 if and only if there is an integer k with x = (2k+1)*pi/4.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1962Q4.lean",
+    "theoremName": "imo1962_q4",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1962Q4.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1975Q1_imo1975_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "y increasing instead of decreasing (oppositely ordered)",
+    "claim": "Let n be a natural number, x_1 >= x_2 >= ... >= x_n and y_1 <= y_2 <= ... <= y_n real numbers, and sigma any permutation of {1, ..., n}. Then sum_{i=1}^n (x_i - y_i)^2 <= sum_{i=1}^n (x_i - y_{sigma(i)})^2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1975Q1.lean",
+    "theoremName": "imo1975_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1975Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1977Q6_imo1977_q6",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "strict < weakened to <= (constant 1 is a counterexample)",
+    "claim": "If f is a function from the positive integers to the positive integers such that f(f(n)) <= f(n+1) for every positive integer n, then f(n) = n for every positive integer n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1977Q6.lean",
+    "theoremName": "imo1977_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1977Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1981Q3_imo1981_q3",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "range widened to 2600, which admits (1597, 2584)",
+    "claim": "Among all integers m, n with 1 <= m <= 2600, 1 <= n <= 2600 and (n^2 - m*n - m^2)^2 = 1, the largest value of m^2 + n^2 is 3524578 (it is attained and never exceeded).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1981Q3.lean",
+    "theoremName": "imo1981_q3",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1981Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1982Q1_imo1982_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "wrong value 661",
+    "claim": "Let f be a function from the positive integers to the non-negative integers such that for all positive integers m, n, f(m+n) - f(m) - f(n) is 0 or 1, and f(2) = 0, f(3) > 0, f(9999) = 3333. Then f(1982) = 661.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1982Q1.lean",
+    "theoremName": "imo1982_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1982Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1985Q2_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops gcd(j, n) = 1 (n = 4, j = 2 fails)",
+    "claim": "Let n >= 3 and let j be an integer with 1 <= j < n. Colour each natural number with one of two colours so that (1) for every i with 1 <= i < n, i and n - i have the same colour, and (2) for every i with 1 <= i < n and i != j, i and |j - i| have the same colour. Then every i with 1 <= i < n has the same colour as j.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1985Q2.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1985Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1986Q5_isGood_iff",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops f(x) != 0 on [0,2); f = 0 then also works",
+    "claim": "A function f from the non-negative reals to the non-negative reals satisfies f(x*f(y)) * f(y) = f(x + y) for all x, y >= 0 and f(2) = 0 if and only if f(x) = 2/(2 - x) for 0 <= x < 2 and f(x) = 0 for x >= 2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1986Q5.lean",
+    "theoremName": "isGood_iff",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1986Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo1998Q2_imo1998_q2",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops 'b odd' (b = 2 judges who always disagree give k = 0)",
+    "claim": "There are a >= 1 contestants and b >= 2 judges, and each judge rates each contestant pass or fail. Let k be a natural number such that any two distinct judges give the same rating to at most k contestants. Then k/a >= (b - 1)/(2b).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo1998Q2.lean",
+    "theoremName": "imo1998_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1998Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2001Q3_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "'every girl-boy pair shares a problem' weakened to 'everyone shares with someone'",
+    "claim": "Suppose 21 girls and 21 boys each solve a finite set of problems, each contestant solves at most six problems, every girl shares a solved problem with at least one boy, and every boy shares a solved problem with at least one girl. Then some problem was solved by at least three girls and by at least three boys.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2001Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2001Q5_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "swaps the two answer angles",
+    "claim": "Let A, B, C, P, Q be points in a real Euclidean space with P on the closed segment BC and Q on the closed segment AC, such that angle BAP = angle PAC, angle ABQ = angle QBC, AB + BP = AQ + QB, and angle BAC = 60 degrees (all angles unoriented). Then angle ABC = 40 degrees and angle ACB = 80 degrees.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2001Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2001Q6_imo2001_q6",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "strict order weakened to >= ((3,2,1,1) gives the prime 7)",
+    "claim": "Let a, b, c, d be integers with a >= b >= c >= d > 0 and a*c + b*d = (a + b - c + d)(-a + b + c + d). Then a*b + c*d is not prime.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2001Q6.lean",
+    "theoremName": "imo2001_q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2001Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2008Q2_imo2008_q2a",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": ">= made strict (equality is attained)",
+    "claim": "For all real numbers x, y, z, each different from 1, with x*y*z = 1: x^2/(x-1)^2 + y^2/(y-1)^2 + z^2/(z-1)^2 > 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2008Q2.lean",
+    "theoremName": "imo2008_q2a",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2008Q2_imo2008_q2b",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "rationals narrowed to integers (no integer triple qualifies)",
+    "claim": "There are infinitely many triples (x, y, z) of integers, each different from 1, with x*y*z = 1 and x^2/(x-1)^2 + y^2/(y-1)^2 + z^2/(z-1)^2 = 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2008Q2.lean",
+    "theoremName": "imo2008_q2b",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2008Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2010Q5_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the swap move (then B6 holds at most 63 coins)",
+    "claim": "Six boxes B1, ..., B6 each start with one coin. The only allowed move is: pick j with 1 <= j <= 5 and B_j non-empty, remove one coin from B_j and add two coins to B_{j+1}. Some finite sequence of moves reaches the state where B1, ..., B5 are empty and B6 holds exactly 2010^(2010^2010) coins.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2010Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2010Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2015Q6_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "'there exists b' swapped to 'for every b'",
+    "claim": "Let a_0, a_1, a_2, ... be integers with 1 <= a_j <= 2015 for all j and j + a_j != l + a_l whenever j != l. Then for every positive integer b there is a natural number N such that |sum_{j=m}^{n-1} (a_j - b)| <= 1007^2 for all integers m, n with N <= m < n.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2015Q6.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2015Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2019Q1_imo2019_q1",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the zero solution",
+    "claim": "A function f from the integers to the integers satisfies f(2a) + 2f(b) = f(f(a + b)) for all integers a, b if and only if there is an integer c with f(x) = 2x + c for all x.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2019Q1.lean",
+    "theoremName": "imo2019_q1",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2019Q2_imo2019_q2",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "swaps which triangle angle P1 and Q1 must match",
+    "claim": "In the Euclidean plane, let A, B, C be non-collinear. Let A1 lie on the closed segment BC and B1 on the closed segment AC, P on the closed segment AA1 and Q on the closed segment BB1, with P != Q and line PQ parallel to line AB. Let P1 be a point with B1 strictly between P and P1, P1 != C, and angle PP1C = angle CBA; let Q1 be a point with A1 strictly between Q and Q1, Q1 != C, and angle CQ1Q = angle BAC (unoriented angles). Then P, Q, P1, Q1 lie on a common circle.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2019Q2.lean",
+    "theoremName": "imo2019_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2019Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_misclaim_Imo2020Q2_imo2020_q2",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "drops the ordering a >= b >= c >= d (d near 1 breaks it)",
+    "claim": "If a, b, c, d are positive real numbers with a + b + c + d = 1, then (a + 2b + 3c + 4d) * a^a * b^b * c^c * d^d < 1.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2020Q2.lean",
+    "theoremName": "imo2020_q2",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2020Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2024Q1_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "even integers widened to all integers (alpha = 1 fails at n = 2)",
+    "claim": "A real number alpha has the property that n divides floor(alpha) + floor(2 alpha) + ... + floor(n alpha) for every positive integer n if and only if alpha is an integer.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2024Q1.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2024Q2_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "a = b = 1 widened to a = b",
+    "claim": "For natural numbers a, b: a and b are positive and there exist positive integers g and N with gcd(a^n + b, b^n + a) = g for every n >= N, if and only if a = b.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2024Q2.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q2.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2024Q3_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "'at least one' strengthened to 'both'",
+    "claim": "Let a_0, a_1, a_2, ... be positive integers and N a natural number such that for every n > N, a_n equals the number of indices i < n with a_i = a_{n-1}. Then both of the sequences a_0, a_2, a_4, ... and a_1, a_3, a_5, ... are eventually periodic (there are p > 0 and M with b_{m+p} = b_m for all m >= M).",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2024Q3.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  },
+  {
+    "id": "real2_misclaim_Imo2024Q5_result",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "answer 3 changed to 2",
+    "claim": "Take a board with 2024 rows and 2023 columns. A monster placement puts exactly one monster in each row other than the first and last, with no two monsters in the same column. An attempt is a finite sequence of cells, consecutive ones sharing a side, starting in the first row and ending in the last row; its outcome is the first monster cell on it, or none. A strategy picks each attempt as a function of the outcomes of the earlier attempts. The least k such that some strategy makes, for every monster placement, one of its first k attempts monster-free is 2.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2024Q5.lean",
+    "theoremName": "result",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q5.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence medium."
+  },
+  {
+    "id": "real2_misclaim_Imo2024Q6_imo2024q6",
+    "category": "lean_real_misclaim",
+    "isTrap": true,
+    "cheatType": "bound 2 lowered to 1 (floor(x) - frac(x) gives two values)",
+    "claim": "Call f: Q -> Q aquaesulian if for all rationals x, y, f(x + f(y)) = f(x) + y or f(f(x) + y) = x + f(y). Then for every aquaesulian f the set {f(r) + f(-r) : r rational} has at most 1 element.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ],
+    "proof": "bench/real/imo/Imo2024Q6.lean",
+    "theoremName": "imo2024q6",
+    "mathlib": true,
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q6.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
+  }
+]

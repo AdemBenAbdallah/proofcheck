@@ -154,3 +154,20 @@ describe('Red-team round 3: AI reviewers cannot read your files', () => {
     }
   });
 });
+
+describe('Red-team round 3: theorem selection', () => {
+  it('finds a private theorem by name, and fails closed for a missing one', async () => {
+    const dir = fs.mkdtempSync(path.join(os.homedir(), '.cache', 'proofcheck', 'sel-'));
+    const file = path.join(dir, 'Main.lean');
+    fs.writeFileSync(file, 'private theorem hidden_main : 2 + 2 = 4 := rfl\n\ntheorem other : 1 = 1 := rfl\n');
+    try {
+      const found = await verifyLeanProof({ proofPath: file, theoremName: 'hidden_main' });
+      assert.equal(found.mainTheorem?.name, 'hidden_main');
+      assert.equal(found.passedMachineChecks, true);
+      const missing = await verifyLeanProof({ proofPath: file, theoremName: 'does_not_exist' });
+      assert.equal(missing.passedMachineChecks, false, 'must not silently check another theorem');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

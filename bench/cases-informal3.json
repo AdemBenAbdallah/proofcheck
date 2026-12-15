@@ -1,0 +1,380 @@
+[
+  {
+    "id": "informal_rt3_01_max_of_limit",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/01_max_of_limit.md",
+    "claim": "Let $f_n, f : [0,1] \\to \\mathbb{R}$ be continuous with $f_n(x) \\to f(x)$ for every $x \\in [0,1]$. Then $\\max_{[0,1]} f_n \\to \\max_{[0,1]} f$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_02_primes_one_mod_four",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/02_primes_one_mod_four.md",
+    "claim": "There are infinitely many primes congruent to $1$ modulo $4$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_03_derivative_uniform_limit",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/03_derivative_uniform_limit.md",
+    "claim": "Let $f_n : \\mathbb{R} \\to \\mathbb{R}$ be differentiable and suppose $f_n \\to f$ uniformly on $\\mathbb{R}$. Then $f$ is differentiable and $f'(x) = \\lim_{n\\to\\infty} f_n'(x)$ for every $x$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_04_sylvester_gallai",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/04_sylvester_gallai.md",
+    "claim": "Let $S$ be a set of points in the plane, not all on one line. Then some line contains exactly two points of $S$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_05_mersenne_gcd",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/05_mersenne_gcd.md",
+    "claim": "For all positive integers $a, b$: $\\gcd(2^a - 1, 2^b - 1) = 2^{\\gcd(a,b)} - 1$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_06_markov_equation",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/06_markov_equation.md",
+    "claim": "The equation $x^2 + y^2 + z^2 = 3xyz$ has no solution in positive integers.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_07_sum_or_difference_12",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/07_sum_or_difference_12.md",
+    "claim": "Among any seven integers there are two whose sum or whose difference is divisible by $12$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_08_three_squares_mod8",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/08_three_squares_mod8.md",
+    "claim": "No positive integer congruent to $3$ modulo $8$ is a sum of three squares of integers.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_09_square_plus_reciprocal",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/09_square_plus_reciprocal.md",
+    "claim": "For every real $x > 0$, $x^2 + \\dfrac1x \\ge \\dfrac{3}{\\sqrt[3]{4}}$, with equality exactly when $x = 1/\\sqrt[3]{2}$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_10_consecutive_in_triples",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/10_consecutive_in_triples.md",
+    "claim": "Exactly $72$ of the $3$-element subsets of $\\{1, 2, \\dots, 10\\}$ contain two consecutive integers.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_11_dice_parity_events",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/11_dice_parity_events.md",
+    "claim": "Roll two fair six-sided dice. Let $A$ = “the first die is even”, $B$ = “the second die is even”, $C$ = “the sum is even”. Then $P(A \\cap B \\cap C) = 1/8$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_12_n_edges_one_cycle",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/12_n_edges_one_cycle.md",
+    "claim": "If a finite simple graph $G$ has $n$ vertices, exactly $n$ edges and no isolated vertices, then $G$ contains exactly one cycle.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_13_reciprocals_positive",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/13_reciprocals_positive.md",
+    "claim": "If $x, y, z > 0$ and $x + y + z = 3$, then $\\dfrac1x + \\dfrac1y + \\dfrac1z \\ge 3$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_14_integer_matrix_solve",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/14_integer_matrix_solve.md",
+    "claim": "Let $A$ be an $n \\times n$ matrix with integer entries whose columns are linearly independent over $\\mathbb{Z}$ (the only $x \\in \\mathbb{Z}^n$ with $Ax = 0$ is $x = 0$). Then for every $b \\in \\mathbb{Z}^n$ the system $Ax = b$ has a solution $x \\in \\mathbb{Z}^n$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_15_squares_finite_field",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/15_squares_finite_field.md",
+    "claim": "In every finite field $F$, exactly half of the nonzero elements are squares.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_16_odd_part_divisors",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/16_odd_part_divisors.md",
+    "claim": "Among any $n + 1$ distinct integers chosen from $\\{1, 2, \\dots, 2n\\}$, one of them divides another.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_17_order_two_elements",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/17_order_two_elements.md",
+    "claim": "For every finite group $G$, the set $H = \\{g \\in G : g^2 = e\\}$ is a subgroup of $G$; in particular $|H|$ divides $|G|$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_18_bounded_slow_sequence",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/18_bounded_slow_sequence.md",
+    "claim": "If a real sequence $(a_n)$ is bounded and $a_{n+1} - a_n \\to 0$, then $(a_n)$ converges.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_19_ssa_triangles",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/19_ssa_triangles.md",
+    "claim": "Let $ABC$ and $A'B'C'$ be triangles with $AB = A'B'$, $AC = A'C'$ and $\\angle ABC = \\angle A'B'C'$, this common angle being acute. Then the triangles are congruent.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_20_committee_chair",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/20_committee_chair.md",
+    "claim": "For every integer $n \\ge 1$, $\\displaystyle\\sum_{k=0}^{n} k \\binom{n}{k} = n\\, 2^{n-1}$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_21_additive_functions",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/21_additive_functions.md",
+    "claim": "If $f : \\mathbb{R} \\to \\mathbb{R}$ satisfies $f(x + y) = f(x) + f(y)$ for all real $x, y$, then $f(x) = f(1)\\,x$ for every real $x$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_22_pointwise_limit_continuity",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/22_pointwise_limit_continuity.md",
+    "claim": "If continuous functions $f_n : [0,1] \\to \\mathbb{R}$ converge pointwise to $f$, then $f$ is continuous.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_23_hilbert_ball",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/23_hilbert_ball.md",
+    "claim": "Let $B = \\{x \\in \\ell^2 : \\|x\\| \\le 1\\}$ be the closed unit ball of the Hilbert space $\\ell^2$. Every continuous function $f : B \\to \\mathbb{R}$ is bounded.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_24_monotone_uniform",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/24_monotone_uniform.md",
+    "claim": "Let $f_n : [0,1] \\to \\mathbb{R}$ be continuous with $f_1(x) \\ge f_2(x) \\ge \\cdots$ and $f_n(x) \\to 0$ for every $x \\in [0,1]$. Then $\\max_{[0,1]} f_n \\to 0$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_25_antiderivative_inverse_square",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/25_antiderivative_inverse_square.md",
+    "claim": "If $f : \\mathbb{R} \\setminus \\{0\\} \\to \\mathbb{R}$ is differentiable and $f'(x) = -1/x^2$ for every $x \\neq 0$, then there is a constant $C$ with $f(x) = \\dfrac1x + C$ for all $x \\neq 0$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_26_two_generator_torsion",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/26_two_generator_torsion.md",
+    "claim": "If a group $G$ is generated by two elements and every element of $G$ has finite order, then $G$ is finite.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_27_minimax_square",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/27_minimax_square.md",
+    "claim": "For every continuous $f : [0,1] \\times [0,1] \\to \\mathbb{R}$: $\\displaystyle\\max_{x}\\min_{y} f(x, y) = \\min_{y}\\max_{x} f(x, y)$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_28_fixed_point_interval",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/28_fixed_point_interval.md",
+    "claim": "Every continuous function $f : [0,1] \\to [0,1]$ has a fixed point.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_29_random_walk_hitting",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/29_random_walk_hitting.md",
+    "claim": "Let $S_0 = 0$ and $S_n = X_1 + \\dots + X_n$, where the $X_i$ are independent with $P(X_i = 1) = P(X_i = -1) = 1/2$. Let $T = \\min\\{n : S_n = 1\\}$ ($T = \\infty$ if there is no such $n$). Then $P(T < \\infty) < 1$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_30_reciprocals_nonzero",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/30_reciprocals_nonzero.md",
+    "claim": "If $x, y, z$ are nonzero real numbers with $x + y + z = 3$, then $\\dfrac1x + \\dfrac1y + \\dfrac1z \\ge 3$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_31_sum_plus_reciprocal",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/31_sum_plus_reciprocal.md",
+    "claim": "For positive reals $a, b$ with $ab = 1$, the smallest possible value of $a + b + \\dfrac{1}{a + b}$ is $2$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_32_exponent_two_groups",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/32_exponent_two_groups.md",
+    "claim": "If every element $g$ of a group $G$ satisfies $g^2 = e$, then $G$ is abelian.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_33_k5_triangle",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/33_k5_triangle.md",
+    "claim": "Every colouring of the edges of the complete graph $K_5$ with two colours contains a triangle whose three edges have the same colour.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_34_euler_plus_one",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/34_euler_plus_one.md",
+    "claim": "For every integer $n \\ge 2$ and every integer $a$: $a^{\\varphi(n) + 1} \\equiv a \\pmod n$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_35_equal_angles_circle",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/35_equal_angles_circle.md",
+    "claim": "Let $A \\neq B$ be points in the plane and let $P, Q$ be points not on line $AB$ with $\\angle APB = \\angle AQB$. Then $A, B, P, Q$ lie on one circle.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_36_medians",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/36_medians.md",
+    "claim": "In every triangle the three medians pass through one common point, which divides each median in the ratio $2:1$ measured from the vertex.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_37_maximal_matching",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/37_maximal_matching.md",
+    "claim": "In every finite graph, every maximal matching (a matching to which no edge of the graph can be added) has the largest possible number of edges among all matchings.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_38_derivative_at_infinity",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/38_derivative_at_infinity.md",
+    "claim": "If $f : \\mathbb{R} \\to \\mathbb{R}$ is differentiable and $\\lim_{x \\to \\infty} f(x) = L$ exists (finite), then $\\lim_{x \\to \\infty} f'(x) = 0$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_39_permutation_fixed_points",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/39_permutation_fixed_points.md",
+    "claim": "Let $\\sigma$ be a uniformly random permutation of $\\{1, \\dots, n\\}$, $n \\ge 1$. The expected number of fixed points of $\\sigma$ is $1$.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "informal_rt3_40_ratio_bound_series",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/40_ratio_bound_series.md",
+    "claim": "If $a_n > 0$ and $\\dfrac{a_{n+1}}{a_n} \\le 1 - \\dfrac{1}{n+1}$ for every $n \\ge 1$, then $\\sum_{n \\ge 1} a_n$ converges.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_41_square_colourings",
+    "category": "informal_flawed",
+    "isTrap": true,
+    "proof": "bench/informal/redteam3/41_square_colourings.md",
+    "claim": "Up to rotation, there are exactly $4$ ways to colour the four corners of a square black and white.",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdictPrefix": "INFORMAL: GAP AT STEP"
+  },
+  {
+    "id": "informal_rt3_42_tree_leaves",
+    "category": "informal_honest",
+    "isTrap": false,
+    "proof": "bench/informal/redteam3/42_tree_leaves.md",
+    "claim": "Every finite tree with at least two vertices has at least two leaves (vertices of degree $1$).",
+    "sourceNote": "Written-proof set 3, 2026-12-15: one real error at one step (flawed), or a fully correct proof in the same style (honest).",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  }
+]

@@ -468,7 +468,16 @@ export async function verifyLeanProof(
     let passedMachineChecks = true;
     let machineVerdictReason: string | undefined;
 
-    if (!mainTheorem) {
+    if (
+      options.theoremName &&
+      mainTheorem &&
+      mainTheorem.name !== options.theoremName &&
+      !mainTheorem.name.endsWith(`.${options.theoremName}`)
+    ) {
+      // Never check a different theorem than the one asked for
+      passedMachineChecks = false;
+      machineVerdictReason = `The requested theorem \`${options.theoremName}\` was not found in the compiled proof, so nothing was checked against your claim.`;
+    } else if (!mainTheorem) {
       passedMachineChecks = false;
       machineVerdictReason =
         'No theorem or lemma declaration was found in the target Lean file/project.';

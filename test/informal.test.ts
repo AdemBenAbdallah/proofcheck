@@ -104,7 +104,10 @@ describe('Informal verification pipeline (offline mock)', () => {
         agent: 'mock',
         skipLeanFormalize: true,
       });
-      assert.ok(report.verdict.startsWith('INFORMAL: GAP AT STEP'));
+      // The mock reviewers find no gap here. An AI-written Python check alone is not
+      // allowed to accuse a proof, but it does stop a clean pass.
+      assert.notEqual(report.verdict, 'INFORMAL: NO GAP FOUND');
+      assert.equal(report.verdict, 'NEEDS EXPERT');
       assert.ok(report.informal?.computationalChecks.some((c) => c.counterexampleFound));
       assert.ok(report.evidence.some((e) => e.category === 'computation' && e.source === 'machine'));
     } finally {

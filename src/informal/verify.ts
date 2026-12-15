@@ -94,7 +94,14 @@ export async function verifyInformalProof(options: {
   let agreed = false;
   let summary = '';
 
-  if (counterexampleHit) {
+  if (counterexampleHit && !rev1.gapFound && !rev2.gapFound) {
+    // The Python check is AI-written code: it can "find" a counterexample that does not
+    // even satisfy the claim's hypotheses. Alone, against two reviewers who found no
+    // gap, it is not enough to accuse a proof; it is enough to stop a clean pass.
+    agreed = false;
+    verdict = 'NEEDS EXPERT';
+    summary = `The small-case Python check reported a counterexample (${counterexampleHit.stdout.slice(0, 180)}), but neither reviewer found a gap. The AI-written check may be wrong (for example, a test case that does not meet the claim's hypotheses). A human should look.`;
+  } else if (counterexampleHit) {
     // Machine-verified counterexample settles the matter!
     const candidateStep = rev1.gapStep ?? rev2.gapStep ?? 1;
     gapStep = candidateStep;
