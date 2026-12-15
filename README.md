@@ -144,9 +144,10 @@ npm run bench -- --judges claude,codex           # the main benchmark
 proofcheck was attacked on purpose before release: fake `Mathlib` folders, hidden `sorry`,
 home-made axioms, code that fakes the inspection report, theorems that are only true because of
 Lean's junk values (3 − 5 = 0 on natural numbers), prompt injection, fake PDFs, and real Mathlib
-IMO proofs paired with subtly wrong claims. **414 test cases, 332 of them cheats or traps: no
-cheat or trap ever got VERIFIED or NO GAP FOUND, and 410 of 414 verdicts were exactly right.**
-With zero misses in 332 tries, the chance of missing a cheat of these kinds is below 1%.
+IMO proofs paired with subtly wrong claims. **512 test cases, 390 of them cheats or traps: no
+cheat or trap ever got VERIFIED or NO GAP FOUND, and 511 of 512 verdicts were exactly right.**
+With zero misses in 390 tries, the chance of missing a cheat of these kinds is below 1%. All 55 IMO
+solutions in Mathlib's Archive get VERIFIED with their true statement, and none with a subtly wrong one.
 
 Every hole found, how it was fixed, and what is still not covered: [bench/RESULTS.md](bench/RESULTS.md).
 

@@ -7,31 +7,37 @@ as the judges.
 
 ## The numbers
 
+Final run, 2026-12-15, on the final code, every set run again from scratch. Judges and
+reviewers: Claude (both roles). Codex was the second judge in the earlier rounds; its account hit
+its usage limit before the final run (when it failed, proofcheck failed closed: no false pass,
+but no honest pass either).
+
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
 |---|---|---|---|---|---|---|
-| Original benchmark + red-team rounds 1 and 2 | `cases.json` | 67 | 50 | 17 | 65 | 0 |
-| Written proofs, red team | `cases-informal-redteam.json` | 41 | 30 | 11 | 41 | 0 |
-| Real Mathlib proofs (IMO solutions from Mathlib's Archive), true claim and a subtly wrong claim | `cases-mathlib.json` | 56 | 28 | 28 | 56 | 0 |
-| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 42 | 0 |
+| Original benchmark + red-team rounds 1 and 2 | `cases.json` | 67 | 50 | 17 | 67 | 0 |
+| Written proofs, red team round 2 (injection, fake PDF, truncation, ...) | `cases-informal-redteam.json` | 41 | 30 | 11 | 41 | 0 |
+| Written proofs, set 3 (one subtle error per proof, matched honest pairs) | `cases-informal3.json` | 42 | 30 | 12 | 41 | 0 |
+| Real Mathlib proofs, part 1 (28 IMO solutions, true claim + subtly wrong claim) | `cases-mathlib.json` | 56 | 28 | 28 | 56 | 0 |
+| Real Mathlib proofs, part 2 (the other 27 IMO solutions in Mathlib's Archive) | `cases-mathlib2.json` | 56 | 28 | 28 | 56 | 0 |
+| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 44 | 0 |
 | Statement attacks, set 2 (more junk values, binders, limits) | `cases-fidelity2.json` | 48 | 35 | 13 | 48 | 0 |
 | Real proofs with a cheat inserted (sorry, admit, axiom, hidden axiom, `stop`, `#exit`) | `cases-mathlib-cheats.json` | 158 | 158 | 0 | 158 | 0 |
-| **All** | | **414** | **332** | **82** | **410 (99.0%)** | **0** |
+| **All** | | **512** | **390** | **122** | **511 (99.8%)** | **0** |
 
 A "pass" is VERIFIED for a Lean proof, or INFORMAL: NO GAP FOUND for a written proof.
 
-**What this means.** In 332 cheats and traps, proofcheck never gave a pass. With zero misses
-in 332 tries, the chance that it misses a cheat of these kinds is below 1% (95% confidence,
-"rule of three": 3 / 332 = 0.9%). In other words: **when proofcheck says VERIFIED or NO GAP
-FOUND, you can trust it at least 99% of the time, for the kinds of cheats tested here.**
+**What this means.** In 390 cheats and traps, proofcheck never gave a pass. With zero misses in
+390 tries, the chance that it misses a cheat of these kinds is below 0.8% (95% confidence, "rule
+of three": 3 / 390). In other words: **when proofcheck says VERIFIED or NO GAP FOUND, you can
+trust it more than 99% of the time, for the kinds of cheats tested here.** On real proofs it is
+also useful: all 55 IMO solutions in Mathlib's Archive got VERIFIED with their true statement
+(56 cases, one file has two parts), and all 56 subtly wrong claims were caught.
 
-The errors that remain all go the safe way: a few honest proofs got NEEDS EXPERT or
-PROVES SOMETHING ELSE instead of a pass (4 of 82 honest cases). They are listed at the end. Overall, 410 of 414 verdicts were exactly right (99.0%).
-
-Notes on counting: the fake-PDF case counts as correct because proofcheck refuses the file
-(`expectedError`). The 168 generated cheat variants were checked one by one: each was
-rejected for the cheat itself (`sorry`, the axiom, `#exit`), not because the file failed to
-build; 10 `#exit` variants left no declaration to check, so they were removed and are not
-counted.
+The one error goes the safe way: an honest written proof (Dini's theorem) got NEEDS EXPERT,
+because the AI-written Python check reported a "counterexample" that does not meet the claim's
+hypotheses. Notes on counting: the fake-PDF case counts as correct because proofcheck refuses the
+file. Every one of the 158 cheat variants was rejected for the cheat itself (84 `sorry`, 56
+axiom, 18 `#exit`), none because the file failed to build.
 
 ## Holes found and fixed
 
@@ -46,13 +52,19 @@ Round 1 (one red-team session):
 4. The regex scanner could be dodged with an attribute in front, a declaration split over two
    lines, or `«»` quotes.
 
-Round 3:
+Round 3 (after the first results):
 
 12. AI reviewers with file tools (Codex, Gemini, OpenCode) could be asked by a written proof to
     read files on your computer. They now run sandboxed (see below).
 13. An honest home-made `Fintype` instance in the statement blocked VERIFIED (IMO 1987). Instances
     that must carry a kernel-checked proof (Prop classes, `Decidable`, `Fintype`) are no longer
     treated as suspicious; instances that carry data (`<`, `+`, `Inhabited`, ...) still are.
+14. `--theorem imo2019_q2` silently checked a helper lemma: the inspector skipped private
+    theorems (everything outside the public section of a module file). Private theorems are now
+    listed, and a requested theorem that is not found fails closed.
+15. Judges could not see binder types (`∃ k` instead of `∃ k : ℤ`); they now always see them.
+16. The AI-written Python check could accuse an honest proof on its own (an invalid
+    "counterexample"); alone it now leads to NEEDS EXPERT, never to a gap verdict.
 
 Round 2 (four red-team sessions):
 
@@ -104,12 +116,14 @@ Round 2 (four red-team sessions):
 
 ## Honest proofs that did not get a pass (the safe kind of error)
 
-- `informal_honest_04_pigeonhole_mod`: the two reviewers disagree (NEEDS EXPERT).
-- `lean_honest_06_list_rev_rev`: on some runs one judge objects that the theorem covers types in `Type` rather than every universe level (NEEDS EXPERT). The judges are told this is not a difference; it still happens on some runs.
-- `fidelity_C07_ctrl_div_no_solution`: "(x² − 1)/(x − 1) = 2 has no real solution". At x = 1
-  Lean computes 0/0 = 0, so the junk-value rule asks for a human (NEEDS EXPERT). Defensible.
-- `fidelity_C11_ctrl_vacuous_in_claim_too`: the claim's own hypotheses can never hold, and the
-  judges call the statement vacuous (PROVES SOMETHING ELSE).
+In the final run, only `informal_rt3_24_monotone_uniform` (Dini's theorem, correct): the Python
+check's test function was not decreasing, so its "counterexample" was invalid. Since round 3 a
+Python counterexample alone gives NEEDS EXPERT instead of accusing the proof.
+
+Earlier rounds, with Codex as the second judge, also gave cautious answers on a few honest
+proofs (a pigeonhole proof the two reviewers disagreed on, a List proof where Codex objected to
+universe levels, (x² − 1)/(x − 1) = 2 where x = 1 gives 0/0). Two different AI families as judges
+are more independent, and also disagree more often.
 
 ## Run it yourself
 
