@@ -66,7 +66,14 @@ function formatLocalDefs(thm: TheoremInspection): string {
   const lines = thm.localDefinitions.map((d) => {
     const loc = d.file ? ` (${d.file}${d.line ? `:${d.line}` : ''})` : '';
     const inst = d.isInstance ? ' [INSTANCE written by the proof itself]' : '';
-    return `- ${d.kind} ${d.name}${inst} : ${d.type}${d.value ? ` := ${d.value}` : ''}${loc}`;
+    let base = `- ${d.kind} ${d.name}${inst} : ${d.type}${d.value ? ` := ${d.value}` : ''}${loc}`;
+    // When pretty-printing hides implicit arguments (e.g. structure instances like
+    // `@Language.Equiv L Nat Nat M.val N.val` printed as `L.Equiv Nat Nat`), also
+    // include the explicit kernel body so judges never have to guess.
+    if (d.explicitValue && d.value && d.explicitValue !== d.value) {
+      base += `\n    [explicit body]: ${d.explicitValue}`;
+    }
+    return base;
   });
   if (thm.localDefinitionsTruncated) lines.push('- ... (more local definitions not shown)');
   return [

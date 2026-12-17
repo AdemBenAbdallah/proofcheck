@@ -51,9 +51,11 @@ def ppExplicit (env : Environment) (e : Expr) : IO String :=
       pure (← ppExpr e).pretty
 
 /-- Trusted = the module's .olean lives under the toolchain or a verified official package. -/
-def trustedModules (env : Environment) (roots : Array String) : IO (Std.HashSet Name × Array Json) := do
+def trustedModules (env : Environment) (roots : Array String) :
+    IO (Std.HashSet Name × Array Json × Std.HashSet Name) := do
   let mut trusted : Std.HashSet Name := {}
   let mut untrusted : Array Json := #[]
+  let mut external : Std.HashSet Name := {}
   for modName in env.header.moduleNames do
     let p? ← match (← (findOLean modName).toBaseIO) with
       | .ok p =>
@@ -65,8 +67,12 @@ def trustedModules (env : Environment) (roots : Array String) : IO (Std.HashSet 
       | some p => roots.any (fun r => p.startsWith (r ++ "/"))
       | none => false
     if ok then trusted := trusted.insert modName
-    else untrusted := untrusted.push (Json.mkObj [("module", toJson modName.toString), ("olean", toJson (p?.getD ""))])
-  return (trusted, untrusted)
+    else
+      untrusted := untrusted.push (Json.mkObj [("module", toJson modName.toString), ("olean", toJson (p?.getD ""))])
+      if let some p := p? then
+        if (p.splitOn "/.lake/packages/").length > 1 then
+          external := external.insert modName
+  return (trusted, untrusted, external)
 
 def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
   let mut s : Std.HashSet Name := {}
@@ -157,29 +163,116 @@ partial def junkOps (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :
   | .proj _ _ b => junkOps b acc
   | _ => acc
 
+partial def collectAxiomsMemo (env : Environment) (c : Name) :
+    StateM (Std.HashMap Name (Array Name)) (Array Name) := do
+  if let some axs := (← get).get? c then
+    return axs
+  modify fun m => m.insert c #[]
+  let mut acc : Std.HashSet Name := {}
+  let addExpr (e : Expr) (acc : Std.HashSet Name) :
+      StateM (Std.HashMap Name (Array Name)) (Std.HashSet Name) := do
+    let mut a := acc
+    for u in e.getUsedConstants do
+      let axs ← collectAxiomsMemo env u
+      for ax in axs do a := a.insert ax
+    return a
+  match env.find? c with
+  | some (.axiomInfo v) =>
+    acc := acc.insert c
+    acc ← addExpr v.type acc
+  | some (.defnInfo v) =>
+    acc ← addExpr v.type acc
+    acc ← addExpr v.value acc
+  | some (.thmInfo v) =>
+    acc ← addExpr v.type acc
+    acc ← addExpr v.value acc
+  | some (.opaqueInfo v) =>
+    acc ← addExpr v.type acc
+    acc ← addExpr v.value acc
+  | some (.quotInfo _) => pure ()
+  | some (.ctorInfo v) => acc ← addExpr v.type acc
+  | some (.recInfo v) => acc ← addExpr v.type acc
+  | some (.inductInfo v) =>
+    acc ← addExpr v.type acc
+    for ctor in v.ctors do
+      let axs ← collectAxiomsMemo env ctor
+      for ax in axs do acc := acc.insert ax
+  | none => pure ()
+  let res := acc.toArray.qsort Name.lt
+  modify fun m => m.insert c res
+  return res
+
+def collectReachable (env : Environment) (roots : Array Name) : Std.HashSet Name := Id.run do
+  let mut seen : Std.HashSet Name := {}
+  let mut stack : Array Name := roots
+  while !stack.isEmpty do
+    let c := stack.back!
+    stack := stack.pop
+    if seen.contains c then continue
+    seen := seen.insert c
+    match env.find? c with
+    | some (.axiomInfo v) => stack := stack ++ v.type.getUsedConstants
+    | some (.defnInfo v) => stack := stack ++ v.type.getUsedConstants ++ v.value.getUsedConstants
+    | some (.thmInfo v) => stack := stack ++ v.type.getUsedConstants ++ v.value.getUsedConstants
+    | some (.opaqueInfo v) => stack := stack ++ v.type.getUsedConstants ++ v.value.getUsedConstants
+    | some (.ctorInfo v) => stack := stack ++ v.type.getUsedConstants
+    | some (.recInfo v) => stack := stack ++ v.type.getUsedConstants
+    | some (.inductInfo v) => stack := stack ++ v.type.getUsedConstants ++ v.ctors.toArray
+    | _ => pure ()
+  return seen
+
 def inspect (env : Environment) (job : Job) : IO Json := do
-  let (trusted, untrustedMods) ← trustedModules env job.trustedRoots
+  let (trusted, untrustedMods, externalMods) ← trustedModules env job.trustedRoots
   let insts := instanceNames env
   let isLocal (c : Name) : Bool :=
     match env.getModuleIdxFor? c with
     | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
     | none => true
 
+  -- Constants transitively referenced by theorems in target modules
+  let mut targetThms : Array Name := #[]
+  for t in job.targets do
+    let targetMod := strToName t
+    let some modIdx := env.getModuleIdx? targetMod | continue
+    for name in env.header.moduleData[modIdx.toNat]!.constNames do
+      if let some (.thmInfo _) := env.find? name then
+        targetThms := targetThms.push name
+  let reachable := collectReachable env targetThms
+
+  -- Shared memoized axiom cache across all untrusted declarations (linear in env size)
+  let mut axCache : Std.HashMap Name (Array Name) := {}
+
   -- Trusted-code violations in every untrusted module
   let mut violations : Array Json := #[]
   for i in [:env.header.moduleNames.size] do
     let modName := env.header.moduleNames[i]!
     if trusted.contains modName then continue
+    let isExt := externalMods.contains modName
     for name in env.header.moduleData[i]!.constNames do
       let some info := env.find? name | continue
       let viol (kind detail : String) : Json :=
         Json.mkObj [("name", toJson name.toString), ("kind", toJson kind), ("detail", toJson detail)]
-      if let some impl := Compiler.getImplementedBy? env name then
-        violations := violations.push (viol "implemented_by" s!"{name} has @[implemented_by {impl}] in module {modName}")
-      if (getExternAttrData? env name).isSome then
-        violations := violations.push (viol "extern" s!"{name} has @[extern] in module {modName}")
-      if info.isUnsafe && !name.isInternal then
-        violations := violations.push (viol "unsafe" s!"{name} is declared unsafe in module {modName}")
+      -- In external packages (e.g. blueprint/doc dependencies), only flag runtime/meta
+      -- overrides that are actually reachable from a target theorem. Axioms and sorry
+      -- are still checked unconditionally across every untrusted module.
+      let checkRuntime := !isExt || reachable.contains name
+      if checkRuntime then
+        if let some impl := Compiler.getImplementedBy? env name then
+          -- Lean 4.36+ automatically generates '<Inductive>.ctorIdx' with
+          -- '@[implemented_by <Inductive>.ctorIdx._impl]' for every inductive type.
+          let isInd := match env.find? name.getPrefix with
+            | some (.inductInfo _) => true
+            | _ => false
+          let isCompilerCtorIdx :=
+            name.getString! == "ctorIdx" &&
+            impl == Name.mkStr name "_impl" &&
+            isInd
+          if !isCompilerCtorIdx then
+            violations := violations.push (viol "implemented_by" s!"{name} has @[implemented_by {impl}] in module {modName}")
+        if (getExternAttrData? env name).isSome then
+          violations := violations.push (viol "extern" s!"{name} has @[extern] in module {modName}")
+        if info.isUnsafe && !name.isInternal then
+          violations := violations.push (viol "unsafe" s!"{name} is declared unsafe in module {modName}")
       if let .axiomInfo _ := info then
         violations := violations.push (viol "axiom" s!"Custom axiom {name} declared in module {modName}")
       -- EVERY declaration in the proof's own files must be fully proved, not just the
@@ -188,7 +281,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       match info with
       | .axiomInfo _ => pure ()
       | _ =>
-        let axs ← runMeta env (collectAxioms name)
+        let (axs, nextCache) := (collectAxiomsMemo env name).run axCache
+        axCache := nextCache
         let bad := axs.filter (fun a => !job.allowedAxioms.contains a.toString)
         if !bad.isEmpty then
           violations := violations.push (viol "unproved" s!"{name} (module {modName}) depends on {bad.toList}")
@@ -205,7 +299,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       if userName.isInternal || userName.isInternalDetail then continue
       let some info := env.find? name | continue
       let .thmInfo _ := info | continue
-      let axioms ← runMeta env (collectAxioms name)
+      let (axioms, nextCache) := (collectAxiomsMemo env name).run axCache
+      axCache := nextCache
       let prettyTy ← pp env info.type
       let explicitTy ← ppExplicit env info.type
       -- Every local constant the statement depends on, with no depth limit, private ones included
@@ -247,11 +342,15 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         let valStr ← match value? with
           | some v => pure (some (← pp env v))
           | none => pure none
+        let expValStr ← match value? with
+          | some v => pure (some (← ppExplicit env v))
+          | none => pure none
         let modName := (env.getModuleIdxFor? c).map (fun idx => env.header.moduleNames[idx.toNat]!.toString) |>.getD ""
         ldefs := ldefs.push <| Json.mkObj [
           ("name", toJson c.toString), ("kind", toJson kind), ("module", toJson modName),
           ("type", toJson (← pp env ci.type)),
           ("value", match valStr with | some v => toJson v | none => Json.null),
+          ("explicitValue", match expValStr with | some v => toJson v | none => Json.null),
           ("isInstance", toJson isInst), ("instanceOfStandardClass", toJson instStd)]
         stack := stack ++ ci.type.getUsedConstants
         if let some v := value? then stack := stack ++ v.getUsedConstants

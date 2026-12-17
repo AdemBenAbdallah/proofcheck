@@ -132,6 +132,7 @@ export async function inspectLeanModules(options: {
         module: string;
         type: string;
         value: string | null;
+        explicitValue?: string | null;
         isInstance?: boolean;
         instanceOfStandardClass?: boolean;
       }>;
@@ -160,6 +161,11 @@ export async function inspectLeanModules(options: {
         kind: d.kind,
         type: d.type,
         value: d.value ?? undefined,
+        explicitValue: d.explicitValue
+          ? d.explicitValue.length > 1500
+            ? `${d.explicitValue.slice(0, 1500)} ...`
+            : d.explicitValue
+          : undefined,
         file: dFile,
         line: dLine,
         isInstance: Boolean(d.isInstance),

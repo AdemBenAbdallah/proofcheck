@@ -48,6 +48,7 @@ export interface LocalDefinitionInfo {
   kind: string;
   type: string;
   value?: string;
+  explicitValue?: string;
   file?: string;
   line?: number;
   shadowsStandard?: boolean;

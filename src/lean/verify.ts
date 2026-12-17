@@ -9,6 +9,7 @@ import type {
 import { runLakeComparator, runLeanChecker } from './comparator.js';
 import { runUntrusted } from '../sandbox.js';
 import { compareTypesInLean, inspectLeanModules } from './inspector.js';
+import { computeTrustedRoots } from './trust.js';
 import { collectProjectLeanFiles, scanLeanSource } from './scanner.js';
 import {
   detectToolchain,
@@ -26,7 +27,7 @@ export interface LeanVerifyOptions {
   onProgress?: (stage: string, detail: string) => void;
 }
 
-const MAX_REPLAY_MODULES = 300;
+const PER_MODULE_REPLAY_LIMIT = 30;
 
 function isLeanProjectDir(p: string): boolean {
   if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) return false;
@@ -283,13 +284,31 @@ export async function verifyLeanProof(
     await ensureMathlibCache(projectDir, options.onProgress);
 
     // 3. Build with the pinned toolchain
+    // Mount only verified official packages read-only inside projectDir so untrusted
+    // third-party Lake dependencies can compile their own `.lake/build` while official
+    // packages (like Mathlib) remain tamper-proof during the build.
+    const preBuildTrust = await computeTrustedRoots(projectDir);
+    const projectReal = (() => {
+      try {
+        return fs.realpathSync(projectDir);
+      } catch {
+        return path.resolve(projectDir);
+      }
+    })();
+    const trustedPkgMounts = preBuildTrust.roots.filter((r) =>
+      r.startsWith(projectReal + path.sep),
+    );
     options.onProgress?.('lean-build', `Building with pinned toolchain (${pinnedToolchain})...`);
     const buildArgs =
       cleanupDir !== null ? ['build', ...targetModules] : ['build'];
     const buildRes = await runUntrusted(status.lakePath, buildArgs, {
       cwd: projectDir,
       writable: [projectDir],
-      readOnlyInside: [path.join(projectDir, '.lake', 'packages'), path.join(projectDir, 'lake-manifest.json'), path.join(projectDir, 'lean-toolchain')],
+      readOnlyInside: [
+        ...trustedPkgMounts,
+        path.join(projectDir, 'lake-manifest.json'),
+        path.join(projectDir, 'lean-toolchain'),
+      ],
       env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
       timeoutMs: 300_000,
     });
@@ -368,15 +387,14 @@ export async function verifyLeanProof(
     options.onProgress?.('lean-replay', 'Replaying compiled .olean files through leanchecker...');
     // Every untrusted module is replayed, not just the main one: a local helper file
     // could otherwise carry a declaration that was never kernel-checked.
+    // For small projects, replay each untrusted module individually (fast, skips Mathlib).
+    // For large multi-module projects (>30 untrusted modules), run `leanchecker --fresh`
+    // on the target modules so the entire transitive closure (every untrusted module
+    // plus Mathlib) is replayed in a single fresh-kernel pass.
     const replayModules = Array.from(new Set([...targetModules, ...inspection.untrustedModules]));
     const kernelReplay =
-      replayModules.length > MAX_REPLAY_MODULES
-        ? {
-            tool: 'leanchecker' as const,
-            ran: true,
-            passed: false,
-            output: `${replayModules.length} modules are not trusted library code; proofcheck replays at most ${MAX_REPLAY_MODULES}. Use official packages at their pinned commits.`,
-          }
+      replayModules.length > PER_MODULE_REPLAY_LIMIT
+        ? await runLeanChecker(projectDir, targetModules, { fresh: true })
         : await runLeanChecker(projectDir, replayModules);
 
     // 6. Optional reference formal statement comparison

@@ -20,6 +20,7 @@ import { runUntrusted } from '../sandbox.js';
 export async function runLeanChecker(
   projectDir: string,
   moduleNames: string[],
+  options: { fresh?: boolean } = {},
 ): Promise<KernelReplayResult> {
   const status = detectToolchain(projectDir);
   if (!status.leancheckerPath) {
@@ -42,13 +43,14 @@ export async function runLeanChecker(
 
   const outputs: string[] = [];
   for (const mod of moduleNames) {
+    const args = options.fresh ? ['--fresh', mod] : [mod];
     const res = await runUntrusted(
       whichBinary('leanchecker') ?? status.leancheckerPath,
-      [mod],
+      args,
       {
         cwd: projectDir,
         env,
-        timeoutMs: 600_000,
+        timeoutMs: 900_000,
         readable: [projectDir],
       },
     );
@@ -61,7 +63,7 @@ export async function runLeanChecker(
         passed: false,
         output:
           outputs.join('\n') ||
-          `leanchecker rejected module ${mod} (exit ${res.code})`,
+          `leanchecker${options.fresh ? ' --fresh' : ''} rejected module ${mod} (exit ${res.code})`,
       };
     }
   }
@@ -72,7 +74,7 @@ export async function runLeanChecker(
     passed: true,
     output:
       outputs.join('\n') ||
-      `leanchecker replayed ${moduleNames.join(', ')} cleanly into the Lean kernel.`,
+      `leanchecker${options.fresh ? ' --fresh' : ''} replayed ${moduleNames.join(', ')} cleanly into the Lean kernel.`,
   };
 }
 
