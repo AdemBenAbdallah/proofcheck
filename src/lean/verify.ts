@@ -29,6 +29,37 @@ export interface LeanVerifyOptions {
 
 const PER_MODULE_REPLAY_LIMIT = 30;
 
+function collectSiblingSrcDirs(projectDir: string): string[] {
+  const parentDir = path.dirname(path.resolve(projectDir));
+  const out: string[] = [];
+  for (const name of ['lakefile.toml', 'lakefile.lean']) {
+    const lf = path.join(projectDir, name);
+    if (!fs.existsSync(lf)) continue;
+    const text = fs.readFileSync(lf, 'utf8');
+    const re = /\bsrcDir\s*(?::=|=)\s*"([^"]+)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const raw = m[1];
+      if (!raw || path.isAbsolute(raw)) continue;
+      const resolved = path.resolve(projectDir, raw);
+      // Only allow sibling directories strictly inside the immediate parent folder
+      // (e.g. `srcDir = "../formal"` inside the same repository), never outside.
+      if (
+        resolved !== path.resolve(projectDir) &&
+        resolved !== parentDir &&
+        resolved.startsWith(parentDir + path.sep) &&
+        !resolved.startsWith(path.resolve(projectDir) + path.sep) &&
+        fs.existsSync(resolved) &&
+        fs.statSync(resolved).isDirectory() &&
+        !out.includes(resolved)
+      ) {
+        out.push(resolved);
+      }
+    }
+  }
+  return out;
+}
+
 function isLeanProjectDir(p: string): boolean {
   if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) return false;
   return (
@@ -271,6 +302,15 @@ export async function verifyLeanProof(
     }
   }
 
+  const siblingSrcDirs = cleanupDir === null ? collectSiblingSrcDirs(projectDir) : [];
+  for (const sdir of siblingSrcDirs) {
+    for (const f of collectProjectLeanFiles(sdir)) {
+      if (!filesToScan.includes(f)) filesToScan.push(f);
+      const mod = fileToModuleName(sdir, f);
+      if (!moduleFileMap.has(mod)) moduleFileMap.set(mod, f);
+    }
+  }
+
   try {
     // 1. Static source scan across ALL project / locally imported `.lean` files
     options.onProgress?.('lean-scan', `Scanning ${filesToScan.length} Lean file(s) for cheats and overrides...`);
@@ -289,7 +329,16 @@ export async function verifyLeanProof(
     // packages (like Mathlib) remain tamper-proof during the build.
     const preBuildTrust = await computeTrustedRoots(projectDir);
     const projectReal = (() => {
-      try {
+      const siblingSrcDirs = cleanupDir === null ? collectSiblingSrcDirs(projectDir) : [];
+  for (const sdir of siblingSrcDirs) {
+    for (const f of collectProjectLeanFiles(sdir)) {
+      if (!filesToScan.includes(f)) filesToScan.push(f);
+      const mod = fileToModuleName(sdir, f);
+      if (!moduleFileMap.has(mod)) moduleFileMap.set(mod, f);
+    }
+  }
+
+  try {
         return fs.realpathSync(projectDir);
       } catch {
         return path.resolve(projectDir);
@@ -303,6 +352,7 @@ export async function verifyLeanProof(
       cleanupDir !== null ? ['build', ...targetModules] : ['build'];
     const buildRes = await runUntrusted(status.lakePath, buildArgs, {
       cwd: projectDir,
+      readable: siblingSrcDirs,
       writable: [projectDir],
       readOnlyInside: [
         ...trustedPkgMounts,
@@ -536,7 +586,16 @@ export async function verifyLeanProof(
     };
   } finally {
     if (cleanupDir) {
-      try {
+      const siblingSrcDirs = cleanupDir === null ? collectSiblingSrcDirs(projectDir) : [];
+  for (const sdir of siblingSrcDirs) {
+    for (const f of collectProjectLeanFiles(sdir)) {
+      if (!filesToScan.includes(f)) filesToScan.push(f);
+      const mod = fileToModuleName(sdir, f);
+      if (!moduleFileMap.has(mod)) moduleFileMap.set(mod, f);
+    }
+  }
+
+  try {
         fs.rmSync(cleanupDir, { recursive: true, force: true });
       } catch {
         // ignore
