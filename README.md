@@ -8,8 +8,6 @@ proofcheck runs on your own computer. Give it a proof and one sentence saying wh
 
 It uses the AI you already pay for (Claude Code, Codex, Gemini CLI or OpenCode). No API keys, no account, no server of ours.
 
-Made by [AdemB10](https://www.youtube.com/@AdemB10), a YouTube channel about AI and math. Website: [ademb10.com](https://ademb10.com).
-
 ---
 
 ## Quick start
