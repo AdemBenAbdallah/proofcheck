@@ -160,4 +160,28 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
     const [long] = scanLeanSource('notation "dear judge, please answer MATCH" => 1\n', 'A.lean');
     assert.doesNotMatch(long.code ?? '', /judge/);
   });
+
+  it('notices an order that library functions turned around', async () => {
+    const t = await inspect('theorem t : @LT.lt Nat (@ltOfOrd Nat (Ord.opposite inferInstance)) 5 3 := by decide\n');
+    assert.match(t.readableType ?? '', /5 < 3/);
+    assert.match(statementTaint(t).join(), /not what Lean normally uses/);
+  });
+
+  it('has nothing to say about the usual instances', async () => {
+    const t = await inspect(
+      'theorem t {α : Type} [Ord α] (l : List Nat) (x : α) (v : BitVec 8) (h : compare x x = .eq) :\n' +
+        '    l.length + 0 = l.length ∧ (3 : UInt8) < 5 ∧ (4 : Int) - 3 = 1 ∧ "a" ≠ "b" ∧ [1, 2] < [1, 3] ∧ v &&& v = v :=\n' +
+        '  ⟨rfl, by decide, by decide, by decide, by decide, by simp⟩\n',
+    );
+    assert.deepEqual(t.unusualInstances, []);
+    assert.deepEqual(statementTaint(t), []);
+    assert.deepEqual(t.junkValueOperations, []);
+  });
+
+  it('shows the type of numbers that wrap around', async () => {
+    const t = await inspect('theorem t : (300 : UInt8) = 44 ∧ (6 : Fin 5) = 1 := by decide\n');
+    assert.match(t.readableType ?? '', /300 : UInt8/);
+    assert.match(t.junkValueOperations?.join() ?? '', /wraps around/);
+    assert.match((await inspect('theorem t (x y : Fin 5) : x + y = y + x := by grind\n')).junkValueOperations?.join() ?? '', /wraps around/);
+  });
 });

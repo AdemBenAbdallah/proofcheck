@@ -91,6 +91,10 @@ export function statementTaint(thm: TheoremInspection): string[] {
   if (thm.inlineInstance) {
     reasons.push("the statement builds its own instance of a standard class (it can change what numbers and symbols like < or + mean)");
   }
+  for (const inst of (thm.unusualInstances ?? []).slice(0, 5)) {
+    const shown = inst.replace(/\s+/g, ' ').slice(0, 200);
+    reasons.push(`a symbol or a number in the statement gets its meaning from \`${shown}\`, which is not what Lean normally uses for that type`);
+  }
   if (thm.oddNames || hasTextInNames(thm)) {
     reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
   }

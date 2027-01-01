@@ -248,6 +248,23 @@ A fresh attempt to get a false proof accepted, against all of this, found more. 
 65. **A definition could hide behind a name that only the compiler uses.** The proof's own `+` under
     such a name was taken for library code, so the judges did not see what it does.
 
+The fourth round added a second checker, and looked at all of this once more:
+
+66. **Only Lean's own kernel checked a proof.** Three holes of the third round were mistakes that
+    Lean's kernel and leanchecker share. Now [nanoda](https://github.com/ammkrn/nanoda_lib), which
+    shares no code with Lean, also checks the theorem and everything that it uses, library included,
+    from a text that Lean writes. It refuses `5 = 6` of point 64 by itself. If it refuses a proof, or
+    stops early, the answer is NEEDS EXPERT. It comes with Lean 4.36 and newer. With older versions
+    the answer says that it did not run.
+67. **`5 < 3` with the order of the numbers turned around.** With functions of Lean's own library, a
+    true theorem could be shown as `5 < 3`, and only the longest form of the statement gave it away.
+    Now every symbol has to use an instance that Lean itself would choose for that type. If not, the
+    answer is at most NEEDS EXPERT.
+68. **Numbers that wrap around.** `300 = 44` is true in `UInt8`, and was shown just like that. The
+    type of the numbers is shown now, and the judges are told about it. They were not told that
+    `Fin` and `BitVec` wrap around either.
+69. **The command line and the MCP answer left out what was not checked.** Only the report files had it.
+
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
 stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.
@@ -256,8 +273,9 @@ stand-in for the AI judges. The full benchmark with real AI judges has not been 
 
 - **The compiled files of a proof are read as Lean wrote them.** Code in a proof runs while it is
   compiled, and could write a broken file that attacks the program that reads it. That program
-  runs in the sandbox too, and we know of no such attack. A second checker that reads the proof as
-  text, such as the nanoda that comes with Lean 4.37, would close this.
+  runs in the sandbox too, and we know of no such attack. nanoda (point 66) makes it harder, since
+  the text that it gets has to hold a real proof, but the statement that you and the judges see
+  still comes from Lean.
 - **The limits on memory and disk are checked four times a second,** so a proof can go over them for
   a moment. Outside Linux, memory is not limited.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean
@@ -271,8 +289,9 @@ stand-in for the AI judges. The full benchmark with real AI judges has not been 
   run in a sandbox too: an empty home folder except their own install and config folders,
   network on (they need their AI service). Tested: asked to read a marker file in the home
   folder, Codex answered that it cannot. Claude is run with no tools at all.
-- **The downloaded files of official packages are believed without re-checking.** They come from
-  Mathlib's own cache, or are compiled from the official source.
+- **The downloaded files of official packages are believed.** They come from Mathlib's own cache, or
+  are compiled from the official source. With Lean 4.36 and newer, nanoda checks the parts that the
+  theorem uses. What their definitions mean is still taken from them.
 - **Matching the English sentence is AI opinion.** All 66 statement attacks were caught, but a
   new kind of misformalisation could still fool both judges. Use `--ref` with an official Lean
   statement when it matters.

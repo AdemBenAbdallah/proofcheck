@@ -205,6 +205,10 @@ async function main() {
         console.log(`  [AI]      ${oneLine(item)}`);
       }
     }
+    if (report.trustBoundary.notChecked.length > 0) {
+      console.log('Not checked:');
+      for (const item of report.trustBoundary.notChecked) console.log(`  ${oneLine(item)}`);
+    }
     if (writeFiles) {
       console.log('');
       console.log(`Reports written:`);

@@ -108,6 +108,18 @@ function buildLeanEvidence(lean: LeanMachineResult): EvidenceItem[] {
     });
   }
 
+  if (lean.secondCheck?.ran) {
+    items.push({
+      category: 'kernel_replay',
+      severity: lean.secondCheck.accepted ? 'info' : 'error',
+      source: 'machine',
+      message: lean.secondCheck.accepted
+        ? 'The second checker (nanoda), which shares no code with Lean, accepted the theorem.'
+        : 'The second checker (nanoda), which shares no code with Lean, did NOT accept the theorem.',
+      details: lean.secondCheck.output,
+    });
+  }
+
   if (lean.referenceComparison) {
     items.push({
       category: 'reference_diff',
@@ -199,6 +211,7 @@ async function runVerification(
             ? `Transitive axiom check on \`${lean.mainTheorem.name}\` (allowed: propext, Classical.choice, Quot.sound)`
             : 'Theorem discovery in compiled environment',
           ...(lean.kernelReplay.ran ? [`Independent kernel replay via ${lean.kernelReplay.tool}`] : []),
+          ...(lean.secondCheck?.accepted ? ['Second check with nanoda, a checker that shares no code with Lean'] : []),
           ...(lean.referenceComparison
             ? [
                 `Term-by-term formal statement comparison against reference (${lean.referenceComparison.tool})`,
@@ -207,6 +220,9 @@ async function runVerification(
         ],
         aiOpinionOnly: [],
         notChecked: [
+          ...(lean.secondCheck && !lean.secondCheck.ran
+            ? [`The second check with nanoda did not run: ${lean.secondCheck.output} Lean's own kernel did check the proof.`]
+            : []),
           ...(lean.unusedFiles?.length
             ? [
                 `${lean.unusedFiles.length} Lean file(s) in the project that this proof does not use: ${lean.unusedFiles.slice(0, 5).join(', ')}${lean.unusedFiles.length > 5 ? ', ...' : ''}`,
@@ -228,7 +244,9 @@ async function runVerification(
 
         trustBoundary.notChecked.push(
           lean.incomplete
-            ? `The compiled proof was not replayed in the kernel: ${lean.incomplete}`
+            ? lean.secondCheck
+              ? `Whether the proof is right: ${lean.incomplete}`
+              : `The compiled proof was not replayed in the kernel: ${lean.incomplete}`
             : 'Natural-language statement fidelity (skipped because machine verification already rejected the proof).',
         );
 

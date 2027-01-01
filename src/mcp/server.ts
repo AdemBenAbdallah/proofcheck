@@ -129,6 +129,10 @@ function summarize(report: ProofCheckReport, files: { md: string; json: string; 
     lines.push('AI opinion only:');
     for (const item of report.trustBoundary.aiOpinionOnly) lines.push(`- ${oneLine(item)}`);
   }
+  if (report.trustBoundary.notChecked.length > 0) {
+    lines.push('Not checked:');
+    for (const item of report.trustBoundary.notChecked) lines.push(`- ${oneLine(item)}`);
+  }
   lines.push('');
   lines.push('Full reports:');
   lines.push(`- HTML (easiest to read): ${files.html}`);

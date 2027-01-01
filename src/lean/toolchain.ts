@@ -9,6 +9,8 @@ export interface ToolchainStatus {
   leanPath: string | null;
   lakePath: string | null;
   leancheckerPath: string | null;
+  /** Where the programs of this Lean version are */
+  toolchainBin: string | null;
   bwrapPath: string | null;
   leanVersion: string | null;
   hasLakeComparator: boolean;
@@ -120,6 +122,7 @@ export function detectToolchain(projectDir?: string): ToolchainStatus {
 
   let leanVersion: string | null = null;
   let leancheckerPath: string | null = null;
+  let toolchainBin: string | null = elanPath || !leanPath ? null : path.dirname(fs.realpathSync(leanPath));
   let hasLakeComparator = false;
   let hasLakeCheck = false;
 
@@ -145,6 +148,7 @@ export function detectToolchain(projectDir?: string): ToolchainStatus {
         timeout: 10_000,
       }).trim();
       const tcBinDir = path.dirname(actualLean);
+      toolchainBin = tcBinDir;
       leancheckerPath =
         whichBinary('leanchecker', [tcBinDir]) ??
         whichBinary('lean4checker', [tcBinDir]);
@@ -175,6 +179,7 @@ export function detectToolchain(projectDir?: string): ToolchainStatus {
     leanPath,
     lakePath,
     leancheckerPath,
+    toolchainBin,
     bwrapPath,
     leanVersion,
     hasLakeComparator,
