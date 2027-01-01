@@ -265,9 +265,16 @@ The fourth round added a second checker, and looked at all of this once more:
     `Fin` and `BitVec` wrap around either.
 69. **The command line and the MCP answer left out what was not checked.** Only the report files had it.
 
-After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
-rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
-stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.
+After these fixes, on January 1, 2027, we ran the Lean sets again with the offline stand-in for the
+AI judges, so this tests only the checks done by computer:
+
+- **Cheats:** all 158 cheats in real Mathlib proofs were rejected.
+- **Honest proofs:** of 69 real proofs from Mathlib and our own set, 6 no longer compile with the newer
+  Mathlib that we used. The other 63 all passed every check, nanoda included.
+- **Time:** a small proof takes 5 seconds (3 in December), and one with Mathlib takes 27 seconds on
+  GitHub's computers (19 in December).
+
+The full benchmark with real AI judges has not been run again yet.
 
 ## Still not covered
 
