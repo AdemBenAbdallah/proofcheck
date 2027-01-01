@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
+  KernelReplayResult,
   LeanMachineResult,
   ReferenceComparisonResult,
   StaticFlag,
@@ -739,7 +740,17 @@ async function checkLeanProof(
     // Every untrusted module is replayed, not just the main one: a local helper file
     // could otherwise carry a declaration that was never kernel-checked.
     const replayModules = Array.from(new Set([...targetModules, ...inspection.untrustedModules]));
-    const kernelReplay = await runLeanChecker(project, replayModules, proofDir ? [proofDir] : []);
+    const kernelReplay: KernelReplayResult = inspection.withoutInit
+      ? {
+          tool: 'none',
+          ran: false,
+          passed: false,
+          output:
+            "This proof does not use all of Lean's own basic library (Init). It could then change how Lean's kernel computes with numbers, so its result cannot be trusted. Remove \"prelude\" from the file, or import Init.",
+        }
+      : inspection.replayError
+        ? { tool: 'lean-kernel', ran: true, passed: false, output: `The kernel did not accept the compiled proof: ${inspection.replayError}` }
+        : await runLeanChecker(project, replayModules, proofDir ? [proofDir] : []);
 
     // 6. Optional reference formal statement comparison
     let referenceComparison: ReferenceComparisonResult | undefined;
@@ -831,7 +842,7 @@ async function checkLeanProof(
     if (passedMachineChecks && referenceError) throw referenceError;
     // Without the replay, a declaration could have skipped the kernel. Never a pass.
     const incomplete =
-      passedMachineChecks && !kernelReplay.ran ? `${kernelReplay.output} Use a newer Lean version for this proof.` : undefined;
+      passedMachineChecks && !kernelReplay.ran ? kernelReplay.output : undefined;
 
     if (!passedMachineChecks && packages.rejected.length > 0) {
       machineVerdictReason = `${machineVerdictReason ?? 'Machine checks failed.'} These packages were not trusted as library code, so their contents were checked like the proof's own files: ${packages.rejected.join('; ')}.`;

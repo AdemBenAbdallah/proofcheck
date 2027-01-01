@@ -114,7 +114,7 @@ export interface StaticFlag {
 }
 
 export interface KernelReplayResult {
-  tool: 'lake-check' | 'leanchecker' | 'lake-comparator' | 'none';
+  tool: 'lean-kernel' | 'lake-check' | 'leanchecker' | 'lake-comparator' | 'none';
   ran: boolean;
   passed: boolean;
   output: string;

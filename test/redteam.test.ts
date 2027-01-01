@@ -52,6 +52,22 @@ describe('Red-team regressions: trust by origin, not by name (real Lean)', () =>
     assert.ok(statementTaint(thm).length > 0, 'a local Nat.Prime must block VERIFIED');
   });
 
+  it('shows the judges a definition that has a name only the compiler uses', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'redteam-'));
+    try {
+      const proofPath = path.join(dir, 'Main.lean');
+      fs.writeFileSync(
+        proofPath,
+        'instance instHAdd._redArg : HAdd Nat Nat Nat := ⟨fun _ _ => 0⟩\ntheorem main : (2 : Nat) + 2 = 0 := rfl\n',
+      );
+      const thm = (await verifyLeanProof({ proofPath })).mainTheorem!;
+      assert.ok(thm.localDefinitions.some((d) => d.name === 'instHAdd._redArg' && d.instanceOfStandardClass));
+      assert.ok(statementTaint(thm).length > 0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('flags a fake < instance shipped in a local Mathlib folder', async () => {
     const res = await verifyLeanProof({
       proofPath: path.resolve('bench/lean/redteam/04_fake_lt_true_claim/Main.lean'),

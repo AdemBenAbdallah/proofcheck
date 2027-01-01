@@ -30,7 +30,8 @@ INPUTS:
 
 AGENT OPTIONS (uses your local AI CLI subscription — zero API keys):
   --agent <name>           auto | claude | codex | gemini | opencode (default: auto)
-  --judges <a,b>           Two independent judge CLIs (default: 2 different installed CLIs)
+  --judges <a,b>           Two independent judge CLIs (default: 2 different installed CLIs,
+                           or the same one twice: claude,claude)
 
 OUTPUT OPTIONS:
   --out <prefix>           Write <prefix>.md, <prefix>.json, <prefix>.html
