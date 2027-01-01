@@ -52,6 +52,7 @@ describe('Informal verification pipeline (offline mock)', () => {
         proofPath: f,
         claim: 'The square of any even integer is even.',
         agent: 'mock',
+        allowMockPass: true,
         skipLeanFormalize: true,
       });
       assert.equal(report.verdict, 'INFORMAL: NO GAP FOUND');

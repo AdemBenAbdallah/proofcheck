@@ -21,6 +21,7 @@ structure Job where
   allowedAxioms : Array String := #[]
   solutionTheorem : String := ""
   referenceTheorem : String := ""
+  referenceModule : String := ""
   deriving FromJson
 
 def strToName (s : String) : Name :=
@@ -68,10 +69,10 @@ def trustedModules (env : Environment) (roots : Array String) :
       | none => false
     if ok then trusted := trusted.insert modName
     else
-      untrusted := untrusted.push (Json.mkObj [("module", toJson modName.toString), ("olean", toJson (p?.getD ""))])
-      if let some p := p? then
-        if (p.splitOn "/.lake/packages/").length > 1 then
-          external := external.insert modName
+      let isPackage : Bool := decide (((p?.getD "").splitOn "/.lake/packages/").length > 1)
+      untrusted := untrusted.push (Json.mkObj [
+        ("module", toJson modName.toString), ("package", toJson isPackage)])
+      if isPackage then external := external.insert modName
   return (trusted, untrusted, external)
 
 def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
@@ -390,18 +391,90 @@ def inspect (env : Environment) (job : Job) : IO Json := do
     ("violations", Json.arr violations),
     ("untrustedModules", Json.arr untrustedMods)]
 
+/-- Find a theorem by the name the user sees (private theorems have a mangled one). -/
+def findByUserName (env : Environment) (modName : Name) (name : String) : Option ConstantInfo := Id.run do
+  let n := parseName name
+  if let some ci := env.find? n then return some ci
+  let some idx := env.getModuleIdx? modName | return none
+  for c in env.header.moduleData[idx.toNat]!.constNames do
+    if ((privateToUserName? c).getD c) == n then return env.find? c
+  return none
+
+/-- Same declaration in both environments: same type, and same content. -/
+def sameDecl (a b : ConstantInfo) : Bool :=
+  a.levelParams.length == b.levelParams.length &&
+  let inst (e : Expr) := e.instantiateLevelParams b.levelParams (a.levelParams.map mkLevelParam)
+  a.type == inst b.type &&
+  match a, b with
+  | .defnInfo x, .defnInfo y => x.value == inst y.value
+  | .opaqueInfo x, .opaqueInfo y => x.value == inst y.value
+  | .thmInfo _, .thmInfo _ => true
+  | .axiomInfo _, .axiomInfo _ => true
+  | .quotInfo _, .quotInfo _ => true
+  | .inductInfo x, .inductInfo y => x.ctors == y.ctors && x.numParams == y.numParams && x.numIndices == y.numIndices
+  | .ctorInfo x, .ctorInfo y => x.induct == y.induct && x.cidx == y.cidx
+  | .recInfo x, .recInfo y => x.all == y.all
+  | _, _ => false
+
+/-- Compare the proved theorem with a reference statement. The reference is read in its
+    own environment, so both files may use the same theorem name. Every definition the
+    reference statement rests on must be the same one on the proof's side. -/
 def compare (env : Environment) (job : Job) : IO Json := do
-  let solName := parseName job.solutionTheorem
-  let refName := parseName job.referenceTheorem
-  let some solInfo := env.find? solName | throw (IO.userError s!"Solution theorem {solName} not found")
-  let some refInfo := env.find? refName | throw (IO.userError s!"Reference theorem {refName} not found")
-  let eq ← runMeta env (withTransparency .reducible (isDefEq solInfo.type refInfo.type))
+  let solMod := strToName (job.targets[0]?.getD "")
+  let some solInfo := findByUserName env solMod job.solutionTheorem
+    | throw (IO.userError s!"Solution theorem {job.solutionTheorem} not found")
+  let (solTrusted, _, _) ← trustedModules env job.trustedRoots
+  let refMod := strToName job.referenceModule
+  let ownFile := job.referenceModule != ""
+  let refEnv ← if ownFile
+    then importModules #[{ module := refMod }] {} (trustLevel := 0) (loadExts := false)
+    else pure env
+  let some refInfo := findByUserName refEnv refMod job.referenceTheorem
+    | throw (IO.userError s!"Reference theorem {job.referenceTheorem} not found")
+  let (refTrusted, _, _) ← if ownFile then trustedModules refEnv job.trustedRoots else pure (solTrusted, #[], {})
+  let moduleOf (e : Environment) (c : Name) : Name :=
+    (e.getModuleIdxFor? c).map (fun i => e.header.moduleNames[i.toNat]!) |>.getD .anonymous
+  -- Files of the proof that the reference statement itself rests on
+  let proofFiles : Array Name :=
+    if ownFile then refEnv.header.moduleNames.filter fun m => m != refMod && !refTrusted.contains m
+    else if solTrusted.contains (moduleOf env refInfo.name) then #[] else #[moduleOf env refInfo.name]
+  -- Every definition behind the reference statement, compared with the proof's side
+  let mut differs : Array String := #[]
+  if ownFile then
+    let mut seen : Std.HashSet Name := {}
+    let mut stack := refInfo.type.getUsedConstants
+    while !stack.isEmpty do
+      let c := stack.back!
+      stack := stack.pop
+      if seen.contains c then continue
+      seen := seen.insert c
+      let some rc := refEnv.find? c | continue
+      let some sc := env.find? c | differs := differs.push c.toString; continue
+      if refTrusted.contains (moduleOf refEnv c) then
+        unless solTrusted.contains (moduleOf env c) do differs := differs.push c.toString
+      else
+        unless sameDecl sc rc do differs := differs.push c.toString
+        stack := stack ++ rc.type.getUsedConstants
+        match rc with
+        | .defnInfo d => stack := stack ++ d.value.getUsedConstants
+        | .opaqueInfo d => stack := stack ++ d.value.getUsedConstants
+        | .inductInfo d => stack := stack ++ d.ctors.toArray
+        | _ => pure ()
+  let sameLevels := solInfo.levelParams.length == refInfo.levelParams.length
+  let refType := if sameLevels
+    then refInfo.type.instantiateLevelParams refInfo.levelParams (solInfo.levelParams.map mkLevelParam)
+    else refInfo.type
+  let eq ← if sameLevels && differs.isEmpty
+    then runMeta env (withTransparency .reducible (isDefEq solInfo.type refType))
+    else pure false
   return Json.mkObj [
-    ("matched", toJson (eq && solInfo.levelParams.length == refInfo.levelParams.length)),
+    ("matched", toJson eq),
+    ("proofFiles", toJson (proofFiles.map (·.toString))),
+    ("differingDefinitions", toJson differs),
     ("provedType", toJson (← pp env solInfo.type)),
-    ("referenceType", toJson (← pp env refInfo.type)),
+    ("referenceType", toJson (← pp refEnv refInfo.type)),
     ("provedExplicit", toJson (← ppExplicit env solInfo.type)),
-    ("referenceExplicit", toJson (← ppExplicit env refInfo.type))]
+    ("referenceExplicit", toJson (← ppExplicit refEnv refInfo.type))]
 
 def main (args : List String) : IO UInt32 := do
   let [nonce, jobFile] := args | do IO.eprintln "usage: inspector <nonce> <job.json>"; return 2

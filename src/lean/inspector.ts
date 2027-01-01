@@ -7,11 +7,12 @@ import {
   type ReferenceComparisonResult,
   type TheoremInspection,
 } from '../types.js';
+import { CouldNotCheckError } from '../errors.js';
 import { runUntrusted } from '../sandbox.js';
 import { INSPECTOR_PROGRAM } from './inspector-program.js';
 import { findDeclarationLine } from './scanner.js';
 import { getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
-import { computeTrustedRoots, type TrustedRoots } from './trust.js';
+import { readManifest } from './packages.js';
 
 export interface KernelInspectionOutput {
   theorems: TheoremInspection[];
@@ -23,11 +24,20 @@ export interface KernelInspectionOutput {
   rawOutput: string;
   /** Modules that are NOT trusted library code (the proof's own files, unverified packages). */
   untrustedModules: string[];
-  /** Packages that were not trusted, and why. */
-  rejectedPackages: string[];
+  /** Those of them that belong to a downloaded package, not to the proof's own files */
+  packageModules: string[];
 }
 
 const MAX_LOCAL_DEFS = 400;
+
+/** A built project, and which compiled files next to it count as library code. */
+export interface LeanProject {
+  dir: string;
+  /** Official packages by name, and the folder of the copy to use (see packages.ts) */
+  official: Map<string, string>;
+  /** The Lean toolchain and the official packages */
+  trustedRoots: string[];
+}
 
 /**
  * The module search path, built by proofcheck itself from the project layout.
@@ -40,27 +50,16 @@ export function toolchainEnvFor(projectDir: string): NodeJS.ProcessEnv {
   return tc ? { ELAN_TOOLCHAIN: tc } : {};
 }
 
-export function leanPathFor(projectDir: string): string {
-  const entries = [path.join(projectDir, '.lake', 'build', 'lib', 'lean')];
-  let packagesDir = path.join(projectDir, '.lake', 'packages');
-  const manifestPath = path.join(projectDir, 'lake-manifest.json');
-  let names: string[] = [];
-  if (fs.existsSync(manifestPath)) {
-    try {
-      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
-        packagesDir?: string;
-        packages?: Array<{ name?: string }>;
-      };
-      if (m.packagesDir) packagesDir = path.resolve(projectDir, m.packagesDir);
-      names = (m.packages ?? []).map((p) => p.name ?? '').filter(Boolean);
-    } catch {
-      // ignore: no packages
-    }
-  }
-  for (const n of names) {
-    entries.push(path.join(packagesDir, n, '.lake', 'build', 'lib', 'lean'));
-  }
-  return entries.join(path.delimiter);
+export function leanPathFor(project: LeanProject, extraModuleDirs: string[] = []): string {
+  const manifest = readManifest(project.dir);
+  const packagesDir = path.resolve(project.dir, manifest?.packagesDir ?? '.lake/packages');
+  const others = (manifest?.packages ?? [])
+    .filter((p) => p.name && !project.official.has(p.name))
+    .map((p) => (p.type === 'path' && p.dir ? path.resolve(project.dir, p.dir) : path.join(packagesDir, p.name!)));
+  return [
+    ...extraModuleDirs,
+    ...[project.dir, ...project.official.values(), ...others].map((d) => path.join(d, '.lake', 'build', 'lib', 'lean')),
+  ].join(path.delimiter);
 }
 
 /**
@@ -68,8 +67,9 @@ export function leanPathFor(projectDir: string): string {
  * never executed: modules are read with `importModules (loadExts := false)`.
  */
 async function runInspectorProgram(
-  projectDir: string,
+  project: LeanProject,
   job: Record<string, unknown>,
+  extraModuleDirs: string[] = [],
 ): Promise<{ json: unknown; combined: string }> {
   const leanPath = whichBinary('lean');
   if (!leanPath) throw new Error('Lean binary not found on PATH');
@@ -85,9 +85,9 @@ async function runInspectorProgram(
       ['--run', programFile, nonce, jobFile],
       {
         cwd: jobDir,
-        env: { ...getLeanEnv(), ...toolchainEnvFor(projectDir), LEAN_PATH: leanPathFor(projectDir) },
+        env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: leanPathFor(project, extraModuleDirs) },
         timeoutMs: 600_000,
-        readable: [projectDir],
+        readable: [project.dir, ...project.official.values(), ...extraModuleDirs],
         writable: [jobDir],
       },
     );
@@ -104,21 +104,22 @@ async function runInspectorProgram(
 }
 
 export async function inspectLeanModules(options: {
-  projectDir: string;
+  project: LeanProject;
   targetModules: string[];
   moduleFileMap: Map<string, string>;
-  trustedRoots?: TrustedRoots;
+  /** More folders of compiled modules (a file compiled on its own, a reference statement) */
+  extraModuleDirs?: string[];
 }): Promise<KernelInspectionOutput> {
-  const trust = options.trustedRoots ?? (await computeTrustedRoots(options.projectDir));
-  const { json, combined } = await runInspectorProgram(options.projectDir, {
+  const { json, combined } = await runInspectorProgram(options.project, {
     mode: 'inspect',
     targets: options.targetModules,
-    trustedRoots: trust.roots,
+    trustedRoots: options.project.trustedRoots,
     maxLocalDefs: MAX_LOCAL_DEFS,
     allowedAxioms: [...ALLOWED_AXIOMS],
     solutionTheorem: '',
     referenceTheorem: '',
-  });
+    referenceModule: '',
+  }, options.extraModuleDirs);
   const parsed = json as {
     theorems: Array<{
       name: string;
@@ -145,7 +146,7 @@ export async function inspectLeanModules(options: {
       kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom' | 'unproved';
       detail: string;
     }>;
-    untrustedModules?: Array<{ module: string; olean: string }>;
+    untrustedModules?: Array<{ module: string; package: boolean }>;
   };
 
   const allowedSet = new Set<string>(ALLOWED_AXIOMS);
@@ -186,77 +187,144 @@ export async function inspectLeanModules(options: {
       junkValueOperations: t.junkValueOperations ?? [],
       file,
       line,
+      module: t.module,
       writtenInSource: sourceLine !== undefined,
     };
   });
 
+  const untrusted = (parsed.untrustedModules ?? []).map((m) => ({
+    name: m.module.replace(/[«»]/g, ''),
+    package: m.package,
+  }));
   return {
     theorems,
     trustedCodeViolations: parsed.violations,
     rawOutput: combined,
-    untrustedModules: (parsed.untrustedModules ?? []).map((m) => m.module),
-    rejectedPackages: trust.rejectedPackages,
+    untrustedModules: untrusted.map((m) => m.name),
+    packageModules: untrusted.filter((m) => m.package).map((m) => m.name),
   };
+}
+
+export const REFERENCE_MODULE = 'ProofcheckRef';
+
+/**
+ * Compile one `.lean` file on its own, next to the project and never inside it, with the
+ * project's packages and compiled files available for its imports.
+ */
+export async function compileAlone(
+  project: LeanProject,
+  file: string,
+  moduleName: string,
+  timeoutMs: number,
+): Promise<{ dir: string; code: number; timedOut: boolean; output: string }> {
+  const leanPath = whichBinary('lean');
+  if (!leanPath) throw new CouldNotCheckError('Lean binary not found on PATH');
+  const dir = fs.mkdtempSync(path.join(getSafeTmpDir(), 'alone-'));
+  const source = path.join(dir, `${moduleName}.lean`);
+  fs.copyFileSync(file, source);
+  const res = await runUntrusted(
+    leanPath,
+    ['-R', dir, '-o', path.join(dir, `${moduleName}.olean`), source],
+    {
+      cwd: dir,
+      env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: leanPathFor(project) },
+      timeoutMs,
+      readable: [project.dir, ...project.official.values()],
+      writable: [dir],
+    },
+  );
+  const output = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
+  return { dir, code: res.code, timedOut: res.timedOut, output };
+}
+
+/** Compile a reference statement. Returns the folder that holds it. */
+export async function compileReference(project: LeanProject, referenceFile: string): Promise<string> {
+  const res = await compileAlone(project, referenceFile, REFERENCE_MODULE, 300_000);
+  if (res.code !== 0) {
+    fs.rmSync(res.dir, { recursive: true, force: true });
+    throw new CouldNotCheckError(
+      `The reference file ${referenceFile} does not compile with this project's packages, so the proof was not compared with it:\n${res.output.slice(0, 1200)}`,
+    );
+  }
+  return res.dir;
 }
 
 /**
  * Term-by-term definitional equality check comparing a proved theorem's type with a
- * reference theorem's type (reference file, Mathlib constant, formal-conjectures file).
+ * reference theorem's type (a compiled reference file, or a constant such as a Mathlib theorem).
+ * Throws CouldNotCheckError when the comparison could not be made.
  */
 export async function compareTypesInLean(options: {
-  projectDir: string;
+  project: LeanProject;
   solutionModule: string;
   solutionTheorem: string;
-  referenceModule?: string;
+  /** Folder returned by compileReference; leave out when the reference is a constant */
+  referenceDir?: string;
+  /** Folder of the proof file, when it was compiled on its own */
+  proofDir?: string;
   referenceTheorem: string;
   referenceSourceLabel: string;
 }): Promise<ReferenceComparisonResult> {
+  let parsed: {
+    matched: boolean;
+    proofFiles: string[];
+    differingDefinitions: string[];
+    provedType: string;
+    referenceType: string;
+    provedExplicit: string;
+    referenceExplicit: string;
+  };
   try {
-    const { json } = await runInspectorProgram(options.projectDir, {
-      mode: 'compare',
-      targets: [options.solutionModule, ...(options.referenceModule ? [options.referenceModule] : [])],
-      trustedRoots: [],
-      maxLocalDefs: 0,
-      allowedAxioms: [],
-      solutionTheorem: options.solutionTheorem,
-      referenceTheorem: options.referenceTheorem,
-    });
-    const parsed = json as {
-      matched: boolean;
-      provedType: string;
-      referenceType: string;
-      provedExplicit: string;
-      referenceExplicit: string;
-    };
-    const diffSummary = parsed.matched
-      ? `Term-by-term Lean kernel check confirmed exact type equivalence with reference \`${options.referenceTheorem}\`.`
-      : [
-          `Reference statement (\`${options.referenceTheorem}\`) does NOT match the proved theorem (\`${options.solutionTheorem}\`):`,
-          `  Reference: ${parsed.referenceType}`,
-          `  Proved:    ${parsed.provedType}`,
-          ...(parsed.referenceExplicit !== parsed.provedExplicit
-            ? [
-                `  Reference (explicit kernel): ${parsed.referenceExplicit}`,
-                `  Proved (explicit kernel):    ${parsed.provedExplicit}`,
-              ]
-            : []),
-        ].join('\n');
-    return {
-      referenceSource: options.referenceSourceLabel,
-      referenceTheorem: options.referenceTheorem,
-      tool: 'lean-defeq',
-      matched: parsed.matched,
-      referenceType: parsed.referenceType,
-      provedType: parsed.provedType,
-      diffSummary,
-    };
+    const { json } = await runInspectorProgram(
+      options.project,
+      {
+        mode: 'compare',
+        targets: [options.solutionModule],
+        trustedRoots: options.project.trustedRoots,
+        maxLocalDefs: 0,
+        allowedAxioms: [],
+        solutionTheorem: options.solutionTheorem,
+        referenceTheorem: options.referenceTheorem,
+        referenceModule: options.referenceDir ? REFERENCE_MODULE : '',
+      },
+      [options.proofDir, options.referenceDir].filter((d) => d !== undefined),
+    );
+    parsed = json as typeof parsed;
   } catch (err) {
-    return {
-      referenceSource: options.referenceSourceLabel,
-      referenceTheorem: options.referenceTheorem,
-      tool: 'lean-defeq',
-      matched: false,
-      diffSummary: `Reference comparison failed:\n${err instanceof Error ? err.message.slice(0, 1200) : String(err)}`,
-    };
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new CouldNotCheckError(
+      /Reference theorem .* not found/.test(msg)
+        ? `The reference \`${options.referenceTheorem}\` is not a file, and no theorem of that name is available to this proof, so nothing was compared.`
+        : `The reference comparison could not run:\n${msg.slice(0, 1200)}`,
+    );
   }
+  const diffSummary = parsed.matched
+    ? `Lean found the proved statement equal to the reference \`${options.referenceTheorem}\`.` +
+      (parsed.proofFiles.length > 0
+        ? ` But the reference itself uses files that come with the proof or from an unofficial package (${parsed.proofFiles.join(', ')}), and those can change what it says.`
+        : '')
+    : [
+        `Reference statement (\`${options.referenceTheorem}\`) does NOT match the proved theorem (\`${options.solutionTheorem}\`):`,
+        `  Reference: ${parsed.referenceType}`,
+        `  Proved:    ${parsed.provedType}`,
+        ...(parsed.differingDefinitions.length > 0
+          ? [`  Defined differently (or missing) in the proof: ${parsed.differingDefinitions.join(', ')}`]
+          : []),
+        ...(parsed.referenceExplicit !== parsed.provedExplicit
+          ? [
+              `  Reference (explicit kernel): ${parsed.referenceExplicit}`,
+              `  Proved (explicit kernel):    ${parsed.provedExplicit}`,
+            ]
+          : []),
+      ].join('\n');
+  return {
+    referenceSource: options.referenceSourceLabel,
+    referenceTheorem: options.referenceTheorem,
+    tool: 'lean-defeq',
+    matched: parsed.matched,
+    referenceType: parsed.referenceType,
+    provedType: parsed.provedType,
+    proofFilesUsed: parsed.proofFiles,
+    diffSummary,
+  };
 }

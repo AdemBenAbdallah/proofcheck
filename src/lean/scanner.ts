@@ -398,7 +398,7 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
  */
 export function collectProjectLeanFiles(rootDir: string): string[] {
   const results: string[] = [];
-  const skipDirs = new Set(['.lake', 'node_modules', '.git', 'build', 'dist']);
+  const skipDirs = new Set(['.lake', 'node_modules', '.git']);
 
   function walk(dir: string) {
     let entries: fs.Dirent[];

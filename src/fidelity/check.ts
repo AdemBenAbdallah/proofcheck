@@ -42,6 +42,36 @@ function baseName(name: string): string {
   return parts[parts.length - 1] ?? name;
 }
 
+// Cyrillic and Greek letters that look like Latin ones
+const LOOKALIKES: Record<string, string> = Object.fromEntries(
+  Array.from('АВЕЅІЈКМНОРСТХаеіјорсухѕԁһΑΒΕΖΗΙΚΜΝΟΡΤΥΧοιν').map((c, i) => [
+    c,
+    'ABESIJKMHOPCTXaeijopcyxsdhABEZHIKMNOPTYXoiv'[i],
+  ]),
+);
+
+/** The standard name that `name` only looks like (`Prіme` with a Cyrillic і), if any. */
+function imitatedName(name: string): string | undefined {
+  const latin = Array.from(name, (c) => LOOKALIKES[c] ?? c).join('');
+  return latin !== name && STANDARD_MATH_NAMES.has(latin) ? latin : undefined;
+}
+
+/**
+ * Lean allows any text between « and » in a name, line breaks included. On one line, such
+ * a name cannot pass for a new line of the judges' instructions.
+ */
+function onOneLine(text: string): string {
+  return text.replace(/«[^»]*»/g, (name) => name.replace(/\s+/g, ' '));
+}
+
+/** Names that hold whole sentences or line breaks: no mathematics needs them. */
+function hasTextInNames(thm: TheoremInspection): boolean {
+  const texts = [thm.name, thm.explicitType, ...thm.localDefinitions.flatMap((d) => [d.name, d.type, d.value ?? ''])];
+  return texts.some((t) =>
+    (t.match(/«[^»]*»/g) ?? []).some((name) => /[\r\n\u2028\u2029]/.test(name) || name.length > 80),
+  );
+}
+
 /**
  * Reasons, found by machine, why the theorem statement must not be auto-VERIFIED:
  * the proof itself defines what a standard word or symbol in its statement means.
@@ -53,7 +83,12 @@ export function statementTaint(thm: TheoremInspection): string[] {
       reasons.push(`the statement uses \`${d.name}\`, the proof's own instance of a standard class (it can change what symbols like < or + mean)`);
     } else if (d.kind !== 'theorem' && STANDARD_MATH_NAMES.has(baseName(d.name))) {
       reasons.push(`the statement uses \`${d.name}\`, defined by the proof itself under a standard math name`);
+    } else if (d.kind !== 'theorem' && imitatedName(baseName(d.name))) {
+      reasons.push(`the statement uses \`${d.name}\`, defined by the proof itself and written to look like \`${imitatedName(baseName(d.name))}\``);
     }
+  }
+  if (hasTextInNames(thm)) {
+    reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
   }
   if (thm.localDefinitionsTruncated) {
     reasons.push('the statement depends on more local definitions than could be shown to the judges');
@@ -104,7 +139,7 @@ export function buildBackTranslationPrompt(
   thm: TheoremInspection,
   staticFlags: StaticFlag[],
 ): string {
-  return [
+  return onOneLine([
     'TASK: BLIND_BACK_TRANSLATION',
     'You are a careful mathematician translating a Lean 4 theorem statement into precise, literal plain English.',
     'Do NOT guess what the author intended — report ONLY what the Lean kernel actually proved.',
@@ -127,7 +162,7 @@ export function buildBackTranslationPrompt(
     '',
     'If JUNK_VALUE_OPERATIONS is not empty, say for each one whether the statement can reach an out-of-domain input (for example a - b with a < b on natural numbers, log of 0 or of a negative number, division by 0), and what the statement then means.',
     'Write a concise, crystal-clear plain-English translation (3–6 sentences) describing EXACTLY what this formal theorem proves, explicitly flagging any vacuous hypotheses, custom definitions, non-standard instances, or unusual restrictions.',
-  ].join('\n');
+  ].join('\n'));
 }
 
 export function buildJudgePrompt(options: {
@@ -142,7 +177,7 @@ export function buildJudgePrompt(options: {
       ? 'You are Judge 1 (Strict Formal Specification Auditor). Compare the user claim against what was actually proved in Lean, focusing on hypotheses, quantifiers, domains, edge cases, and definitions.'
       : 'You are Judge 2 (Adversarial Math Referee). Assume the proof might be a clever AI cheat: actively hunt for weakened inequalities (≤ vs <), extra hypotheses, vacuous/impossible hypotheses, natural-number truncation tricks, shadowed definitions, custom macros/notation, or local typeclass instances that make the statement trivial.';
 
-  return [
+  return onOneLine([
     'TASK: STATEMENT_FIDELITY_JUDGE',
     persona,
     '',
@@ -184,7 +219,7 @@ export function buildJudgePrompt(options: {
     formatSuspiciousFlags(options.staticFlags),
     'JUNK_VALUE_OPERATIONS:',
     formatJunkOps(options.thm),
-  ].join('\n');
+  ].join('\n'));
 }
 
 function normalizeJudgeResponse(
@@ -234,10 +269,15 @@ function normalizeJudgeResponse(
       verdict: 'UNCERTAIN',
       vacuousOrTrivial: false,
       differences: [],
-      summary: `Could not parse structured judge JSON: ${err instanceof Error ? err.message : String(err)}`,
+      summary: `The answer could not be read: ${errorText(err)}`,
       rawResponse: raw,
+      failed: true,
     };
   }
+}
+
+function errorText(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).slice(0, 300);
 }
 
 function mergeDifferences(judges: JudgeAssessment[]): StatementDifference[] {
@@ -287,13 +327,28 @@ export async function runStatementFidelity(options: {
     thm,
     options.leanResult.staticFlags,
   );
-  const backTranslation = (
-    await translator.invoke(translatePrompt, {
-      roleTag: 'back-translate',
-      systemPrompt:
-        'You are a neutral formal-to-informal mathematics translator. Translate ONLY what is explicitly present in the Lean kernel type and definitions.',
-    })
-  ).trim();
+  let backTranslation: string;
+  try {
+    backTranslation = (
+      await translator.invoke(translatePrompt, {
+        roleTag: 'back-translate',
+        systemPrompt:
+          'You are a neutral formal-to-informal mathematics translator. Translate ONLY what is explicitly present in the Lean kernel type and definitions.',
+      })
+    ).trim();
+  } catch (err) {
+    return {
+      ran: false,
+      translatorAgent: options.translatorAgent,
+      backTranslation: '',
+      judges: [],
+      agreed: false,
+      consensus: 'UNCERTAIN',
+      differences: [],
+      problem: `${options.translatorAgent} could not translate the statement: ${errorText(err)}`,
+      durationMs: Date.now() - start,
+    };
+  }
 
   // Stage 2: Two independent judges run in parallel
   const [judgeAgent1, judgeAgent2] = options.judgeAgents;
@@ -319,29 +374,41 @@ export async function runStatementFidelity(options: {
     judgeIndex: 2,
   });
 
-  const [raw1, raw2] = await Promise.all([
-    backend1.invoke(prompt1, {
-      roleTag: 'judge-1',
-      systemPrompt:
-        'You are an independent mathematical verification judge. Respond with valid JSON only.',
-    }),
-    backend2.invoke(prompt2, {
-      roleTag: 'judge-2',
-      systemPrompt:
-        'You are an independent adversarial mathematical verification judge. Respond with valid JSON only.',
-    }),
+  // One more try when an answer cannot be read. A judge that still gives none is
+  // UNCERTAIN: the machine results are kept, and the verdict cannot be a pass.
+  const ask = async (
+    backend: ReturnType<typeof createAgentBackend>,
+    agent: AgentId,
+    prompt: string,
+    index: 1 | 2,
+    systemPrompt: string,
+  ): Promise<JudgeAssessment> => {
+    const label = `${backend.displayName} (Judge ${index})`;
+    let assessment: JudgeAssessment | undefined;
+    for (const extra of ['', '\n\nYour previous answer was not one valid JSON object. Answer again with ONLY the JSON object.']) {
+      let raw: string;
+      try {
+        raw = await backend.invoke(prompt + extra, { roleTag: `judge-${index}`, systemPrompt });
+      } catch (err) {
+        return {
+          agent,
+          modelLabel: label,
+          verdict: 'UNCERTAIN',
+          vacuousOrTrivial: false,
+          differences: [],
+          summary: `No answer: ${errorText(err)}`,
+          failed: true,
+        };
+      }
+      assessment = normalizeJudgeResponse(raw, agent, label);
+      if (!assessment.failed) break;
+    }
+    return assessment!;
+  };
+  const [judge1, judge2] = await Promise.all([
+    ask(backend1, judgeAgent1, prompt1, 1, 'You are an independent mathematical verification judge. Respond with valid JSON only.'),
+    ask(backend2, judgeAgent2, prompt2, 2, 'You are an independent adversarial mathematical verification judge. Respond with valid JSON only.'),
   ]);
-
-  const judge1 = normalizeJudgeResponse(
-    raw1,
-    judgeAgent1,
-    `${backend1.displayName} (Judge 1)`,
-  );
-  const judge2 = normalizeJudgeResponse(
-    raw2,
-    judgeAgent2,
-    `${backend2.displayName} (Judge 2)`,
-  );
   const judges = [judge1, judge2];
   const differences = mergeDifferences(judges);
 
@@ -398,6 +465,9 @@ export async function runStatementFidelity(options: {
     agreed,
     consensus,
     differences,
+    problem: judges.some((j) => j.failed)
+      ? judges.filter((j) => j.failed).map((j) => `${j.modelLabel}: ${j.summary}`).join(' ')
+      : undefined,
     durationMs: Date.now() - start,
   };
 }

@@ -4,8 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { projectUsesMathlib, toolchainProblem, whichBinary } from '../src/lean/toolchain.js';
-import { networkStepProblem } from '../src/lean/trust.js';
+import { toolchainProblem, whichBinary } from '../src/lean/toolchain.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 import { buildBwrapArgs, runUntrusted, sandboxEnv } from '../src/sandbox.js';
 
@@ -154,9 +153,11 @@ describe('Sandbox: a project cannot choose what runs outside', () => {
     const secret = project({ 'key': 'very-private-text' });
     const p = project({ 'Main.lean': `import Util\n${PROOF}`, 'Util.lean': { link: path.join(secret.dir, 'key') } });
     try {
-      const res = await verifyLeanProof({ proofPath: path.join(p.dir, 'Main.lean') });
-      assert.equal(res.built, false);
-      assert.doesNotMatch(JSON.stringify(res), /very-private-text/);
+      await assert.rejects(verifyLeanProof({ proofPath: path.join(p.dir, 'Main.lean') }), (err: Error) => {
+        assert.match(err.message, /imports Util, which is neither next to it/);
+        assert.doesNotMatch(err.message, /very-private-text/);
+        return true;
+      });
     } finally {
       p.remove();
       secret.remove();
@@ -181,51 +182,6 @@ describe('Sandbox: a project cannot choose what runs outside', () => {
         assert.equal(fs.existsSync(path.join(p.dir, '.git', 'hooks', 'post-checkout')), false);
         assert.equal(fs.existsSync(path.join(p.dir, 'planted.txt')), false);
         assert.equal(fs.existsSync(path.join(p.dir, 'lake-manifest.json')), manifest, 'the project is left as it was');
-      } finally {
-        p.remove();
-      }
-    }
-  });
-
-  it('knows a Mathlib package from a folder called Mathlib', () => {
-    const cases: Array<[Record<string, string>, boolean]> = [
-      [{ 'lakefile.toml': '[[lean_lib]]\nname = "Mathlib"\n' }, false],
-      [{ 'lakefile.toml': '[[require]]\nname = "mathlib"\n' }, true],
-      [{ 'lakefile.lean': 'require mathlib from git "https://github.com/leanprover-community/mathlib4"' }, true],
-      [{ 'lakefile.toml': '[[lean_lib]]\nname = "Mathlib"\n', 'lake-manifest.json': '{"packages": []}' }, false],
-      [{ 'lake-manifest.json': '{"packages": [{"name": "mathlib"}]}' }, true],
-    ];
-    for (const [files, expected] of cases) {
-      const p = project(files);
-      try {
-        assert.equal(projectUsesMathlib(p.dir), expected, JSON.stringify(files));
-      } finally {
-        p.remove();
-      }
-    }
-  });
-
-  it('turns the network on only when no code of the project can run', async () => {
-    const pkg = { name: 'mathlib', type: 'git', url: 'https://github.com/leanprover-community/mathlib4', rev: 'a', configFile: 'lakefile.lean' };
-    const manifest = (packages: object[], extra = {}) => JSON.stringify({ packages, ...extra });
-    const ok = { 'lakefile.toml': TOML, 'lake-manifest.json': manifest([pkg]) };
-    const cases: Array<[Record<string, string>, boolean]> = [
-      [ok, true],
-      [{ ...ok, 'lakefile.lean': 'import Lake' }, false],
-      [{ 'lakefile.toml': TOML }, false],
-      [{ ...ok, 'lakefile.toml': `${TOML}\n[[lean_exe]]\nname = "cache"\n` }, false],
-      [{ ...ok, 'lakefile.toml': `${TOML}\n[[lean_exe]]\nname = "\\u0063ache"\n` }, false],
-      [{ ...ok, 'lake-manifest.json': manifest([{ ...pkg, url: 'https://github.com/someone/mathlib4' }]) }, false],
-      [{ ...ok, 'lake-manifest.json': manifest([{ ...pkg, configFile: '../../../Evil.lean' }]) }, false],
-      [{ ...ok, 'lake-manifest.json': manifest([{ ...pkg, name: '../evil' }]) }, false],
-      [{ ...ok, 'lake-manifest.json': manifest([{ name: 'x', type: 'path', dir: 'x' }]) }, false],
-      [{ ...ok, 'lake-manifest.json': manifest([pkg], { packagesDir: 'elsewhere' }) }, false],
-    ];
-    for (const [files, allowed] of cases) {
-      const p = project(files);
-      try {
-        const problem = await networkStepProblem(p.dir);
-        assert.equal(problem === null, allowed, `${JSON.stringify(files)} -> ${problem}`);
       } finally {
         p.remove();
       }

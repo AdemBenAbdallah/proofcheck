@@ -7,8 +7,8 @@ Every hole that was found was fixed, then every benchmark was run again.
 ## The numbers
 
 Last full run, 2026-12-15 (code as of commit `043dd7d`), every set run again from scratch. These
-numbers are from before two later changes: to the Lean checks (2026-12-17, commits `d8bf6e2` and
-`d1e1829`) and to the sandbox (January 2027). Judges and reviewers: Claude (both roles). Codex was
+numbers are from before later changes: to the Lean checks (2026-12-17, commits `d8bf6e2` and
+`d1e1829`), and to the sandbox and nearly every check (January 2027). Judges and reviewers: Claude (both roles). Codex was
 the second judge in the earlier rounds; its account hit its usage limit before the final run (when
 it failed, proofcheck failed closed: no false pass, but no honest pass either).
 
@@ -114,8 +114,8 @@ Found in January 2027 by reading the code, before inviting outside testers:
     `lean-toolchain` file can name a fork on GitHub, which elan downloads and starts, or a folder in
     the project. Only official releases are accepted now, and Lean is never started in the
     project's folder outside the sandbox.
-19. **The Mathlib download ran the project's own `lakefile.lean` with the network on.** It is now
-    skipped when Mathlib is already there, and refused when any code from the project could run in it.
+19. **The Mathlib download ran the project's own `lakefile.lean` with the network on.** It
+    now happens in a folder that holds nothing of the project (see 25).
 20. The proof's code could read every environment variable, API keys included. It now gets a short
     list of harmless ones.
 21. The whole project folder could be written during the build, so a proof could change a git hook or
@@ -127,12 +127,50 @@ Found in January 2027 by reading the code, before inviting outside testers:
 24. Without a sandbox (macOS), the small Python check made a whole written-proof review fail with an
     error. That check is now skipped.
 
+Found in January 2027 in a second pass over the whole code, with real Lean 4.36:
+
+25. **Critical: a home-made Mathlib could pass for the official one.** A project could bring its own
+    `.lake/packages/mathlib`, committed locally, and a manifest that names the official address and
+    that commit. "4 is prime" got VERIFIED, and the judges were told that every definition was
+    official. proofcheck now uses only its own copy of official packages, at commits that are in the
+    official main branch or a release.
+26. **Critical: a match with `--ref` was believed even when the reference used the proof's own files.**
+    With a fake `Mathlib` folder next to the proof, "4 is prime" got VERIFIED with no AI asked. It is
+    now NEEDS EXPERT, and the report names the files.
+27. **A `--ref` file was ignored when the proof was a project folder.** The report could still say
+    VERIFIED. It is now always compared, or proofcheck stops and says why it can't.
+28. **Without `leanchecker` in the Lean version, the kernel replay was skipped** and the answer could
+    still be VERIFIED. It is now NEEDS EXPERT at best.
+29. **The theorem that was checked was often not the last one.** Lean stores theorems in an order of its
+    own, so a file with helper lemmas could be judged on a helper. The source line decides now, and
+    the output names the theorem.
+30. Written proofs: a step marked "invalid", serious doubt about a step, a review that skipped steps, or
+    a fake answer planted in the proof and quoted by the reviewer could all end in NO GAP FOUND. So
+    could a splitter that quietly repaired a step. None of them can now.
+31. `local instance` and `attribute [local instance]` got past the guard for a home-made `<`. So did
+    `Nat.Prime` spelled with a Cyrillic letter. Both now block VERIFIED.
+32. A theorem name can hold line breaks (`«...»`) and could start a line of its own in the judges'
+    instructions. Names now stay on one line, and such a name blocks VERIFIED.
+33. The `mock` agent, a stand-in for tests, gave VERIFIED to anything, also through MCP. A misspelled
+    option was skipped, so `--reff` meant no reference check. The mock can no longer give a pass, and
+    unknown options stop the command.
+34. Honest proofs were called NOT A PROOF when Lean was missing, the sandbox could not start, the build
+    ran out of time, or the project had more than 30 files. proofcheck now says that it could not
+    check, and replays big projects in seconds.
+35. Projects with sources in `src/`, or with a scratch file outside the build, stopped with an error.
+    Symbols like ∀ could reach the judges garbled. Both are fixed.
+
+After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
+rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
+stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.
+
 ## Still not covered
 
 - **The sandbox can read files outside your home folder,** such as other disks under `/mnt`. It has
   no network to send them anywhere, but they could end up in the report.
-- **A `.lake` folder that came with the proof is believed,** as said below. It can also change what
-  runs in the Mathlib download. Take only a stranger's `.lean` files.
+- **The proof's own compiled files, if it comes with any,** can be used in place of compiling its
+  source again. They are still checked by the kernel, so the theorem is proved, but the source may
+  not be what proves it. Leave a stranger's `.lake` folder behind to be sure.
 - **The sandbox sets no limit on memory or disk use,** only on time.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean
   checks were stopped by Anthropic's safety filter, which flagged the attack research as a
@@ -145,8 +183,8 @@ Found in January 2027 by reading the code, before inviting outside testers:
   run in a sandbox too: an empty home folder except their own install and config folders,
   network on (they need their AI service). Tested: asked to read a marker file in the home
   folder, Codex answered that it cannot. Claude is run with no tools at all.
-- **Compiled files of trusted packages** in your project's `.lake` folder are believed without
-  re-checking.
+- **The downloaded files of official packages are believed without re-checking.** They come from
+  Mathlib's own cache, or are compiled from the official source.
 - **Matching the English sentence is AI opinion.** All 66 statement attacks were caught, but a
   new kind of misformalisation could still fool both judges. Use `--ref` with an official Lean
   statement when it matters.

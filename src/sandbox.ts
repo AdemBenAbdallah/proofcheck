@@ -157,6 +157,8 @@ export interface UntrustedRunOptions {
   network?: boolean;
   /** Folders inside a writable folder that must stay read-only (mounted last). */
   readOnlyInside?: string[];
+  /** Folders to show at another place, read-only (mounted last). */
+  mounts?: Array<{ from: string; to: string }>;
 }
 
 export function buildBwrapArgs(
@@ -205,6 +207,7 @@ export function buildBwrapArgs(
   for (const r of options.readOnlyInside ?? []) {
     if (fs.existsSync(r)) b.push('--ro-bind', r, r);
   }
+  for (const m of options.mounts ?? []) b.push('--ro-bind', m.from, m.to);
   if (options.cwd) b.push('--chdir', options.cwd);
   b.push('--', cmd, ...args);
   return b;

@@ -181,30 +181,6 @@ export function readPinnedToolchain(projectDir: string): string | null {
   return null;
 }
 
-/** True if the project gets Mathlib as a package (a folder of its own called `Mathlib` does not count). */
-export function projectUsesMathlib(projectDir: string): boolean {
-  const manifest = path.join(projectDir, 'lake-manifest.json');
-  if (fs.existsSync(manifest)) {
-    try {
-      const m = JSON.parse(fs.readFileSync(manifest, 'utf8')) as {
-        name?: string;
-        packages?: Array<{ name?: string }>;
-      };
-      return m.name === 'mathlib' || (m.packages ?? []).some((p) => p.name === 'mathlib');
-    } catch {
-      // fall through to the lakefile
-    }
-  }
-  for (const name of ['lakefile.lean', 'lakefile.toml']) {
-    const full = path.join(projectDir, name);
-    if (fs.existsSync(full)) {
-      const content = fs.readFileSync(full, 'utf8');
-      if (/\brequire\b/.test(content) && /\bmathlib\b/i.test(content)) return true;
-    }
-  }
-  return false;
-}
-
 export interface CommandResult {
   code: number;
   stdout: string;
@@ -298,48 +274,6 @@ export function runProcess(
   });
 }
 
-export async function ensureMathlibCache(
-  projectDir: string,
-  onProgress?: (stage: string, detail: string) => void,
-): Promise<{ attempted: boolean; ok: boolean; output: string }> {
-  if (!projectUsesMathlib(projectDir)) {
-    return { attempted: false, ok: true, output: '' };
-  }
-  if (fs.existsSync(path.join(projectDir, '.lake', 'packages', 'mathlib', '.lake', 'build', 'lib', 'lean', 'Mathlib.olean'))) {
-    return { attempted: false, ok: true, output: 'Mathlib is already built' };
-  }
-  const lakePath = whichBinary('lake');
-  if (!lakePath) {
-    return { attempted: false, ok: false, output: 'lake not found on PATH' };
-  }
-  // This is the only step with the network on, so none of the project's own code may run in it
-  const { networkStepProblem } = await import('./trust.js');
-  const problem = await networkStepProblem(projectDir);
-  if (problem) {
-    const { isSandboxDisabled, UnsafeProjectError } = await import('../sandbox.js');
-    if (!isSandboxDisabled()) {
-      throw new UnsafeProjectError(
-        `This project still needs Mathlib's ready-made files, but proofcheck won't give it the network: ${problem}. ` +
-          'If you trust the project, run `lake exe cache get` in it yourself and try again. ' +
-          "If you don't, copy only its .lean files into a project of your own.",
-      );
-    }
-  }
-  onProgress?.('lean-cache', 'Fetching cached Mathlib build via `lake exe cache get`...');
-  const { runUntrusted } = await import('../sandbox.js');
-  const res = await runUntrusted(lakePath, ['exe', 'cache', 'get'], {
-    cwd: projectDir,
-    network: true,
-    writable: [projectDir, path.join(os.homedir(), '.cache', 'mathlib')],
-    timeoutMs: 300_000,
-  });
-  return {
-    attempted: true,
-    ok: res.code === 0,
-    output: (res.stdout + '\n' + res.stderr).trim(),
-  };
-}
-
 export function formatGuidedLeanSetup(status: ToolchainStatus): string {
   const lines: string[] = [];
   lines.push('Lean 4 Toolchain Setup Guide');
@@ -375,7 +309,7 @@ export function formatGuidedLeanSetup(status: ToolchainStatus): string {
   }
   lines.push('');
   lines.push('Mathlib Projects:');
-  lines.push('  When checking a Mathlib project, proofcheck automatically runs `lake exe cache get`');
-  lines.push('  to download prebuilt Mathlib .olean caches instead of compiling from scratch.');
+  lines.push('  proofcheck downloads its own copy of the Mathlib files a proof imports, already compiled,');
+  lines.push('  once per Mathlib version. It is kept in ~/.cache/proofcheck/packages.');
   return lines.join('\n');
 }

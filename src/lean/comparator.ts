@@ -11,25 +11,35 @@ import {
   getSafeTmpDir,
   whichBinary,
 } from './toolchain.js';
+import type { LeanProject } from './inspector.js';
 import { runUntrusted } from '../sandbox.js';
+
+/** `Foo.Bar-Baz` -> `Foo.«Bar-Baz»`: how Lean writes a module whose file name is not an identifier. */
+export function leanModuleName(mod: string): string {
+  return mod
+    .replace(/[«»]/g, '')
+    .split('.')
+    .map((p) => (/^[\p{L}_][\p{L}\p{N}_'!?]*$/u.test(p) ? p : `«${p}»`))
+    .join('.');
+}
+
+const REPLAY_BATCH = 40;
 
 /**
  * Re-check compiled Lean modules using Lean's own `leanchecker` (formerly `lean4checker`),
- * replaying `.olean` declarations into a fresh Lean kernel.
+ * replaying their declarations into the Lean kernel, one batch of modules per call.
+ * `ran: false` means the replay could not be done, which is not the proof's fault.
  */
 export async function runLeanChecker(
-  projectDir: string,
+  project: LeanProject,
   moduleNames: string[],
-  options: { fresh?: boolean } = {},
+  extraModuleDirs: string[] = [],
 ): Promise<KernelReplayResult> {
-  const status = detectToolchain(projectDir);
-  if (!status.leancheckerPath) {
-    return {
-      tool: 'none',
-      ran: false,
-      passed: false,
-      output: 'leanchecker / lean4checker binary not found in active Lean toolchain',
-    };
+  const notRun = (output: string): KernelReplayResult => ({ tool: 'none', ran: false, passed: false, output });
+  const status = detectToolchain(project.dir);
+  const checker = whichBinary('leanchecker') ?? status.leancheckerPath;
+  if (!status.leancheckerPath || !checker) {
+    return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed.');
   }
 
   // Call leanchecker directly with our own search path (no `lake env`, which would
@@ -37,35 +47,32 @@ export async function runLeanChecker(
   const { leanPathFor, toolchainEnvFor } = await import('./inspector.js');
   const env = {
     ...getLeanEnv(),
-    ...toolchainEnvFor(projectDir),
-    LEAN_PATH: leanPathFor(projectDir),
+    ...toolchainEnvFor(project.dir),
+    LEAN_PATH: leanPathFor(project, extraModuleDirs),
   };
 
   const outputs: string[] = [];
-  for (const mod of moduleNames) {
-    const args = options.fresh ? ['--fresh', mod] : [mod];
-    const res = await runUntrusted(
-      whichBinary('leanchecker') ?? status.leancheckerPath,
-      args,
-      {
-        cwd: projectDir,
-        env,
-        timeoutMs: 900_000,
-        readable: [projectDir],
-      },
-    );
+  for (let i = 0; i < moduleNames.length; i += REPLAY_BATCH) {
+    const batch = moduleNames.slice(i, i + REPLAY_BATCH);
+    const res = await runUntrusted(checker, batch.map(leanModuleName), {
+      cwd: project.dir,
+      env,
+      timeoutMs: 1_800_000,
+      readable: [project.dir, ...project.official.values(), ...extraModuleDirs],
+    });
     const combined = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
-    if (combined) outputs.push(`[${mod}] ${combined}`);
-    if (res.code !== 0) {
-      return {
-        tool: 'leanchecker',
-        ran: true,
-        passed: false,
-        output:
-          outputs.join('\n') ||
-          `leanchecker${options.fresh ? ' --fresh' : ''} rejected module ${mod} (exit ${res.code})`,
-      };
+    if (combined) outputs.push(combined);
+    if (res.code === 0) continue;
+    if (res.timedOut) return notRun(`leanchecker did not finish in 30 minutes (${batch.length} modules).`);
+    if (/does not have the binary/.test(combined)) {
+      return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed.');
     }
+    return {
+      tool: 'leanchecker',
+      ran: true,
+      passed: false,
+      output: outputs.join('\n') || `leanchecker rejected one of: ${batch.join(', ')} (exit ${res.code})`,
+    };
   }
 
   return {
@@ -73,8 +80,7 @@ export async function runLeanChecker(
     ran: true,
     passed: true,
     output:
-      outputs.join('\n') ||
-      `leanchecker${options.fresh ? ' --fresh' : ''} replayed ${moduleNames.join(', ')} cleanly into the Lean kernel.`,
+      outputs.join('\n') || `leanchecker replayed ${moduleNames.join(', ')} cleanly into the Lean kernel.`,
   };
 }
 
