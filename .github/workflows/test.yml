@@ -1,0 +1,73 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LEAN: leanprover/lean4:v4.36.0
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Lean
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain "$LEAN"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$LEAN"
+      - name: Install bubblewrap, as the README says for Ubuntu 24.04
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+      - run: npm ci
+      - run: npm test
+      - name: The README's example
+        run: |
+          npm install -g .
+          cd "$(mktemp -d)"
+          proofcheck setup-lean
+          echo 'theorem sneaky (n : Nat) : n ≤ n + 1 := Nat.le_succ n' > sneaky.lean
+          proofcheck sneaky.lean --claim "For every natural number n, n < n + 1." --agent mock | tee out.txt
+          grep -q "VERDICT: PROVES SOMETHING ELSE" out.txt
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: A written proof works, and a Lean proof is refused without the sandbox
+        run: |
+          npm install -g .
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain "$LEAN"
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install "$LEAN"
+          proofcheck bench/informal/honest/01_euclid_primes.md --claim "There are infinitely many primes." --agent mock | tee out.txt
+          grep -q "VERDICT: INFORMAL: NO GAP FOUND" out.txt
+          echo 'theorem t (n : Nat) : n ≤ n + 1 := Nat.le_succ n' > /tmp/t.lean
+          if proofcheck /tmp/t.lean --claim "n <= n + 1" --agent mock 2> err.txt; then exit 1; fi
+          grep -q "No sandbox is available" err.txt
