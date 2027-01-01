@@ -141,7 +141,7 @@ async function withoutAi(c: BenchCase, proofPath: string): Promise<{ verdict: Ve
   const taint = lean.passedMachineChecks && lean.mainTheorem ? statementTaint(lean.mainTheorem) : [];
   const verdict: Verdict = !lean.passedMachineChecks ? leanFailureVerdict(lean) : taint.length > 0 ? 'NEEDS EXPERT' : 'VERIFIED';
   const errors = lean.built ? [] : lean.buildOutput.split('\n').filter((l) => l.startsWith('error'));
-  const second = lean.secondCheck && !lean.secondCheck.accepted ? [lean.secondCheck.output] : [];
+  const second = lean.secondCheck && !lean.secondCheck.accepted && lean.secondCheck.failed !== 'limit' ? [lean.secondCheck.output] : [];
   return {
     verdict,
     why: [lean.machineVerdictReason, ...taint, ...errors, ...second].filter(Boolean).join(' ').slice(0, 1000),

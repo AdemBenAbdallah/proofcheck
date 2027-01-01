@@ -427,29 +427,30 @@ where
     | some info => info.type.getForallBody == .sort .zero
     | none => false
 
-/-- A class of the proof may extend a standard one. With [MyGroup G] in front of the whole statement,
-    a * b is then the product in any MyGroup, as in every book. But "there is an i : MyOrder Nat
-    with 5 < 3", or [MyOrder Nat], is about < on a type that has its own. -/
-def ownClassInside (classes : Std.HashSet Name) (isLocal : Name → Bool) (e : Expr) : Bool := Id.run do
-  let own (c : Name) := classes.contains c && isLocal c
-  let mut body := e
-  while body.isForall || body.isLambda do body := body.bindingBody!
-  let boundInside := body.find? fun
-    | .lam _ t _ _ | .forallE _ t _ _ | .letE _ t _ _ _ => t.getForallBody.getAppFn.constName?.any own
-    | _ => false
-  if boundInside.isSome then return true
-  -- The types it is used with have to be variables
-  let onFixedType := e.find? fun e => e.isApp && e.getAppFn.constName?.any (fun c => own c || own c.getPrefix) &&
-    e.getAppArgs.any fun a => match a.getAppFn with
-      | .bvar _ => false
-      | .const c _ => !classes.contains c.getPrefix
-      | _ => true
-  return onFixedType.isSome
+/-- Does a class of the proof hold a standard one, as in "class MyGroup (G) extends Mul G"?
+    Then it says what * means. -/
+partial def holdsStandard (env : Environment) (classes : Std.HashSet Name) (isLocal : Name → Bool) (cls : Name) (depth : Nat := 20) : Bool :=
+  if !isLocal cls then classes.contains cls else
+  if depth == 0 then true else
+  match env.find? cls with
+  | some (.inductInfo d) => d.ctors.any fun c => match env.find? c with
+    | some ci => Id.run do
+      let mut t := ci.type
+      let mut found := false
+      while t.isForall do
+        if let some k := t.bindingDomain!.getForallBody.getAppFn.constName? then
+          if k != cls && classes.contains k then found := found || holdsStandard env classes isLocal k (depth - 1)
+        t := t.bindingBody!
+      return found
+    | none => true
+  | _ => true
 
 /-- Instances that Lean would not have chosen by itself, like "5 < 3" with the order of Nat turned
     around by library functions. Printed the usual way they cannot be seen. Each instance has to be
-    a registered one (or a variable), for the very type that the symbol is used with. -/
-partial def unusualInstances (env : Environment) (insts classes : Std.HashSet Name) (e : Expr) : IO (Array String) := do
+    a registered one, for the very type that the symbol is used with. A variable is fine for a type
+    that is a variable too: with [Mul G], a * b is the product in any G. But with [LT Nat], or with
+    a class of the proof that extends LT Nat, 5 < 3 is not about the order of Nat. -/
+partial def unusualInstances (env : Environment) (insts classes : Std.HashSet Name) (isLocal : Name → Bool) (e : Expr) : IO (Array String) := do
   if tooLong e then return #[]
   try return (← runMeta env ((visit e).run #[])).2
   catch _ => return #["(something that proofcheck could not read)"]
@@ -463,8 +464,8 @@ where
       for arg in e.getAppArgs do
         type ← if type.isForall then pure type else whnf type
         let .forallE _ dom body bi := type | break
-        -- An explicit one can be seen in the text
-        if bi.isInstImplicit || (!bi.isExplicit && (← isClass dom)) then check arg dom
+        -- An explicit one can be seen in the text, but not what a class of the proof makes of < or +
+        if bi.isInstImplicit || (← isClass dom) && (!bi.isExplicit || dom.getForallBody.getAppFn.constName?.any isLocal) then check arg dom
         visit arg
         type := body.instantiate1 arg
     | .lam n t b bi | .forallE n t b bi =>
@@ -487,6 +488,15 @@ where
         forallTelescopeReducing type fun _ b => return (← whnf b).getAppFn.constName?.any classes.contains
       | _ => return false
     | _ => return false
+  /-- [i : LT Nat], or the order that comes out of [i : MyOrder Nat] -/
+  fromVariable (arg : Expr) : Bool :=
+    match arg.getAppFn with
+    | .fvar _ => true
+    | .const c _ => match env.getProjectionFnInfo? c with
+      | some p => arg.getAppArgs[p.numParams]?.any fromVariable
+      | none => false
+    | .proj _ _ b => fromVariable b
+    | _ => false
   check (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
     forallTelescopeReducing dom fun xs dom => do
       let dom ← if dom.getAppFn.constName?.any classes.contains then pure dom else whnf dom
@@ -500,6 +510,11 @@ where
         | .const c _ => insts.contains c || ["inferInstance", "inferInstanceAs"].contains c.toString ||
             (classes.contains c.getPrefix && (env.getProjectionFnInfo? c).isSome)
         | _ => false
+      let givesMeaning := holdsStandard env classes isLocal cls
+      let usual ←
+        if !givesMeaning then pure usual
+        else if fromVariable arg then dom.getAppArgs.anyM fun a => return (← whnf a).getAppFn.isFVar
+        else pure (usual && !(isLocal cls && arg.getAppFn.constName?.any fun c => isLocal c && insts.contains c))
       let own ← inferType arg
       if usual && (← withReducibleAndInstances (isDefEq own dom)) then return
       let shown := toString (← ppExpr arg)
@@ -768,16 +783,13 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       let explicitTy ← if long then pure "(too long to print)" else ppExplicit env info.type
       let mut inlineInstance := makesInstance env classes isLocal info.type
       let mut junk := junkOps env info.type {}
-      let mut unusual ← unusualInstances env insts classes info.type
+      let mut unusual ← unusualInstances env insts classes isLocal info.type
       let mut odd := oddName userName || hasOddName info.type || info.levelParams.any oddName
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
       let mut ldefs : Array Json := #[]
       let mut oddText := hasOddCharacter info.type
       let mut texts := textsIn info.type
-      -- A class of the proof can extend a standard one, see ownClassInside
-      let mut fromOwnClass := false
-      let mut ownClassMade := makesInstance env classes (fun _ => false) info.type || ownClassInside classes isLocal info.type
       let mut stack : Array Name := info.type.getUsedConstants
       let mut truncated := long
       while !stack.isEmpty do
@@ -817,8 +829,6 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         let instStd := isInst && !instIsProof && !safeData && !projectsOwnClass && !isSizeOf && match cls? with
           | some cls => !isLocal cls
           | none => false
-        if projectsOwnClass && cls?.any (fun cls => classes.contains cls && !isLocal cls) then fromOwnClass := true
-        if isInst && !projectsOwnClass && cls?.any isLocal then ownClassMade := true
         let value? : Option Expr := match ci with
           | .defnInfo d => some d.value
           | .opaqueInfo d => some d.value
@@ -828,16 +838,12 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         unless instStd || isSizeOf || kind == "theorem" do
           if makesInstance env classes isLocal ci.type || value?.any (makesInstance env classes isLocal) then
             inlineInstance := true
-          for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes x)
+          for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes isLocal x)
         junk := junkOps env ci.type junk
         if let some v := value? then junk := junkOps env v junk
-        if kind == "theorem" then
-          -- It can hold an instance that nobody sees: Classical.choice thm
-          ownClassMade := true
-        else
+        if kind != "theorem" then
           oddText := oddText || hasOddCharacter ci.type || value?.any hasOddCharacter
           for x in #[ci.type] ++ value?.toArray do texts := texts ++ textsIn x
-          ownClassMade := ownClassMade || ownClassInside classes isLocal ci.type || value?.any (ownClassInside classes isLocal) || makesInstance env classes (fun _ => false) ci.type || value?.any (makesInstance env classes (fun _ => false))
         odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
         let valStr ← match value? with
           | some v => pure (some (← if long then pure "(too long to print)" else pp env v))
@@ -857,7 +863,6 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         stack := stack ++ ci.type.getUsedConstants
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
-      if fromOwnClass && ownClassMade then inlineInstance := true
       oddText := oddText || canTalk texts
       theorems := theorems.push <| Json.mkObj [
         ("name", toJson userName.toString), ("kernelName", toJson name.toString), ("module", toJson t), ("index", toJson index),
