@@ -47,6 +47,10 @@ jobs:
           echo 'theorem sneaky (n : Nat) : n ≤ n + 1 := Nat.le_succ n' > sneaky.lean
           proofcheck sneaky.lean --claim "For every natural number n, n < n + 1." --agent mock | tee out.txt
           grep -q "VERDICT: PROVES SOMETHING ELSE" out.txt
+      - name: The command still works after an update
+        run: |
+          npm install
+          proofcheck --version
 
   macos:
     runs-on: macos-latest
