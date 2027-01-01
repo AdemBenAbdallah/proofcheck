@@ -242,6 +242,10 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
         'theorem t {G : Type} [MyGroup G] (x : G) (p : G × G) : MyGroup.inv (sq x) * sq x = MyGroup.one ∧ MyGroup.inv p.1 * p.1 = MyGroup.one := ⟨MyGroup.inv_mul _, MyGroup.inv_mul _⟩\n',
       `${group}def both {G : Type} [MyGroup G] (v : Fin 2 → G) : G := v ⟨0, by omega⟩ * v ⟨1, by omega⟩\n` +
         'theorem t {G : Type} [MyGroup G] (v : Fin 2 → G) : both v = v 0 * v 1 := rfl\n',
+      'class PreAdd (C : Type) where\n  Hom : C → C → Type\n  [add : ∀ X Y, Add (Hom X Y)]\n  comm : ∀ {X Y} (f g : Hom X Y), f + g = g + f\nattribute [instance] PreAdd.add\n' +
+        'theorem t {C : Type} [PreAdd C] {X Y : C} (f g : PreAdd.Hom X Y) : f + g = g + f := PreAdd.comm f g\n',
+      'class Graph (V : Type) where\n  adj : V → V → Prop\n  dec : ∀ a b, Decidable (adj a b)\ntheorem t [Graph (Fin 3)] (a b : Fin 3) (h : Graph.adj a b) : Graph.adj a b := h\n',
+      'theorem t {ι : Type} (i : ι) : i = i := rfl\n',
       'class A (α : Type) extends Mul α\nclass B (α : Type) extends A α\ndef Square {α : Type} [A α] (a : α) : Prop := ∃ b, b * b = a\n' +
         'theorem t {α : Type} [B α] (a : α) : Square (a * a) := ⟨a, rfl⟩\n',
     ]) {
@@ -263,6 +267,9 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
       'class FakeAdd extends Add Nat where\n  ok : ∀ a b : Nat, add a b = Nat.succ (Nat.add a b)\ntheorem t [FakeAdd] : 2 + 2 = 5 := FakeAdd.ok 2 2\n',
       `class Tagged (α : Type) extends LT Nat where\n  ${flipped}\n${aux}theorem t (α : Type) [i : Tagged α] : 5 < 3 := (i.flip 5 3).2 aux\n`,
       `${aux}class Ordered (α : Type) extends LT α\ntheorem t (p : Prop) (h : let β := Nat; (∃ i : Ordered β, @LT.lt β i.toLT (5 : Nat) (3 : Nat)) → p) : p := h ⟨{ lt := fun a b => Nat.lt b a }, aux⟩\n`,
+      `${aux}class Box (T : Type) where\n  b : T\ninstance mine : Box (LT Nat) := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Box.b 5 3 := aux\n`,
+      `${aux}class Hidden (α : Type) where\n  b : let _k := 0; LT α\ninstance mine : Hidden Nat := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Hidden.b 5 3 := aux\n`,
+      'theorem t : ∃ γ : Type, ∃ i : HAdd Nat Nat γ, ∃ x : γ, @HAdd.hAdd Nat Nat γ i 2 2 = x := ⟨Nat, inferInstance, 4, rfl⟩\n',
       'theorem t : ∃ i : LT Nat, @LT.lt Nat i 5 3 := ⟨⟨fun _ _ => True⟩, trivial⟩\n',
       'inductive T where\n  | a\n  | b (t : T)\nabbrev Foo (_ : Type) := SizeOf Nat\ninstance T.x : Foo T := ⟨fun _ => 0⟩\ntheorem t : @sizeOf Nat T.x 5 = 0 := rfl\n',
       `${made}instance mine : MyMagma Nat := { mul := fun _ _ => 0, add := fun _ _ => 0 }\ntheorem t : @HMul.hMul Nat Nat Nat (@instHMul Nat mine.toMul) 2 2 = 0 := rfl\n`,

@@ -290,7 +290,10 @@ A reviewer then read these changes and stopped the merge: the first version of p
 the proof on a type such as `Nat` give `<` its own meaning again. A second reviewer found more of these,
 and some were older: `∀ [FakeAdd], 2 + 2 = 5`, with `class FakeAdd extends Add Nat`, and
 `∃ i : LT Nat, 5 < 3` had no warning. Now there is one rule for all of them: an order, a sum or a
-product that is a variable is fine for a type that is a variable too, and nowhere else.
+product that is a variable is fine only for a type that is a variable too. A third reviewer found two
+rarer ways around the first version of that rule, and honest classes that it warned about. Those are
+fixed as well. This is a list of known tricks and not a guarantee: the AI judges still see every
+definition that the proof makes.
 
 The program that reads the compiled proof is now compiled once per Lean version, not for every check.
 That takes 2 to 3 seconds off each one. No check was left out for it.
@@ -301,6 +304,12 @@ rejected only for that reason. We replaced the six files with the ones from the 
 `fc4f59e5`, and made the same changes in the 11 cheats. The theorems and the definitions they use are
 the same, letter for letter. We did not go back to the older Mathlib, because its Lean version has no
 nanoda. `bench/mathlib-base` now says which Mathlib the sets need, and the benchmark refuses another.
+
+On January 1, 2027, GitHub ran all Lean sets on these changes, with only the checks done by computer:
+
+- **Honest proofs:** all 93 passed every check. nanoda accepted 92, and could not compute the number in
+  the one of point 75.
+- **Fake proofs:** all 181 were rejected, and the 8 planted instances and names were all noticed.
 
 The full benchmark with real AI judges has not been run yet on these changes.
 

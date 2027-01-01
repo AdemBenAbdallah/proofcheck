@@ -61,8 +61,8 @@ function imitatedName(name: string): string | undefined {
 function lookalikeNames(text: string): [string, string] | undefined {
   const seen = new Map<string, string>();
   for (const name of new Set(text.match(/[\p{L}_][\p{L}\p{N}_'!?]*/gu) ?? [])) {
-    // ν next to v is ordinary mathematics
-    const latin = Array.from(name, (c) => (c === 'ν' ? c : (LOOKALIKES[c] ?? c))).join('');
+    // ν next to v, or i : ι, is ordinary mathematics
+    const latin = Array.from(name, (c) => (c === 'ν' || c === 'ι' ? c : (LOOKALIKES[c] ?? c))).join('');
     const other = seen.get(latin);
     if (other !== undefined) return [other, name];
     seen.set(latin, name);
