@@ -7,7 +7,7 @@ import type {
   TheoremInspection,
 } from '../types.js';
 import { runLakeComparator, runLeanChecker } from './comparator.js';
-import { runUntrusted } from '../sandbox.js';
+import { runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import { compareTypesInLean, inspectLeanModules } from './inspector.js';
 import { computeTrustedRoots } from './trust.js';
 import { collectProjectLeanFiles, scanLeanSource } from './scanner.js';
@@ -17,7 +17,7 @@ import {
   getLeanEnv,
   getSafeTmpDir,
   readPinnedToolchain,
-  runProcess,
+  toolchainProblem,
 } from './toolchain.js';
 
 export interface LeanVerifyOptions {
@@ -48,6 +48,7 @@ function collectSiblingSrcDirs(projectDir: string): string[] {
         resolved !== path.resolve(projectDir) &&
         resolved !== parentDir &&
         resolved.startsWith(parentDir + path.sep) &&
+        staysInside(parentDir, resolved) &&
         !resolved.startsWith(path.resolve(projectDir) + path.sep) &&
         fs.existsSync(resolved) &&
         fs.statSync(resolved).isDirectory() &&
@@ -58,6 +59,30 @@ function collectSiblingSrcDirs(projectDir: string): string[] {
     }
   }
   return out;
+}
+
+/** False if `p` is a link that leads out of `root`, for example to a private folder. */
+function staysInside(root: string, p: string): boolean {
+  try {
+    return fs.realpathSync(p).startsWith(fs.realpathSync(root) + path.sep);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refuse a project that could run or read something outside the sandbox. These are
+ * mounted into the sandbox or read outside it, so a link to a private file would leak it.
+ */
+function refuseUnsafeProject(projectDir: string): void {
+  const problem = toolchainProblem(projectDir);
+  if (problem) throw new UnsafeProjectError(`proofcheck won't run this proof: ${problem}.`);
+  for (const name of ['.lake', 'lake-manifest.json']) {
+    const p = path.join(projectDir, name);
+    if (fs.lstatSync(p, { throwIfNoEntry: false }) && !staysInside(projectDir, p)) {
+      throw new UnsafeProjectError(`proofcheck won't run this proof: ${p} is a link that leads out of the project.`);
+    }
+  }
 }
 
 function isLeanProjectDir(p: string): boolean {
@@ -164,7 +189,7 @@ function prepareStandaloneWorkspace(
     visited.add(mod);
     const relPath = mod.split('.').join(path.sep) + '.lean';
     const candidate = path.join(srcDir, relPath);
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile() && staysInside(srcDir, candidate)) {
       const content = fs.readFileSync(candidate, 'utf8');
       const dest = path.join(workDir, relPath);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -221,6 +246,9 @@ export async function verifyLeanProof(
   const start = Date.now();
   const absPath = path.resolve(options.proofPath);
   const isDir = fs.existsSync(absPath) && fs.statSync(absPath).isDirectory();
+  refuseUnsafeProject(isDir ? absPath : path.dirname(absPath));
+  const enclosingProject = isDir ? null : findEnclosingLeanProject(absPath);
+  if (enclosingProject) refuseUnsafeProject(enclosingProject);
   const status = detectToolchain(isDir ? absPath : path.dirname(absPath));
 
   if (!status.leanPath || !status.lakePath) {
@@ -270,7 +298,7 @@ export async function verifyLeanProof(
     );
     primaryFile = mainCandidate ?? filesToScan[filesToScan.length - 1];
   } else {
-    const enclosing = !isDir ? findEnclosingLeanProject(absPath) : null;
+    const enclosing = enclosingProject;
     if (enclosing && !options.referencePath) {
       projectDir = enclosing;
       pinnedToolchain =
@@ -350,17 +378,34 @@ export async function verifyLeanProof(
     options.onProgress?.('lean-build', `Building with pinned toolchain (${pinnedToolchain})...`);
     const buildArgs =
       cleanupDir !== null ? ['build', ...targetModules] : ['build'];
+    // In your own copy of a project, the proof may only write build results. It must not
+    // change files that run later outside the sandbox, such as git hooks or editor settings.
+    const lakeDir = path.join(projectDir, '.lake');
+    const packagesDir = path.join(lakeDir, 'packages');
+    const packageGitDirs = fs.existsSync(packagesDir)
+      ? fs.readdirSync(packagesDir).map((p) => path.join(packagesDir, p, '.git')).filter((p) => staysInside(projectDir, p))
+      : [];
+    // Lake wants to create a missing manifest, but may not write in the project: lend it an
+    // empty one. A project that needs packages could not get them here anyway (no network).
+    const manifestPath = path.join(projectDir, 'lake-manifest.json');
+    const lendManifest = cleanupDir === null && !fs.existsSync(manifestPath);
+    if (lendManifest) {
+      fs.writeFileSync(manifestPath, JSON.stringify({ version: 7, packagesDir: '.lake/packages', packages: [] }), 'utf8');
+    }
     const buildRes = await runUntrusted(status.lakePath, buildArgs, {
       cwd: projectDir,
-      readable: siblingSrcDirs,
-      writable: [projectDir],
+      readable: cleanupDir !== null ? [] : [projectDir, ...siblingSrcDirs],
+      writable: [cleanupDir !== null ? projectDir : lakeDir],
       readOnlyInside: [
         ...trustedPkgMounts,
+        ...packageGitDirs,
         path.join(projectDir, 'lake-manifest.json'),
         path.join(projectDir, 'lean-toolchain'),
       ],
       env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
       timeoutMs: 300_000,
+    }).finally(() => {
+      if (lendManifest) fs.rmSync(manifestPath, { force: true });
     });
     const buildOutput = [buildRes.stdout, buildRes.stderr]
       .filter(Boolean)

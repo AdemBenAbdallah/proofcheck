@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProofKind } from '../types.js';
 import { runProcess, whichBinary } from '../lean/toolchain.js';
+import { runUntrusted, sandboxStatus } from '../sandbox.js';
 import { downloadPublicInputUrl, isHttpUrl } from './url-fetch.js';
 
 export interface LoadedProofInput {
@@ -35,9 +36,12 @@ async function extractPdfText(pdfPath: string): Promise<string> {
   }
   const pdftotext = whichBinary('pdftotext');
   if (pdftotext) {
-    const res = await runProcess(pdftotext, ['-layout', pdfPath, '-'], {
-      timeoutMs: 30_000,
-    });
+    // A PDF from a stranger can attack the program that reads it, so sandbox that when we can
+    const args = ['-layout', pdfPath, '-'];
+    const res =
+      sandboxStatus().kind === 'bwrap'
+        ? await runUntrusted(pdftotext, args, { timeoutMs: 30_000, readable: [pdfPath] })
+        : await runProcess(pdftotext, args, { timeoutMs: 30_000 });
     if (res.code === 0 && res.stdout.trim().length > 0) {
       return res.stdout.trim();
     }

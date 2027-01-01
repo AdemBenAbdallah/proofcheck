@@ -94,8 +94,36 @@ Round 2 (four red-team sessions):
     not count; a long proof was cut at 24,000 characters. All three now end in NEEDS EXPERT,
     never a pass.
 
+Found in January 2027 by reading the code, before inviting outside testers:
+
+17. **Critical: the sandbox blocked files and the network, but not programs already running on the
+    computer.** A proof could still connect to their sockets under `/run` (the session D-Bus,
+    Docker), and some of them start anything you ask them to. Shown with bubblewrap 0.9: a program
+    outside the sandbox wrote a file for the sandboxed code. `/run` is now empty inside the sandbox.
+18. **Critical: a project could choose which `lean` program runs, outside the sandbox.** Its
+    `lean-toolchain` file can name a fork on GitHub, which elan downloads and starts, or a folder in
+    the project. Only official releases are accepted now, and Lean is never started in the
+    project's folder outside the sandbox.
+19. **The Mathlib download ran the project's own `lakefile.lean` with the network on.** It is now
+    skipped when Mathlib is already there, and refused when any code from the project could run in it.
+20. The proof's code could read every environment variable, API keys included. It now gets a short
+    list of harmless ones.
+21. The whole project folder could be written during the build, so a proof could change a git hook or
+    an editor setting that runs later. Now only `.lake` can be written.
+22. Links inside a project (`.lake`, `lean-toolchain`, a source folder, an imported file) could pull
+    private files into the sandbox or the report. Links that lead out of the project are refused.
+23. The AI judges were started in your current folder, so a proof's own `.claude` settings or
+    `CLAUDE.md` could reach them. They now start in an empty folder. PDFs are read in the sandbox too.
+24. Without a sandbox (macOS), the small Python check made a whole written-proof review fail with an
+    error. That check is now skipped.
+
 ## Still not covered
 
+- **The sandbox can read files outside your home folder,** such as other disks under `/mnt`. It has
+  no network to send them anywhere, but they could end up in the report.
+- **A `.lake` folder that came with the proof is believed,** as said below. It can also change what
+  runs in the Mathlib download. Take only a stranger's `.lean` files.
+- **The sandbox sets no limit on memory or disk use,** only on time.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean
   checks were stopped by Anthropic's safety filter, which flagged the attack research as a
   cyber-security task. The sets above are what was completed. More attack rounds need either a

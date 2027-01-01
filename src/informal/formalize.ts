@@ -8,7 +8,7 @@ import type {
 } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
-import { runUntrusted } from '../sandbox.js';
+import { runUntrusted, sandboxStatus } from '../sandbox.js';
 import { scanLeanSource } from '../lean/scanner.js';
 import {
   detectToolchain,
@@ -35,6 +35,13 @@ export async function tryFormalizeWeakestStep(options: {
     return {
       attempted: false,
       notes: 'Skipped weakest-step Lean formalization: Lean 4 is not installed.',
+    };
+  }
+
+  if (sandboxStatus().kind === 'none') {
+    return {
+      attempted: false,
+      notes: 'Skipped weakest-step Lean formalization: no sandbox is available to run Lean in.',
     };
   }
 

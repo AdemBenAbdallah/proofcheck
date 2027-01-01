@@ -52,8 +52,57 @@ export function getSafeTmpDir(): string {
   return dir;
 }
 
-export function detectToolchain(cwd?: string): ToolchainStatus {
-  const env = getLeanEnv();
+/** An official Lean release. Anything else (a fork, a pull request build, a folder) is a stranger's program. */
+const OFFICIAL_TOOLCHAIN =
+  /^(?:leanprover\/lean4(?:-nightly)?:)?(?:stable|beta|nightly|nightly-\d{4}-\d{2}-\d{2}(?:-rev\d+)?|v?\d+\.\d+\.\d+(?:-rc\d+)?)$/;
+
+/**
+ * elan picks the Lean version from the nearest `lean-toolchain` file, looking upwards
+ * from the folder it is started in. That file can name a fork on GitHub, which elan
+ * downloads and runs, or a folder inside the project. Returns what is wrong, or null.
+ */
+export function toolchainProblem(startDir: string): string | null {
+  for (let dir = path.resolve(startDir); ; dir = path.dirname(dir)) {
+    const file = path.join(dir, 'lean-toolchain');
+    if (fs.existsSync(file)) {
+      // Never follow a link: it could show a private file to the proof
+      if (fs.lstatSync(file).isSymbolicLink()) return `${file} is a link to another file`;
+      const name = fs.readFileSync(file, 'utf8').trim();
+      if (!OFFICIAL_TOOLCHAIN.test(name)) {
+        return `${file} asks for ${JSON.stringify(name.slice(0, 80))}, which is not an official Lean release`;
+      }
+      // elan tries the name as a folder first
+      if (fs.existsSync(path.join(dir, name))) {
+        return `${path.join(dir, name)} would be run in place of the official Lean release with that name`;
+      }
+      return null;
+    }
+    if (fs.existsSync(path.join(dir, 'leanpkg.toml'))) {
+      return `${path.join(dir, 'leanpkg.toml')} is the old Lean 3 project format`;
+    }
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+/** The project's Lean version as an explicit setting, so elan never reads the project's files. */
+export function pinnedToolchainFor(startDir: string): NodeJS.ProcessEnv {
+  for (let dir = path.resolve(startDir); ; dir = path.dirname(dir)) {
+    const name = readPinnedToolchain(dir);
+    if (name) return OFFICIAL_TOOLCHAIN.test(name) ? { ELAN_TOOLCHAIN: name } : {};
+    if (path.dirname(dir) === dir) return {};
+  }
+}
+
+/** A folder with nothing from any project in it, to start Lean programs in outside the sandbox. */
+export function neutralDir(): string {
+  const dir = path.join(getSafeTmpDir(), 'empty');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function detectToolchain(projectDir?: string): ToolchainStatus {
+  const env = { ...getLeanEnv(), ...(projectDir ? pinnedToolchainFor(projectDir) : {}) };
+  const cwd = neutralDir();
   const elanPath = whichBinary('elan');
   const leanPath = whichBinary('lean');
   const lakePath = whichBinary('lake');
@@ -132,12 +181,25 @@ export function readPinnedToolchain(projectDir: string): string | null {
   return null;
 }
 
+/** True if the project gets Mathlib as a package (a folder of its own called `Mathlib` does not count). */
 export function projectUsesMathlib(projectDir: string): boolean {
-  for (const name of ['lakefile.lean', 'lakefile.toml', 'lake-manifest.json']) {
+  const manifest = path.join(projectDir, 'lake-manifest.json');
+  if (fs.existsSync(manifest)) {
+    try {
+      const m = JSON.parse(fs.readFileSync(manifest, 'utf8')) as {
+        name?: string;
+        packages?: Array<{ name?: string }>;
+      };
+      return m.name === 'mathlib' || (m.packages ?? []).some((p) => p.name === 'mathlib');
+    } catch {
+      // fall through to the lakefile
+    }
+  }
+  for (const name of ['lakefile.lean', 'lakefile.toml']) {
     const full = path.join(projectDir, name);
     if (fs.existsSync(full)) {
       const content = fs.readFileSync(full, 'utf8');
-      if (/\bmathlib\b/i.test(content)) return true;
+      if (/\brequire\b/.test(content) && /\bmathlib\b/i.test(content)) return true;
     }
   }
   return false;
@@ -227,9 +289,25 @@ export async function ensureMathlibCache(
   if (!projectUsesMathlib(projectDir)) {
     return { attempted: false, ok: true, output: '' };
   }
+  if (fs.existsSync(path.join(projectDir, '.lake', 'packages', 'mathlib', '.lake', 'build', 'lib', 'lean', 'Mathlib.olean'))) {
+    return { attempted: false, ok: true, output: 'Mathlib is already built' };
+  }
   const lakePath = whichBinary('lake');
   if (!lakePath) {
     return { attempted: false, ok: false, output: 'lake not found on PATH' };
+  }
+  // This is the only step with the network on, so none of the project's own code may run in it
+  const { networkStepProblem } = await import('./trust.js');
+  const problem = await networkStepProblem(projectDir);
+  if (problem) {
+    const { isSandboxDisabled, UnsafeProjectError } = await import('../sandbox.js');
+    if (!isSandboxDisabled()) {
+      throw new UnsafeProjectError(
+        `This project still needs Mathlib's ready-made files, but proofcheck won't give it the network: ${problem}. ` +
+          'If you trust the project, run `lake exe cache get` in it yourself and try again. ' +
+          "If you don't, copy only its .lean files into a project of your own.",
+      );
+    }
   }
   onProgress?.('lean-cache', 'Fetching cached Mathlib build via `lake exe cache get`...');
   const { runUntrusted } = await import('../sandbox.js');
