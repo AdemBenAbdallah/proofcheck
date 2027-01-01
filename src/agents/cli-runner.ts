@@ -19,7 +19,8 @@ async function runClaude(
   const bin = whichBinary('claude');
   if (!bin) throw new Error('`claude` CLI not found on PATH.');
 
-  const args = ['-p', '--no-session-persistence', '--tools', ''];
+  // No tools at all: --tools covers the built-in ones, the other flag those of MCP servers
+  const args = ['-p', '--no-session-persistence', '--strict-mcp-config', '--tools', ''];
   if (options.systemPrompt) {
     args.push('--append-system-prompt', options.systemPrompt);
   }

@@ -1,4 +1,22 @@
 import type { ProofCheckReport, Verdict } from '../types.js';
+import { oneLine, plain } from './clean.js';
+
+/** Text from outside on one line, so that it cannot start a heading, HTML or a picture. */
+function text(s: string | undefined): string {
+  return oneLine(s ?? '').replace(/</g, '&lt;').replace(/!\[/g, '!\\[');
+}
+
+/** The same as `code`. */
+function code(s: string | undefined): string {
+  return `\`${oneLine(s ?? '').replace(/`/g, "'")}\``;
+}
+
+/** A block of code, with a fence that its content cannot close. */
+function block(s: string, language: string): string[] {
+  const inner = plain(s);
+  const fence = '`'.repeat(Math.max(3, ...Array.from(inner.matchAll(/`+/g), (m) => m[0].length + 1)));
+  return [`${fence}${language}`, inner, fence];
+}
 
 export function verdictMeaningPlainEnglish(verdict: Verdict): string {
   if (verdict === 'VERIFIED') {
@@ -25,12 +43,12 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
   lines.push(`# proofcheck Report — ${report.verdict}`);
   lines.push('');
   lines.push(`> **Verdict:** \`${report.verdict}\``);
-  lines.push(`> **Summary:** ${report.verdictExplanation}`);
+  lines.push(`> **Summary:** ${text(report.verdictExplanation)}`);
   lines.push('');
-  lines.push(`- **Claim:** ${report.claim || '(none provided)'}`);
-  lines.push(`- **Proof source:** \`${report.proofSource}\` (${report.proofKind})`);
+  lines.push(`- **Claim:** ${text(report.claim) || '(none provided)'}`);
+  lines.push(`- **Proof source:** ${code(report.proofSource)} (${report.proofKind})`);
   if (report.referenceSource) {
-    lines.push(`- **Reference statement:** \`${report.referenceSource}\``);
+    lines.push(`- **Reference statement:** ${code(report.referenceSource)}`);
   }
   lines.push(`- **Agents used:** ${report.agentsUsed.length > 0 ? report.agentsUsed.join(', ') : 'none (machine checks only)'}`);
   lines.push(`- **Checked at:** ${report.timestamp} (${(report.durationMs / 1000).toFixed(2)}s)`);
@@ -48,7 +66,7 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     lines.push('- *(None for this proof)*');
   } else {
     for (const item of report.trustBoundary.checkedByMachine) {
-      lines.push(`- [MACHINE] ${item}`);
+      lines.push(`- [MACHINE] ${text(item)}`);
     }
   }
   lines.push('');
@@ -57,14 +75,14 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     lines.push('- *(None — verdict was decided entirely by machine checks)*');
   } else {
     for (const item of report.trustBoundary.aiOpinionOnly) {
-      lines.push(`- [AI OPINION] ${item}`);
+      lines.push(`- [AI OPINION] ${text(item)}`);
     }
   }
   if (report.trustBoundary.notChecked.length > 0) {
     lines.push('');
     lines.push('### Not Checked / Limitations');
     for (const item of report.trustBoundary.notChecked) {
-      lines.push(`- ${item}`);
+      lines.push(`- ${text(item)}`);
     }
   }
   lines.push('');
@@ -75,14 +93,14 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     lines.push('- No additional evidence items recorded.');
   } else {
     for (const ev of report.evidence) {
-      const loc = ev.file ? ` (\`${ev.file}${ev.line ? `:${ev.line}` : ''}\`)` : '';
+      const loc = ev.file ? ` (${code(`${ev.file}${ev.line ? `:${ev.line}` : ''}`)})` : '';
       const tag = `[${ev.source.toUpperCase()} / ${ev.severity.toUpperCase()}]`;
-      lines.push(`- ${tag} **${ev.category}**${loc}: ${ev.message}`);
+      lines.push(`- ${tag} **${ev.category}**${loc}: ${text(ev.message)}`);
       if (ev.snippet) {
-        lines.push(`  - Code: \`${ev.snippet}\``);
+        lines.push(`  - Code: ${code(ev.snippet)}`);
       }
       if (ev.details) {
-        lines.push(`  - Details: ${ev.details.replace(/\n/g, ' | ')}`);
+        lines.push(`  - Details: ${text(ev.details.replace(/\n/g, ' | '))}`);
       }
     }
   }
@@ -106,31 +124,27 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     if (lean.mainTheorem) {
       const thm = lean.mainTheorem;
       lines.push(
-        `- **Main theorem:** \`${thm.name}\`${thm.file ? ` (${thm.file}${thm.line ? `:${thm.line}` : ''})` : ''}`,
+        `- **Main theorem:** ${code(thm.name)}${thm.file ? ` (${text(thm.file)}${thm.line ? `:${thm.line}` : ''})` : ''}`,
       );
       lines.push(
-        `- **Axioms used:** ${thm.axioms.length > 0 ? thm.axioms.map((a) => `\`${a}\``).join(', ') : '*(none)*'}`,
+        `- **Axioms used:** ${thm.axioms.length > 0 ? thm.axioms.map((a) => code(a)).join(', ') : '*(none)*'}`,
       );
       if (thm.disallowedAxioms.length > 0) {
         lines.push(
-          `- **Disallowed axioms:** ${thm.disallowedAxioms.map((a) => `\`${a}\``).join(', ')}`,
+          `- **Disallowed axioms:** ${thm.disallowedAxioms.map((a) => code(a)).join(', ')}`,
         );
       }
       lines.push('');
       lines.push('**Formal statement (pretty):**');
-      lines.push('```lean');
-      lines.push(`theorem ${thm.name} : ${thm.prettyType}`);
-      lines.push('```');
+      lines.push(...block(`theorem ${oneLine(thm.name)} : ${thm.prettyType}`, 'lean'));
       lines.push('**Desugared explicit kernel type (`pp.notation false`, `pp.explicit true`):**');
-      lines.push('```lean');
-      lines.push(thm.explicitType);
-      lines.push('```');
+      lines.push(...block(thm.explicitType, 'lean'));
       if (thm.localDefinitions.length > 0) {
         lines.push('');
         lines.push('**Local definitions referenced in the statement:**');
         for (const d of thm.localDefinitions) {
           lines.push(
-            `- \`${d.kind} ${d.name} : ${d.type}\`${d.value ? ` := \`${d.value}\`` : ''}`,
+            `- ${code(`${d.kind} ${d.name} : ${d.type}`)}${d.value ? ` := ${code(d.value)}` : ''}`,
           );
         }
       }
@@ -142,9 +156,7 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
           lean.referenceComparison.matched ? 'MATCHED' : 'MISMATCH'
         }`,
       );
-      lines.push('```text');
-      lines.push(lean.referenceComparison.diffSummary);
-      lines.push('```');
+      lines.push(...block(lean.referenceComparison.diffSummary, 'text'));
     }
     lines.push('');
   }
@@ -155,12 +167,12 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     lines.push('');
     lines.push(`### Blind Plain-English Back-Translation (via \`${f.translatorAgent}\`, claim hidden)`);
     lines.push('');
-    lines.push(f.backTranslation);
+    lines.push(text(f.backTranslation));
     lines.push('');
     lines.push('### Independent Judges');
     lines.push('');
     for (const j of f.judges) {
-      lines.push(`- **${j.modelLabel}:** \`${j.verdict}\` — ${j.summary}`);
+      lines.push(`- **${j.modelLabel}:** \`${j.verdict}\` — ${text(j.summary)}`);
     }
     if (f.differences.length > 0) {
       lines.push('');
@@ -169,7 +181,7 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
       lines.push('| Category | Claimed | Actually Proved | Explanation |');
       lines.push('|---|---|---|---|');
       for (const d of f.differences) {
-        const esc = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+        const esc = (s: string) => text(s).replace(/\|/g, '\\|');
         lines.push(
           `| ${esc(d.category)} | ${esc(d.claimed)} | ${esc(d.proved)} | ${esc(d.explanation)} |`,
         );
@@ -192,12 +204,12 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
         (a) => a.stepNumber === step.number && a.status !== 'ok',
       );
       const badge = stepAttacks.some((a) => a.status === 'gap') ? '⚠️ GAP FLAGGED' : '✓ No gap flagged';
-      lines.push(`#### Step ${step.number}: ${step.title} (${badge})`);
+      lines.push(`#### Step ${step.number}: ${text(step.title)} (${badge})`);
       lines.push('');
-      lines.push(`> ${step.text.replace(/\n/g, '\n> ')}`);
+      lines.push(`> ${plain(step.text).replace(/</g, '&lt;').replace(/!\[/g, '!\\[').replace(/\n/g, '\n> ')}`);
       lines.push('');
       for (const atk of stepAttacks) {
-        lines.push(`- **${atk.agent} (${atk.severity ?? 'issue'}):** ${atk.issue ?? ''}`);
+        lines.push(`- **${atk.agent} (${atk.severity ?? 'issue'}):** ${text(atk.issue)}`);
       }
       if (stepAttacks.length > 0) lines.push('');
     }
@@ -208,7 +220,7 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
       lines.push('| Citation | Exists? | Matches Usage? | Notes |');
       lines.push('|---|---|---|---|');
       for (const c of inf.citations) {
-        const esc = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+        const esc = (s: string) => text(s).replace(/\|/g, '\\|');
         lines.push(`| ${esc(c.citation)} | ${c.exists} | ${c.matchesClaim} | ${esc(c.notes)} |`);
       }
       lines.push('');
@@ -219,20 +231,18 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
       lines.push('');
       for (const cc of inf.computationalChecks) {
         lines.push(
-          `- **${cc.description}:** ${
+          `- **${text(cc.description)}:** ${
             cc.counterexampleFound
               ? 'COUNTEREXAMPLE FOUND'
               : !cc.ran
-                ? `Not run. ${cc.stderr}`
+                ? `Not run. ${text(cc.stderr)}`
                 : cc.passed
                   ? 'Small cases passed'
                   : 'Did not pass'
           }`,
         );
         if (cc.stdout) {
-          lines.push('  ```text');
-          lines.push(`  ${cc.stdout}`);
-          lines.push('  ```');
+          lines.push(...block(cc.stdout, 'text').flatMap((l) => l.split('\n')).map((l) => `  ${l}`));
         }
       }
       lines.push('');
@@ -241,11 +251,9 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
     if (inf.formalizationAttempt) {
       lines.push('### Weakest-Step Lean 4 Formalization Probe');
       lines.push('');
-      lines.push(`- ${inf.formalizationAttempt.notes}`);
+      lines.push(`- ${text(inf.formalizationAttempt.notes)}`);
       if (inf.formalizationAttempt.leanCode) {
-        lines.push('```lean');
-        lines.push(inf.formalizationAttempt.leanCode);
-        lines.push('```');
+        lines.push(...block(inf.formalizationAttempt.leanCode, 'lean'));
       }
       lines.push('');
     }

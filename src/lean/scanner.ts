@@ -105,7 +105,7 @@ function rawStringLength(chars: string[], i: number): number {
  * Strip Lean comments (`-- ...` and nested `/- ... -/`), character and string literals
  * while preserving exact line breaks and character positions so line numbers match 1:1.
  */
-export function stripLeanCommentsAndStrings(source: string): string {
+export function stripLeanCommentsAndStrings(source: string, keepStrings = false): string {
   const chars = Array.from(source);
   const out: string[] = [];
   let i = 0;
@@ -148,7 +148,7 @@ export function stripLeanCommentsAndStrings(source: string): string {
 
     if (inString) {
       if (ch === '\\' && i + 1 < chars.length) {
-        out.push(' ', next === '\n' ? '\n' : ' ');
+        out.push(...(keepStrings && next !== '\n' ? [ch, next] : [' ', next === '\n' ? '\n' : ' ']));
         i += 2;
         continue;
       }
@@ -158,7 +158,7 @@ export function stripLeanCommentsAndStrings(source: string): string {
         i++;
         continue;
       }
-      out.push(ch === '\n' ? '\n' : ' ');
+      out.push(ch === '\n' || keepStrings ? ch : ' ');
       i++;
       continue;
     }
@@ -201,6 +201,18 @@ export function stripLeanCommentsAndStrings(source: string): string {
   return out.join('');
 }
 
+/**
+ * A source line as the AI judges may see it: no comments, and no long text in quotes. Both
+ * are places to write to the judges. A notation needs only a short symbol.
+ */
+function codeForJudges(line: string): string {
+  return line
+    .replace(/"(?:[^"\\]|\\.)*"?/g, (text) => (text.length > 20 ? '"(long text)"' : text))
+    .replace(/«[^»]*»?/g, (name) => (name.length > 40 ? '«(long name)»' : name))
+    .trim()
+    .slice(0, 200);
+}
+
 export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
   // `«name»` is the same identifier as `name`; drop the quotes so `debug.«skipKernelTC»`
   // or `«sorry»`-style spellings cannot dodge the patterns below.
@@ -208,6 +220,7 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
   const rawLines = source.split(/\r?\n/);
   const cleanLines = cleaned.split(/\r?\n/);
   const flags: StaticFlag[] = [];
+  const withStrings = stripLeanCommentsAndStrings(source, true).split(/\r?\n/);
 
   for (let idx = 0; idx < cleanLines.length; idx++) {
     const lineNum = idx + 1;
@@ -390,6 +403,7 @@ export function scanLeanSource(source: string, filePath: string): StaticFlag[] {
     }
   }
 
+  for (const f of flags) f.code = codeForJudges(withStrings[f.line - 1] ?? '');
   return flags;
 }
 

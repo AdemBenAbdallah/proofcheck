@@ -1,6 +1,7 @@
 import { checkAgentChoice, selectAgents } from './agents/detect.js';
 import { runStatementFidelity } from './fidelity/check.js';
 import { verifyInformalProof } from './informal/verify.js';
+import { cleanDeep } from './report/clean.js';
 import { loadProofInput } from './input/loader.js';
 import { verifyLeanProof } from './lean/verify.js';
 import type {
@@ -156,7 +157,11 @@ export function normalizeClaim(claim: string): string {
   return c;
 }
 
-export async function verifyProof(
+export async function verifyProof(options: VerifyOptions): Promise<ProofCheckReport> {
+  return cleanDeep(await runVerification(options));
+}
+
+async function runVerification(
   rawOptions: VerifyOptions,
 ): Promise<ProofCheckReport> {
   const options = { ...rawOptions, claim: normalizeClaim(rawOptions.claim ?? '') };
@@ -421,6 +426,11 @@ export async function verifyProof(
       informal.summary = `Nothing really reviewed this proof: ${MOCK_NOTE}`;
     }
 
+    if (verdict === 'INFORMAL: NO GAP FOUND' && input.missing?.length) {
+      verdict = 'NEEDS EXPERT';
+      informal.summary = `The reviewers found no gap, but they did not see everything that a reader of this proof sees: ${input.missing.join('; ')}.`;
+    }
+
     for (const atk of informal.attacks) {
       if (atk.status === 'gap') {
         evidence.push({
@@ -484,6 +494,8 @@ export async function verifyProof(
       ],
       notChecked: [
         'Full formal machine verification in a proof assistant (an informal proof can NEVER earn the VERIFIED verdict)',
+        ...(input.notes ?? []),
+        ...(input.missing ?? []).map((m) => `Not seen by the reviewers: ${m}`),
       ],
     };
 

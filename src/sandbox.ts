@@ -43,7 +43,7 @@ export class SandboxUnavailableError extends Error {
 }
 
 /** What may be written to the empty home folder and the temporary folders, each. They live in memory. */
-const TEMP_MB = 2048;
+const TEMP_MB = Math.max(256, Math.min(2048, Math.floor(os.totalmem() / 1024 ** 2 / 16)));
 
 let sandboxDisabled = process.env.PROOFCHECK_NO_SANDBOX === '1';
 
@@ -109,6 +109,12 @@ function systemElsewhere(): string[] {
   ].filter((p) => !SYSTEM_FOLDERS.has(p.split('/')[1]));
 }
 
+/** Folders that are empty inside the sandbox, though they are part of every system. */
+const isHiddenThere = (p: string) => {
+  const top = p.split('/')[1];
+  return top === 'tmp' || top === 'run' || !SYSTEM_FOLDERS.has(top);
+};
+
 const isIn = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith('/') ? dir : dir + path.sep);
 
 let bwrapHasSize: boolean | undefined;
@@ -129,7 +135,7 @@ function programFolders(cmd: string, home: string, visible: string[]): { folders
   if (!resolved) return { folders, args };
   const real = realDir(resolved);
   for (const file of new Set([real, resolved])) {
-    const hidden = isIn(file, home) || !SYSTEM_FOLDERS.has(file.split('/')[1]);
+    const hidden = isIn(file, home) || isHiddenThere(file);
     if (!hidden || [...visible, ...folders].some((d) => isIn(file, d))) continue;
     const modules = file.indexOf('/node_modules/');
     const prefix = path.dirname(path.dirname(file));

@@ -41,6 +41,14 @@ describe('A proof cannot use up the computer', () => {
     });
   });
 
+  const python = whichBinary('python3');
+  it('is stopped when it takes too much shared memory', { skip: !(hasBwrap && python) && 'needs Python and bubblewrap' }, async () => {
+    const code = 'import mmap,time\nkeep=[]\nfor _ in range(60):\n  m=mmap.mmap(-1,20_000_000); m.write(b"x"*20_000_000); keep.append(m); time.sleep(.02)\ntime.sleep(5)';
+    await withSetting('PROOFCHECK_MAX_MEMORY_GB', '0.4', () =>
+      assert.rejects(runUntrusted(python!, ['-c', code], { timeoutMs: 40_000 }), /of memory/),
+    );
+  });
+
   it('is stopped when it fills the disk', needsBwrap, async () => {
     const dir = tmp();
     try {
@@ -57,7 +65,8 @@ describe('A proof cannot use up the computer', () => {
     const args = buildBwrapArgs('/usr/bin/true', [], {});
     for (const dir of ['/tmp', '/dev/shm', home]) {
       const i = args.lastIndexOf(dir);
-      assert.deepEqual(args.slice(i - 3, i), ['--size', String(2048 * 1024 * 1024), '--tmpfs'], dir);
+      assert.deepEqual([args[i - 3], args[i - 1]], ['--size', '--tmpfs'], dir);
+      assert.ok(Number(args[i - 2]) <= 2048 * 1024 * 1024);
     }
   });
 
@@ -106,6 +115,17 @@ describe('The sandbox shows only the system and the folders a check needs', () =
       const shown = args.filter((_, i) => /^--(ro-)?bind/.test(args[i - 1] ?? ''));
       assert.ok(shown.includes(file));
       for (const folder of [home, path.join(home, '.local'), dir]) assert.ok(!shown.includes(folder), folder);
+    }
+  });
+
+  it('finds a program in a temporary folder', needsBwrap, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prog-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'bin'));
+      fs.writeFileSync(path.join(dir, 'bin', 'hello'), '#!/bin/sh\necho hello\n', { mode: 0o755 });
+      assert.equal((await runUntrusted(path.join(dir, 'bin', 'hello'), [], { timeoutMs: 20_000 })).stdout.trim(), 'hello');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 

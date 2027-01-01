@@ -154,8 +154,47 @@ describe('Lake projects as people really lay them out', { concurrency: 4 }, () =
         },
         '.',
       ),
-      /only reads such packages inside the project or right next to it/,
+      /only reads such packages inside the project, or next to it in the same git repository/,
     );
+  });
+
+  it('shows a project a folder next to it only if both are in one git repository', async () => {
+    const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+    fs.mkdirSync(base, { recursive: true });
+    const root = fs.mkdtempSync(path.join(base, 'repo-'));
+    const write = (name: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), text);
+    };
+    try {
+      write('p/lean-toolchain', 'leanprover/lean4:v4.36.0\n');
+      write('p/lakefile.toml', lakefile('../formal'));
+      write('formal/Lib.lean', GOOD);
+      const proofPath = path.join(root, 'p');
+      await assert.rejects(verifyLeanProof({ proofPath }), /only shows it that folder when both are in the same git repository/);
+      fs.mkdirSync(path.join(root, '.git'));
+      const res = await verifyLeanProof({ proofPath });
+      assert.equal(res.passedMachineChecks, true, res.machineVerdictReason);
+      // A hidden folder is never part of a project, and a comment asks for nothing
+      write('.private/key.txt', 'x');
+      write('p/lakefile.toml', lakefile('../.private'));
+      await assert.rejects(verifyLeanProof({ proofPath }), /same git repository/);
+      write('p/lakefile.toml', `# srcDir = "../.private"\n${lakefile()}`);
+      write('p/Lib.lean', GOOD);
+      assert.equal((await verifyLeanProof({ proofPath })).passedMachineChecks, true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('checks single files with a public import, or named like a library', async () => {
+    const files = { 'T.lean': 'module\npublic import Helper\npublic theorem t : two = 2 := rfl\n', 'Helper.lean': 'module\n@[expose] public def two := 2\n' };
+    const { res } = await check(files, 'T.lean');
+    assert.equal(res.passedMachineChecks, true, `${res.machineVerdictReason}\n${res.buildOutput}`);
+    for (const name of ['Init.lean', 'Lean.lean']) {
+      const named = (await check({ [name]: GOOD }, name)).res;
+      assert.equal(named.passedMachineChecks, true, `${name}: ${named.buildOutput}`);
+    }
   });
 
   it('says so when the project builds into a folder of its own', async () => {
