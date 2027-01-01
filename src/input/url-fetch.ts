@@ -13,10 +13,17 @@ export function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
 }
 
+/** A file's page on GitHub is a web page; this is the address of the file itself. */
+export function rawFileUrl(url: string): string {
+  const m = url.trim().match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/([^?#]+)/i);
+  return m ? `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}` : url.trim();
+}
+
 export async function downloadPublicInputUrl(
-  rawUrl: string,
+  inputUrl: string,
   maxRedirects = 5,
 ): Promise<{ localPath: string; cleanupDir: string }> {
+  const rawUrl = rawFileUrl(inputUrl);
   const tmpRoot = getSafeTmpDir();
   const cleanupDir = fs.mkdtempSync(path.join(tmpRoot, 'url-input-'));
 
@@ -74,7 +81,15 @@ export async function downloadPublicInputUrl(
   try {
     const data = await fetchOnce(rawUrl, maxRedirects);
     const parsed = new URL(rawUrl);
-    const baseName = path.basename(parsed.pathname) || 'proof.txt';
+    let baseName = path.basename(parsed.pathname) || 'proof.txt';
+    const head = data.subarray(0, 1024).toString('latin1');
+    if (/^\s*(?:<!--[^]*?-->\s*)?<(?:!doctype\s+html|html)\b/i.test(head)) {
+      throw new Error(
+        `${rawUrl} is a web page, not a proof file. Use the address of the file itself (.lean, .tex, .md or .pdf), or download it first.`,
+      );
+    }
+    // arXiv's PDF addresses have no .pdf at the end
+    if (head.startsWith('%PDF-') && !/\.pdf$/i.test(baseName)) baseName += '.pdf';
     const ext = path.extname(baseName) || '.txt';
     const safeName = baseName.replace(/[^A-Za-z0-9._-]/g, '_') || `proof${ext}`;
     const localPath = path.join(cleanupDir, safeName);

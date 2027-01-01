@@ -212,6 +212,9 @@ export interface CommandResult {
   timedOut: boolean;
 }
 
+/** A program that prints more than this is stopped. */
+const MAX_OUTPUT_CHARS = 64 * 1024 * 1024;
+
 export function runProcess(
   cmd: string,
   args: string[],
@@ -248,12 +251,25 @@ export function runProcess(
           }, options.timeoutMs)
         : null;
 
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString();
+    // Decode as one stream: a character like ∀ can be split over two chunks
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    let tooMuch = false;
+    const stopIfTooMuch = () => {
+      if (tooMuch || stdout.length + stderr.length <= MAX_OUTPUT_CHARS) return;
+      tooMuch = true;
+      child.kill('SIGKILL');
+    };
+    child.stdout.on('data', (chunk: string) => {
+      if (!tooMuch) stdout += chunk;
+      stopIfTooMuch();
     });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
+    child.stderr.on('data', (chunk: string) => {
+      if (!tooMuch) stderr += chunk;
+      stopIfTooMuch();
     });
+    // A program may exit without reading its input; its exit code tells the rest
+    child.stdin.on('error', () => {});
 
     child.on('error', (err) => {
       if (timer) clearTimeout(timer);
@@ -270,7 +286,7 @@ export function runProcess(
       resolve({
         code: timedOut ? 124 : (code ?? 1),
         stdout,
-        stderr,
+        stderr: tooMuch ? `${stderr}\nStopped: it printed more than ${MAX_OUTPUT_CHARS / 1024 / 1024} MB.` : stderr,
         timedOut,
       });
     });
