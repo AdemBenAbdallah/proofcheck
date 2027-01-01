@@ -383,6 +383,7 @@ async function compileModules(
   const upToDate = await runUntrusted(lake, ['build', '--no-build', ...targets], {
     cwd: ws,
     env,
+    official: true,
     writable: [ws],
     timeoutMs: 600_000,
   });
@@ -395,6 +396,7 @@ async function compileModules(
       cwd: ws,
       env,
       network: true,
+      official: true,
       writable: [ws, path.join(os.homedir(), '.cache', 'mathlib')],
       timeoutMs: 1_800_000,
     });
@@ -406,6 +408,7 @@ async function compileModules(
   const build = upToDate.code === 0 ? upToDate : await runUntrusted(lake, ['build', ...targets], {
     cwd: ws,
     env,
+    official: true,
     writable: [ws],
     timeoutMs: 3_600_000,
   });

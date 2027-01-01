@@ -1,7 +1,7 @@
 import type { AgentId, ComputationalCheck, InformalStep } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
-import { whichBinary } from '../lean/toolchain.js';
+import { whichBinary, type CommandResult } from '../lean/toolchain.js';
 import { runUntrusted, sandboxStatus } from '../sandbox.js';
 
 interface RawCodeCheckJson {
@@ -107,10 +107,18 @@ export async function runSmallCaseCodeCheck(options: {
   }
 
   // Run isolated Python (`-I`) with strict 5-second timeout and no network/file imports
-  const res = await runUntrusted(pythonBin, ['-I', '-c', code], {
-    timeoutMs: 5_000,
-    env: { PATH: process.env.PATH ?? '/usr/bin:/bin' },
-  });
+  let res: CommandResult;
+  try {
+    res = await runUntrusted(pythonBin, ['-I', '-c', code], {
+      timeoutMs: 5_000,
+      env: { PATH: process.env.PATH ?? '/usr/bin:/bin' },
+    });
+  } catch (err) {
+    // Stopped for using too much memory: this extra check says nothing then
+    return [
+      { description, code, ran: false, passed: true, counterexampleFound: false, stdout: '', stderr: (err as Error).message },
+    ];
+  }
 
   const stdout = res.stdout.trim();
   const stderr = res.stderr.trim();

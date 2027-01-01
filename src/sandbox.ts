@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CouldNotCheckError } from './errors.js';
 import { runProcess, whichBinary, type CommandResult } from './lean/toolchain.js';
 
 /**
@@ -10,7 +12,8 @@ import { runProcess, whichBinary, type CommandResult } from './lean/toolchain.js
  * AI-written Python counterexample search.
  *
  * Linux: bubblewrap. The whole filesystem is read-only, $HOME and /tmp are empty
- * throwaway tmpfs mounts (so ~/.ssh, browser profiles and tokens are invisible),
+ * throwaway tmpfs mounts (so ~/.ssh, browser profiles and tokens are invisible), and so is
+ * everything else outside the system's own folders (other disks, /srv, /var, ...),
  * /run is empty too (so the code cannot talk to programs running on your computer,
  * such as the session D-Bus or Docker), environment variables are cut down to a short
  * list (so API keys are invisible), only the work folders listed in `writable` can be
@@ -38,6 +41,9 @@ export class SandboxUnavailableError extends Error {
     this.name = 'SandboxUnavailableError';
   }
 }
+
+/** What may be written to the empty home folder and the temporary folders, each. They live in memory. */
+const TEMP_MB = 2048;
 
 let sandboxDisabled = process.env.PROOFCHECK_NO_SANDBOX === '1';
 
@@ -80,17 +86,66 @@ function accountHome(): string {
   }
 }
 
-/** Directories under $HOME the command itself needs to read (its install prefix). */
-function binaryPrefixUnderHome(cmd: string, home: string): string[] {
-  const out: string[] = [];
-  const resolved = path.isAbsolute(cmd) ? cmd : whichBinary(cmd);
-  if (!resolved) return out;
-  for (const candidate of [resolved, realDir(resolved)]) {
-    if (!candidate.startsWith(home + path.sep)) continue;
-    // bind the install prefix, e.g. ~/.local/share/mise/installs/python/3.13.1
-    out.push(path.dirname(path.dirname(candidate)));
+/** Folders directly under / that hold the system itself. Programs need them, and they hold no files of yours. */
+const SYSTEM_FOLDERS = new Set([
+  'bin', 'sbin', 'lib', 'lib32', 'lib64', 'libx32', 'usr', 'etc', 'opt', 'nix', 'gnu', 'snap',
+  'sys', 'proc', 'dev', 'run', 'tmp',
+]);
+
+/** Other folders directly under /, such as /home, /mnt, /media, /srv, /var or a /data of your own. */
+function otherTopFolders(): string[] {
+  return fs
+    .readdirSync('/', { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !SYSTEM_FOLDERS.has(e.name))
+    .map((e) => `/${e.name}`);
+}
+
+/** Parts of the system that some Linux versions keep inside one of those other folders. */
+function systemElsewhere(): string[] {
+  return [
+    ...['/opt', '/usr/local', '/etc/ssl/certs'].map(realDir),
+    '/var/lib/ca-certificates',
+    '/home/linuxbrew/.linuxbrew',
+  ].filter((p) => !SYSTEM_FOLDERS.has(p.split('/')[1]));
+}
+
+const isIn = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith('/') ? dir : dir + path.sep);
+
+let bwrapHasSize: boolean | undefined;
+/** An empty folder in memory. It may not hold more than `mb`, where bubblewrap can limit that. */
+function emptyFolder(dir: string, mb: number): string[] {
+  if (bwrapHasSize === undefined) {
+    const bwrap = whichBinary('bwrap');
+    bwrapHasSize = Boolean(bwrap) && spawnSync(bwrap!, ['--help'], { encoding: 'utf8', timeout: 5_000 }).stdout?.includes('--size');
   }
-  return out;
+  return [...(bwrapHasSize ? ['--size', String(mb * 1024 * 1024)] : []), '--tmpfs', dir];
+}
+
+/** Directories under $HOME the command itself needs to read (its install prefix). */
+function programFolders(cmd: string, home: string, visible: string[]): { folders: string[]; args: string[] } {
+  const folders: string[] = [];
+  const args: string[] = [];
+  const resolved = path.isAbsolute(cmd) ? cmd : whichBinary(cmd);
+  if (!resolved) return { folders, args };
+  const real = realDir(resolved);
+  for (const file of new Set([real, resolved])) {
+    const hidden = isIn(file, home) || !SYSTEM_FOLDERS.has(file.split('/')[1]);
+    if (!hidden || [...visible, ...folders].some((d) => isIn(file, d))) continue;
+    const modules = file.indexOf('/node_modules/');
+    const prefix = path.dirname(path.dirname(file));
+    if (modules !== -1) {
+      folders.push(file.slice(0, modules + '/node_modules'.length));
+    } else if (path.basename(path.dirname(file)) === 'bin' && !isIn(home, prefix) && prefix !== path.join(home, '.local') && prefix.split('/').length > 2) {
+      // the install prefix, e.g. ~/.local/share/mise/installs/python/3.13.1
+      folders.push(prefix);
+    } else if (file === real) {
+      // ~/bin and ~/.local/bin: the folder above holds much more than this program
+      args.push('--ro-bind-try', file, file);
+    } else {
+      args.push('--symlink', real, file);
+    }
+  }
+  return { folders, args };
 }
 
 /**
@@ -132,7 +187,7 @@ export function sandboxEnv(env: NodeJS.ProcessEnv, network = false): NodeJS.Proc
 function hideRunArgs(network: boolean): string[] {
   const out: string[] = [];
   for (const dir of new Set(['/run', realDir('/var/run')])) {
-    if (fs.existsSync(dir)) out.push('--tmpfs', dir);
+    if (fs.existsSync(dir)) out.push(...emptyFolder(dir, 1));
   }
   // NixOS keeps its programs here
   out.push('--ro-bind-try', '/run/current-system', '/run/current-system');
@@ -151,7 +206,7 @@ export interface UntrustedRunOptions {
   timeoutMs?: number;
   /** Folders the code may write to (created if missing). */
   writable?: string[];
-  /** Extra folders it may read (everything outside $HOME and /tmp is already readable). */
+  /** Extra folders it may read (the system's own folders are already readable). */
   readable?: string[];
   /** Allow network access (only for fetching the Mathlib cache). */
   network?: boolean;
@@ -159,6 +214,8 @@ export interface UntrustedRunOptions {
   readOnlyInside?: string[];
   /** Folders to show at another place, read-only (mounted last). */
   mounts?: Array<{ from: string; to: string }>;
+  /** Code from the official packages only: no limit on memory and disk */
+  official?: boolean;
 }
 
 export function buildBwrapArgs(
@@ -172,10 +229,13 @@ export function buildBwrapArgs(
   const b: string[] = [
     '--ro-bind', '/', '/',
     '--dev', '/dev',
+    ...emptyFolder('/dev/shm', TEMP_MB),
     '--proc', '/proc',
-    '--tmpfs', '/tmp',
+    ...emptyFolder('/tmp', TEMP_MB),
     ...hideRunArgs(options.network === true),
-    ...[...homes].flatMap((h) => ['--tmpfs', h]),
+    ...otherTopFolders().flatMap((d) => emptyFolder(d, 1)),
+    ...[...homes].flatMap((h) => emptyFolder(h, TEMP_MB)),
+    ...systemElsewhere().flatMap((d) => ['--ro-bind-try', d, d]),
     '--unshare-pid',
     '--unshare-ipc',
     '--unshare-uts',
@@ -184,16 +244,15 @@ export function buildBwrapArgs(
   ];
   if (!options.network) b.push('--unshare-net');
 
-  const ro = new Set<string>([
-    path.join(home, '.elan'),
-    ...binaryPrefixUnderHome(cmd, home),
-    ...(options.readable ?? []),
-  ]);
+  const shown = [path.join(home, '.elan'), ...(process.env.ELAN_HOME ? [process.env.ELAN_HOME] : []), ...(options.readable ?? [])];
+  const program = programFolders(cmd, home, shown);
+  const ro = new Set<string>([...shown, ...program.folders]);
   for (const r of ro) {
     b.push('--ro-bind-try', r, r);
     const real = realDir(r);
     if (real !== r) b.push('--ro-bind-try', real, real);
   }
+  b.push(...program.args);
   for (const w of options.writable ?? []) {
     try {
       fs.mkdirSync(w, { recursive: true });
@@ -223,20 +282,23 @@ export async function runUntrusted(
   options: UntrustedRunOptions = {},
 ): Promise<CommandResult> {
   const status = sandboxStatus();
-  if (status.kind === 'disabled') {
-    return runProcess(cmd, args, options);
-  }
   if (status.kind === 'none') {
     throw new SandboxUnavailableError();
   }
-  const bwrap = whichBinary('bwrap')!;
+  const limitUse = options.official ? undefined : (options.writable ?? []);
   // Only the folders the caller names are visible/writable; temp files go to the
   // sandbox's own empty /tmp.
-  return runProcess(bwrap, buildBwrapArgs(cmd, args, options), {
-    env: { ...sandboxEnv(options.env ?? process.env, options.network), TMPDIR: '/tmp' },
-    stdin: options.stdin,
-    timeoutMs: options.timeoutMs,
-  });
+  const res =
+    status.kind === 'disabled'
+      ? await runProcess(cmd, args, { ...options, limitUse })
+      : await runProcess(whichBinary('bwrap')!, buildBwrapArgs(cmd, args, options), {
+          env: { ...sandboxEnv(options.env ?? process.env, options.network), TMPDIR: '/tmp' },
+          stdin: options.stdin,
+          timeoutMs: options.timeoutMs,
+          limitUse,
+        });
+  if (res.stopped) throw new CouldNotCheckError(`The proof was stopped and not checked: it ${res.stopped}.`);
+  return res;
 }
 
 /**

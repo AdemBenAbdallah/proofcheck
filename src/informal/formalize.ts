@@ -122,6 +122,7 @@ export async function tryFormalizeWeakestStep(options: {
   try {
     const res = await runUntrusted(status.leanPath, [leanFile], {
       env: getLeanEnv(),
+      readable: [leanFile],
       timeoutMs: 15_000,
     });
     const combined = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
@@ -139,6 +140,15 @@ export async function tryFormalizeWeakestStep(options: {
         res.code === 0
           ? `Successfully formalized and kernel-checked Step ${targetStep.number} in Lean 4.`
           : `Lean 4 did not accept the candidate formalization for Step ${targetStep.number} (this may indicate either a gap in the step or a formalization error).`,
+    };
+  } catch (err) {
+    return {
+      attempted: true,
+      stepNumber: targetStep.number,
+      leanCode,
+      compiled: false,
+      output: (err as Error).message,
+      notes: 'The Lean formalization of this step could not be run.',
     };
   } finally {
     try {

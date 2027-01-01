@@ -186,18 +186,29 @@ test:
     sandbox, proofcheck's own copy of the packages is used too.
 44. **Stopping a check** left files in the project, and two checks at once could damage a download.
 
+Then the gaps that this page still listed:
+
+45. **A proof could use up all memory or fill the disk.** It is now stopped at 80% of the memory or
+    10 GB of disk, and gets no verdict. If memory does run out, Linux ends the proof before your
+    other programs.
+46. **The sandbox could read files outside your home folder,** such as other disks. Now it only shows
+    the system's own folders and the proof's folder.
+47. **Programs installed in `~/bin` or `~/.local/bin`** (Python, or an AI CLI) made more of the home
+    folder visible in the sandbox than the program itself. Now only the program is.
+48. **Trying one step of a written proof in Lean never worked inside the sandbox:** Lean could not see
+    the file. The report then said that Lean did not accept the step.
+
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
 stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.
 
 ## Still not covered
 
-- **The sandbox can read files outside your home folder,** such as other disks under `/mnt`. It has
-  no network to send them anywhere, but they could end up in the report.
 - **The proof's own compiled files, if it comes with any,** can be used in place of compiling its
   source again. They are still checked by the kernel, so the theorem is proved, but the source may
   not be what proves it. Leave a stranger's `.lake` folder behind to be sure.
-- **The sandbox sets no limit on memory or disk use,** only on time.
+- **The limits on memory and disk are checked four times a second,** so a proof can go over them for
+  a moment. Outside Linux, memory is not limited.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean
   checks were stopped by Anthropic's safety filter, which flagged the attack research as a
   cyber-security task. The sets above are what was completed. More attack rounds need either a
