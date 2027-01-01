@@ -189,22 +189,25 @@ def trustedModules (env : Environment) (roots : Array String) :
       if isPackage then external := external.insert modName
   return (trusted, untrusted, external)
 
-def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
+/-- The instances that Lean chooses by itself. A proof can only add its own names: "attribute
+    [instance] Ord.toLT" in a proof does not make that function of the library a usual one. -/
+def instanceNames (env : Environment) (trusted ofProof : Std.HashSet Name) : Std.HashSet Name := Id.run do
   let mut s : Std.HashSet Name := {}
   for i in [:env.header.moduleNames.size] do
     for e in Meta.instanceExtension.ext.getModuleEntries env i do
       let entry := match e with
         | .global a => a
         | .scoped _ a => a
-      if let some n := entry.globalName? then s := s.insert n
+      if let some n := entry.globalName? then
+        if trusted.contains env.header.moduleNames[i]! || ofProof.contains n then s := s.insert n
   return s
 
-/-- Names of type classes, read from the compiled files. -/
-def classNames (env : Environment) : Std.HashSet Name := Id.run do
+/-- Names of type classes, read from the compiled files. Here too a proof can only add its own. -/
+def classNames (env : Environment) (trusted ofProof : Std.HashSet Name) : Std.HashSet Name := Id.run do
   let mut s : Std.HashSet Name := {}
   for i in [:env.header.moduleNames.size] do
     for e in classExtension.getModuleEntries env i do
-      s := s.insert e.name
+      if trusted.contains env.header.moduleNames[i]! || ofProof.contains e.name then s := s.insert e.name
   return s
 
 /-- Source line of each declaration of a module, as Lean recorded it. -/
@@ -523,6 +526,8 @@ where
       let some cls := dom.getAppFn.constName? | return
       -- These carry a proof, so they cannot lie
       if ["Decidable", "Fintype"].contains cls.toString then return
+      -- With (s : Setoid Nat), a ≈ b is not about an order or a sum that Nat has already
+      if cls.toString == "Setoid" && arg.isFVar then return
       if ← isProp dom then return
       let arg := (arg.beta xs).consumeMData
       let usual := match arg.getAppFn with
@@ -713,13 +718,13 @@ def inspect (env : Environment) (job : Job) : IO Json := do
   let withoutInit := !trusted.contains (Name.mkSimple "Init")
   let rejected ← if withoutInit then pure none else replayProof env trusted
   let forPeople ← withNotation env
-  let insts := instanceNames env
-  let classes := classNames env
   let mut ofProof : Std.HashSet Name := {}
   for i in [:env.header.moduleNames.size] do
     unless trusted.contains env.header.moduleNames[i]! do
       for n in env.header.moduleData[i]!.constNames do ofProof := ofProof.insert n
   let proofNames := ofProof
+  let insts := instanceNames env trusted proofNames
+  let classes := classNames env trusted proofNames
   let isLocal (c : Name) : Bool := proofNames.contains c || (env.getModuleIdxFor? c).isNone
   let meaning ← classesWithMeaning env classes isLocal
 

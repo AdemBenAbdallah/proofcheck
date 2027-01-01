@@ -246,6 +246,7 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
         'theorem t {C : Type} [PreAdd C] {X Y : C} (f g : PreAdd.Hom X Y) : f + g = g + f := PreAdd.comm f g\n',
       'class Graph (V : Type) where\n  adj : V → V → Prop\n  dec : ∀ a b, Decidable (adj a b)\ntheorem t [Graph (Fin 3)] (a b : Fin 3) (h : Graph.adj a b) : Graph.adj a b := h\n',
       'theorem t {ι : Type} (i : ι) : i = i := rfl\n',
+      'theorem t (s : Setoid Nat) (a b : Nat) (h : a ≈ b) : Quotient.mk s a = Quotient.mk s b := Quotient.sound h\n',
       'class A (α : Type) extends Mul α\nclass B (α : Type) extends A α\ndef Square {α : Type} [A α] (a : α) : Prop := ∃ b, b * b = a\n' +
         'theorem t {α : Type} [B α] (a : α) : Square (a * a) := ⟨a, rfl⟩\n',
     ]) {
@@ -268,6 +269,7 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
       `class Tagged (α : Type) extends LT Nat where\n  ${flipped}\n${aux}theorem t (α : Type) [i : Tagged α] : 5 < 3 := (i.flip 5 3).2 aux\n`,
       `${aux}class Ordered (α : Type) extends LT α\ntheorem t (p : Prop) (h : let β := Nat; (∃ i : Ordered β, @LT.lt β i.toLT (5 : Nat) (3 : Nat)) → p) : p := h ⟨{ lt := fun a b => Nat.lt b a }, aux⟩\n`,
       `${aux}class Box (T : Type) where\n  b : T\ninstance mine : Box (LT Nat) := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Box.b 5 3 := aux\n`,
+      `${aux}attribute [class] Prod\ndef pair : LT Nat × Unit := (⟨fun a b => Nat.lt b a⟩, ())\ntheorem t : @LT.lt Nat (Prod.fst pair) 5 3 := aux\n`,
       `${aux}class Hidden (α : Type) where\n  b : let _k := 0; LT α\ninstance mine : Hidden Nat := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Hidden.b 5 3 := aux\n`,
       'theorem t : ∃ γ : Type, ∃ i : HAdd Nat Nat γ, ∃ x : γ, @HAdd.hAdd Nat Nat γ i 2 2 = x := ⟨Nat, inferInstance, 4, rfl⟩\n',
       'theorem t : ∃ i : LT Nat, @LT.lt Nat i 5 3 := ⟨⟨fun _ _ => True⟩, trivial⟩\n',

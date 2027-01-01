@@ -290,9 +290,9 @@ A reviewer then read these changes and stopped the merge: the first version of p
 the proof on a type such as `Nat` give `<` its own meaning again. A second reviewer found more of these,
 and some were older: `∀ [FakeAdd], 2 + 2 = 5`, with `class FakeAdd extends Add Nat`, and
 `∃ i : LT Nat, 5 < 3` had no warning. Now there is one rule for all of them: an order, a sum or a
-product that is a variable is fine only for a type that is a variable too. A third reviewer found two
-rarer ways around the first version of that rule, and honest classes that it warned about. Those are
-fixed as well. This is a list of known tricks and not a guarantee: the AI judges still see every
+product that is a variable is fine only for a type that is a variable too. Two more reviewers found
+three rarer ways around the first version of that rule, one of them only with Lean older than 4.36,
+and honest proofs that it warned about. Those are fixed as well. This is a list of known tricks and not a guarantee: the AI judges still see every
 definition that the proof makes.
 
 The program that reads the compiled proof is now compiled once per Lean version, not for every check.
