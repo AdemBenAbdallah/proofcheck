@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { claimedOfficial, fetchOtherPackages, importedModules, isInHistory } from '../src/lean/packages.js';
+import { claimedOfficial, fetchOtherPackages, importedModules, isInHistory, readManifest, withLock } from '../src/lean/packages.js';
+import { setSandboxDisabled } from '../src/sandbox.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 
 const REV = 'a'.repeat(40);
@@ -60,6 +61,41 @@ describe('Which packages may count as official', () => {
     try {
       fs.writeFileSync(path.join(dir, 'lake-manifest.json'), JSON.stringify({ packagesDir: '../elsewhere', packages: [entry()] }));
       await assert.rejects(fetchOtherPackages(dir), /outside its own folder/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads a package name that Lake put in quotes', () => {
+    const dir = tmp();
+    try {
+      fs.writeFileSync(path.join(dir, 'lake-manifest.json'), JSON.stringify({ packages: [entry({ name: '«doc-gen4»' })] }));
+      assert.equal(claimedOfficial(readManifest(dir)!.packages).claimed[0]?.name, 'doc-gen4');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('prepares a workspace one at a time, and gets past a lock that was left behind', async () => {
+    const dir = tmp();
+    try {
+      const lock = `${path.join(dir, 'ws')}.lock`;
+      // Left by a run that was stopped; its process number is in use again
+      fs.writeFileSync(lock, String(process.pid));
+      fs.utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+      const log: string[] = [];
+      const job = (name: string) =>
+        withLock(path.join(dir, 'ws'), (_, detail) => log.push(detail), async () => {
+          log.push(`${name} starts`);
+          await new Promise((r) => setTimeout(r, 100));
+          log.push(`${name} ends`);
+        });
+      await Promise.all([job('a'), job('b')]);
+      const jobs = log.filter((l) => /starts|ends/.test(l)).map((l) => l.split(' ')[0]);
+      assert.equal(jobs[0], jobs[1]);
+      assert.equal(jobs[2], jobs[3]);
+      assert.ok(log.some((l) => /Waiting for another proofcheck/.test(l)));
+      assert.equal(fs.existsSync(lock), false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -140,6 +176,22 @@ describe('Official packages, end to end', { skip: process.env.PROOFCHECK_TEST_NE
       fs.writeFileSync(path.join(dir, 'Main.lean'), 'import Batteries.Data.Nat.Basic\ntheorem t : 1 = 1 := shipped\n');
       assert.equal((await verifyLeanProof({ proofPath: dir })).built, false, 'the shipped package must not be used');
     } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('lends the project a link to our copy when there is no sandbox to mount it in', async () => {
+    const url = 'https://github.com/leanprover-community/batteries';
+    const rev = execFileSync('git', ['ls-remote', url, 'refs/tags/v4.36.0'], { encoding: 'utf8' }).slice(0, 40);
+    const dir = tmp();
+    try {
+      project(dir, 'batteries', url, rev, 'import Batteries.Data.Nat.Basic\ntheorem t (n : Nat) : n + 0 = n := rfl\n');
+      setSandboxDisabled(true);
+      const res = await verifyLeanProof({ proofPath: dir });
+      assert.equal(res.passedMachineChecks, true, `${res.machineVerdictReason}\n${res.buildOutput}`);
+      assert.deepEqual(fs.readdirSync(path.join(dir, '.lake', 'packages')), []);
+    } finally {
+      setSandboxDisabled(false);
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

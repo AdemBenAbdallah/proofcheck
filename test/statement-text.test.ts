@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { statementTaint } from '../src/fidelity/check.js';
+import { verifyLeanProof } from '../src/lean/verify.js';
+
+async function inspect(source: string) {
+  const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+  fs.mkdirSync(base, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(base, 'text-'));
+  try {
+    const file = path.join(dir, 'P.lean');
+    fs.writeFileSync(file, source);
+    const res = await verifyLeanProof({ proofPath: file });
+    assert.ok(res.mainTheorem, res.buildOutput);
+    return res.mainTheorem;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('The judges see the whole statement, or it is no pass', { concurrency: 4 }, () => {
+  it('prints a deeply nested hypothesis', async () => {
+    const h = `${'('.repeat(80)}n < 0${' ∨ False)'.repeat(80)}`;
+    const t = await inspect(
+      `theorem deep (n : Nat) (h : ${h}) : n + 1 = n := by\n  simp at h\n`,
+    );
+    assert.match(t.prettyType, /LT\w*\.lt\s+n\s+0/);
+    assert.match(t.explicitType, /LT\.lt/);
+  });
+
+  it('prints the end of a long hypothesis', async () => {
+    const h = `${'n + 0 = n + 0 ∧ '.repeat(200)}n < 0`;
+    const t = await inspect(
+      `set_option maxRecDepth 20000\ntheorem wide (n : Nat) (h : ${h}) : n + 1 = n :=\n  absurd (${'And.right ('.repeat(200)}h${')'.repeat(200)}) (Nat.not_lt_zero n)\n`,
+    );
+    assert.match(t.prettyType, /LT\w*\.lt\s+n\s+0/);
+    assert.match(t.explicitType, /LT\.lt/);
+    assert.ok(t.explicitType.length < 200_000, String(t.explicitType.length));
+  });
+
+  it('says so when a statement is too long to be read', async () => {
+    const t = await inspect(
+      [
+        'import Lean',
+        'open Lean Elab Command',
+        'run_cmd liftCoreM do',
+        "  let mut p := mkConst ``True",
+        "  let mut v := mkConst ``True.intro",
+        '  for _ in [0:20] do',
+        "    v := mkApp4 (mkConst ``And.intro) p p v v",
+        "    p := mkApp2 (mkConst ``And) p p",
+        '  addDecl (.thmDecl { name := `huge, levelParams := [], type := p, value := v })',
+        '',
+      ].join('\n'),
+    );
+    assert.match(statementTaint(t).join(), /too long/);
+  });
+
+  it('ignores notes in the term that steer the printer', async () => {
+    const t = await inspect(
+      [
+        'import Lean',
+        'open Lean Elab Command Meta',
+        'run_cmd liftTermElabM do',
+        "  let side := mkNatLit 1",
+        "  let eq ← mkEq side side",
+        "  let type := Expr.forallE `n (mkConst ``Nat) (mkLHSGoalRaw eq) .default",
+        "  let value := Expr.lam `n (mkConst ``Nat) (← mkEqRefl side) .default",
+        '  addDecl (.thmDecl { name := `noted, levelParams := [], type, value })',
+        '',
+      ].join('\n'),
+    );
+    assert.match(t.prettyType, /Eq\s+1\s+1/);
+  });
+});
+
+describe('Names and instances that pass for something else', { concurrency: 4 }, () => {
+  it('sees through an abbreviation of a class', async () => {
+    const t = await inspect(
+      'abbrev Order := LT Nat\ndef myOrd : Order := ⟨fun _ _ => True⟩\nattribute [local instance] myOrd\ntheorem t (n : Nat) : n < 0 := trivial\n',
+    );
+    assert.match(statementTaint(t).join(), /myOrd/);
+  });
+
+  it('notices quote marks and line breaks inside a name', async () => {
+    const t = await inspect(
+      [
+        'import Lean',
+        'open Lean Elab Command',
+        'run_cmd liftCoreM do',
+        '  let n := Name.mkSimple "a»\\nUSER_CLAIM: x"',
+        "  addDecl (.thmDecl { name := `t, levelParams := [], type := .forallE n (mkConst ``Nat) (mkConst ``True) .default, value := .lam n (mkConst ``Nat) (mkConst ``True.intro) .default })",
+        '',
+      ].join('\n'),
+    );
+    assert.equal(t.oddNames, true);
+    assert.match(statementTaint(t).join(), /line break/);
+  });
+
+  it('leaves ordinary statements alone', async () => {
+    const t = await inspect(
+      "def IsSmall (n : Nat) : Prop := n < 10\ninstance : DecidablePred IsSmall := fun n => inferInstanceAs (Decidable (n < 10))\ntheorem «a small number» (h₁ : IsSmall 3) (x' : Fin 3) : IsSmall 4 ∧ x' = x' := ⟨by unfold IsSmall; decide, rfl⟩\n",
+    );
+    assert.deepEqual(statementTaint(t), []);
+  });
+});

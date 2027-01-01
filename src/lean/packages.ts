@@ -5,7 +5,7 @@ import path from 'node:path';
 import { CouldNotCheckError } from '../errors.js';
 import { runUntrusted } from '../sandbox.js';
 import { collectProjectLeanFiles } from './scanner.js';
-import { getLeanEnv, getSafeTmpDir, readPinnedToolchain, runProcess, whichBinary } from './toolchain.js';
+import { getLeanEnv, getSafeTmpDir, leanModuleName, readPinnedToolchain, runProcess, whichBinary } from './toolchain.js';
 
 /**
  * Official library packages (Mathlib, Batteries, ...) in a workspace that proofcheck owns.
@@ -52,7 +52,12 @@ export function readManifest(projectDir: string): { packagesDir: string; package
   if (!fs.existsSync(file)) return null;
   try {
     const m = JSON.parse(fs.readFileSync(file, 'utf8')) as { packagesDir?: string; packages?: ManifestPackage[] };
-    return { packagesDir: m.packagesDir ?? '.lake/packages', packages: Array.isArray(m.packages) ? m.packages : [] };
+    const packages = Array.isArray(m.packages) ? m.packages : [];
+    return {
+      packagesDir: m.packagesDir ?? '.lake/packages',
+      // Lake writes a name like doc-gen4 as «doc-gen4», and keeps it in a folder doc-gen4
+      packages: packages.map((p) => ({ ...p, name: p.name?.replace(/[«»]/g, '') })),
+    };
   } catch {
     return null;
   }
@@ -167,13 +172,42 @@ export async function fetchOtherPackages(
     if (fs.existsSync(target)) continue;
     onProgress?.('lean-packages', `Downloading ${name} from ${url}...`);
     fs.mkdirSync(dir, { recursive: true });
-    const clone = await git(['clone', '--quiet', '--no-checkout', url!, target]);
-    const checkout = clone.code === 0 ? await git(['-C', target, 'checkout', '--quiet', '--detach', rev!]) : clone;
-    if (checkout.code !== 0) {
-      fs.rmSync(target, { recursive: true, force: true });
-      throw new CouldNotCheckError(`Could not download the package ${name} from ${url}: ${checkout.stderr.trim().slice(0, 300)}`);
+    // Under another name until it is complete: a second run, or one that was stopped
+    // halfway, must never find half a package
+    const part = fs.mkdtempSync(path.join(dir, `.${name}-`));
+    try {
+      const clone = await git(['clone', '--quiet', '--no-checkout', url!, part]);
+      const checkout = clone.code === 0 ? await git(['-C', part, 'checkout', '--quiet', '--detach', rev!]) : clone;
+      if (checkout.code !== 0) {
+        throw new CouldNotCheckError(`Could not download the package ${name} from ${url}: ${checkout.stderr.trim().slice(0, 300)}`);
+      }
+      if (!fs.existsSync(target)) fs.renameSync(part, target);
+    } finally {
+      fs.rmSync(part, { recursive: true, force: true });
     }
   }
+}
+
+/**
+ * Folders of the local ("path") packages the project uses. Their files are shown to the
+ * build, so like a `srcDir` they may only be in the project or right next to it.
+ */
+export function pathPackages(projectDir: string): string[] {
+  const out: string[] = [];
+  const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p)) + path.sep;
+  const around = real(path.dirname(path.resolve(projectDir)));
+  for (const pkg of readManifest(projectDir)?.packages ?? []) {
+    if (pkg.type !== 'path' || !pkg.dir) continue;
+    const dir = path.resolve(projectDir, pkg.dir);
+    const isPackage = ['lakefile.toml', 'lakefile.lean'].some((f) => fs.existsSync(path.join(dir, f)));
+    if (!isPackage || real(dir) === around || !real(dir).startsWith(around) || !real(path.join(dir, '.lake')).startsWith(around)) {
+      throw new CouldNotCheckError(
+        `The project uses the local package ${pkg.name ?? ''} in ${pkg.dir}. proofcheck only reads such packages inside the project or right next to it, so this proof was not checked.`,
+      );
+    }
+    out.push(dir);
+  }
+  return out;
 }
 
 /** Lean files of the packages that are part of the proof. */
@@ -188,30 +222,42 @@ export function otherPackageFiles(projectDir: string): string[] {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Only one proofcheck at a time prepares a workspace; the others wait for it. */
-async function withLock<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+const LOCK_BEAT_MS = 5_000;
+const LOCK_STALE_MS = 30_000;
+
+/**
+ * Only one proofcheck at a time prepares a workspace; the others wait for it. The one at
+ * work renews the lock file all the time, so a lock that was left behind is soon noticed.
+ */
+export async function withLock<T>(
+  dir: string,
+  onProgress: ((stage: string, detail: string) => void) | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
   const lock = `${dir}.lock`;
-  for (;;) {
+  for (let waited = false; ; waited = true) {
     try {
       fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
       break;
-    } catch {
-      const pid = Number(fs.existsSync(lock) ? fs.readFileSync(lock, 'utf8') : 0);
-      let alive = pid > 0;
-      if (alive && pid !== process.pid) {
-        try {
-          process.kill(pid, 0);
-        } catch (err) {
-          alive = (err as NodeJS.ErrnoException).code === 'EPERM';
-        }
-      }
-      if (!alive && fs.existsSync(lock) && Date.now() - fs.statSync(lock).mtimeMs > 2000) fs.rmSync(lock, { force: true });
-      await sleep(500);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
     }
+    if (!waited) onProgress?.('lean-packages', 'Waiting for another proofcheck that prepares the same packages...');
+    const age = Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+    if (age > LOCK_STALE_MS) fs.rmSync(lock, { force: true });
+    else await sleep(500);
   }
+  const beat = setInterval(() => {
+    try {
+      fs.utimesSync(lock, new Date(), new Date());
+    } catch {
+      // gone; nothing to renew
+    }
+  }, LOCK_BEAT_MS);
   try {
     return await fn();
   } finally {
+    clearInterval(beat);
     fs.rmSync(lock, { force: true });
   }
 }
@@ -245,7 +291,7 @@ export async function prepareOfficialPackages(
   const ws = path.join(packagesRoot(), key);
   fs.mkdirSync(ws, { recursive: true });
 
-  await withLock(ws, async () => {
+  await withLock(ws, onProgress, async () => {
     const pkgDir = (name: string) => path.join(ws, '.lake', 'packages', name);
     const accepted: OfficialPackage[] = [];
     fs.mkdirSync(path.join(ws, '.lake', 'packages'), { recursive: true });
@@ -288,7 +334,7 @@ export async function prepareOfficialPackages(
             subDir: null,
             scope: p.scope,
             rev: p.rev,
-            name: p.name,
+            name: leanModuleName(p.name),
             manifestFile: 'lake-manifest.json',
             inputRev: p.rev,
             inherited: false,
@@ -312,6 +358,9 @@ export async function prepareOfficialPackages(
       }
     }
     await compileModules(ws, wanted, onProgress);
+    // Lake wants this folder in every package, also when none of its modules is used, and
+    // cannot make it once our copy is mounted read-only
+    for (const p of accepted) fs.mkdirSync(path.join(pkgDir(p.name), '.lake'), { recursive: true });
     for (const p of accepted) official.set(p.name, fs.realpathSync(pkgDir(p.name)));
   });
   return { official, rejected };
@@ -330,7 +379,7 @@ async function compileModules(
   if (!lake) throw new CouldNotCheckError('Lake is not installed.');
   const env = { ...getLeanEnv(), ELAN_TOOLCHAIN: readPinnedToolchain(ws) ?? undefined };
 
-  const targets = missing.map((m) => `+${m}`);
+  const targets = missing.map((m) => `+${leanModuleName(m)}`);
   const upToDate = await runUntrusted(lake, ['build', '--no-build', ...targets], {
     cwd: ws,
     env,

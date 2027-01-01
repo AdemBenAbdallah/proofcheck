@@ -147,6 +147,17 @@ async function callCheckProof(
   const proofText = typeof args.proof_text === 'string' ? args.proof_text : '';
   if (!proofPathArg && !proofText) return textResult('Give either proof_path or proof_text.', true);
 
+  // An argument we cannot use is never skipped: the check would be a weaker one than asked for
+  for (const name of ['reference', 'theorem']) {
+    const v = args[name];
+    if (v !== undefined && v !== null && (typeof v !== 'string' || !v.trim())) {
+      return textResult(`${name} is empty or not text. Leave it out if you have none.`, true);
+    }
+  }
+  if (args.judges !== undefined && args.judges !== null && !Array.isArray(args.judges)) {
+    return textResult('judges must be a list, for example ["claude","codex"].', true);
+  }
+
   let tmpDir: string | undefined;
   let proofPath: string;
   if (proofPathArg) {

@@ -213,9 +213,9 @@ export function createMockAgent(): AgentBackend {
         if (jsonStart >= 0) {
           try {
             const data = JSON.parse(prompt.slice(jsonStart + 1)) as {
-              steps: Array<{ number: number; title: string; text: string }>;
+              steps: Array<{ number: number; text: string }>;
             };
-            stepBlocks = data.steps.map((st) => ['', String(st.number), `${st.title}\n${st.text}`]);
+            stepBlocks = data.steps.map((st) => ['', String(st.number), st.text]);
           } catch {
             stepBlocks = [];
           }

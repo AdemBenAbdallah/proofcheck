@@ -9,19 +9,11 @@ import {
   detectToolchain,
   getLeanEnv,
   getSafeTmpDir,
+  leanModuleName,
   whichBinary,
 } from './toolchain.js';
 import type { LeanProject } from './inspector.js';
 import { runUntrusted } from '../sandbox.js';
-
-/** `Foo.Bar-Baz` -> `Foo.«Bar-Baz»`: how Lean writes a module whose file name is not an identifier. */
-export function leanModuleName(mod: string): string {
-  return mod
-    .replace(/[«»]/g, '')
-    .split('.')
-    .map((p) => (/^[\p{L}_][\p{L}\p{N}_'!?]*$/u.test(p) ? p : `«${p}»`))
-    .join('.');
-}
 
 const REPLAY_BATCH = 40;
 

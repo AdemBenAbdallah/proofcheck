@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { leanFailureVerdict } from '../src/index.js';
-import { leanModuleName } from '../src/lean/comparator.js';
+import { leanModuleName } from '../src/lean/toolchain.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 import type { LeanMachineResult } from '../src/types.js';
 

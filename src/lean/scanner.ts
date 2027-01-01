@@ -424,33 +424,44 @@ export function collectProjectLeanFiles(rootDir: string): string[] {
   return results;
 }
 
+/** Declared names of a file and the line of the first declaration with each name. */
+function declarationLines(source: string): Map<string, number> {
+  const cleaned = stripLeanCommentsAndStrings(source);
+  const lines = new Map<string, number>();
+  const part = "(?:«[^»]*»|[^\\s.«»:(){}\\[\\]⦃⦄,;=@]+)";
+  const declaration = new RegExp(
+    `\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+(?:_root_\\.)?(${part}(?:\\.${part})*)`,
+    'gu',
+  );
+  let line = 1;
+  let at = 0;
+  for (const m of cleaned.matchAll(declaration)) {
+    const end = m.index + m[0].length;
+    for (; at < end; at++) if (cleaned[at] === '\n') line++;
+    if (!lines.has(m[1])) lines.set(m[1], line);
+  }
+  return lines;
+}
+
+/** The last file looked up: a long file holds thousands of declarations. */
+let lastIndex: { source: string; lines: Map<string, number> } | undefined;
+
 /**
- * Find approximate line number of a theorem/definition declaration in a file.
+ * Line where the source declares a name. Inside `namespace A`, the theorem `A.B.foo` may be
+ * written as `A.B.foo`, `B.foo` or `foo`.
  */
-export function findDeclarationLine(
-  filePath: string,
-  declName: string,
-): number | undefined {
+export function findDeclarationLine(filePath: string, declName: string): number | undefined {
+  let source: string;
   try {
-    const content = fs.readFileSync(filePath, 'utf8');
-    const cleaned = stripLeanCommentsAndStrings(content);
-    const lines = cleaned.split(/\r?\n/);
-    const shortName = declName.split('.').pop() ?? declName;
-    const escapedFull = declName.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-    const escapedShort = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // `\b` would end a name too early: it stops before ' and ₁, so `foo` matched `foo'`
-    const keyword = '\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+';
-    const end = "(?![\\p{L}\\p{N}_'!?.])";
-    const reFull = new RegExp(`${keyword}(?:_root_\\.)?${escapedFull}${end}`, 'u');
-    const reShort = new RegExp(`${keyword}${escapedShort}${end}`, 'u');
-    for (let i = 0; i < lines.length; i++) {
-      if (reFull.test(lines[i])) return i + 1;
-    }
-    for (let i = 0; i < lines.length; i++) {
-      if (reShort.test(lines[i])) return i + 1;
-    }
+    source = fs.readFileSync(filePath, 'utf8');
   } catch {
-    // ignore
+    return undefined;
+  }
+  if (lastIndex?.source !== source) lastIndex = { source, lines: declarationLines(source) };
+  const parts = declName.match(/«[^»]*»|[^.«»]+/g) ?? [];
+  for (let i = 0; i < parts.length; i++) {
+    const line = lastIndex.lines.get(parts.slice(i).join('.'));
+    if (line !== undefined) return line;
   }
   return undefined;
 }

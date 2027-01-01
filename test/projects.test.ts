@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { verifyLeanProof } from '../src/lean/verify.js';
+import { mapCompiledModules, verifyLeanProof } from '../src/lean/verify.js';
 
 const lakefile = (srcDir = '') =>
   `name = "p"\ndefaultTargets = ["Lib"]\n[[lean_lib]]\nname = "Lib"\n${srcDir && `srcDir = "${srcDir}"\n`}`;
 
-async function check(files: Record<string, string>, proof: string, theoremName?: string) {
+async function check(
+  files: Record<string, string>,
+  proof: string,
+  theoremName?: string,
+  prepare?: (dir: string) => void,
+) {
   const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
   fs.mkdirSync(base, { recursive: true });
   const dir = fs.mkdtempSync(path.join(base, 'project-'));
@@ -17,6 +23,7 @@ async function check(files: Record<string, string>, proof: string, theoremName?:
       fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
       fs.writeFileSync(path.join(dir, name), content);
     }
+    prepare?.(dir);
     const res = await verifyLeanProof({ proofPath: path.join(dir, proof), theoremName });
     return { res, rel: (f?: string) => (f ? path.relative(dir, f) : f) };
   } finally {
@@ -26,7 +33,7 @@ async function check(files: Record<string, string>, proof: string, theoremName?:
 
 const GOOD = 'theorem good (n : Nat) : n + 0 = n := rfl\n';
 
-describe('Lake projects as people really lay them out', () => {
+describe('Lake projects as people really lay them out', { concurrency: 4 }, () => {
   it('checks a project whose sources are in src/', async () => {
     const { res, rel } = await check({ 'lakefile.toml': lakefile('src'), 'src/Lib.lean': GOOD }, '.');
     assert.equal(res.passedMachineChecks, true, res.machineVerdictReason);
@@ -78,5 +85,112 @@ describe('Lake projects as people really lay them out', () => {
       check({ 'lakefile.toml': `${lakefile()}[[require]]\nname = "mathlib"\n`, 'Lib.lean': GOOD }, '.'),
       /no lake-manifest\.json/,
     );
+  });
+
+  it('reads srcDir in single quotes', async () => {
+    const { res } = await check({ 'lakefile.toml': lakefile('src').replaceAll('"', "'"), 'src/Lib.lean': GOOD }, '.');
+    assert.equal(res.passedMachineChecks, true, res.machineVerdictReason);
+  });
+
+  const lake = (dir: string, ...args: string[]) =>
+    execFileSync(path.join(os.homedir(), '.elan', 'bin', 'lake'), args, { cwd: dir, stdio: 'pipe' });
+
+  it('never reads an old compiled file in place of the source as it is now', async () => {
+    const { res, rel } = await check(
+      {
+        'lakefile.toml': `${lakefile()}[[lean_lib]]\nname = "Other"\n`,
+        'Lib.lean': GOOD,
+        'Other.lean': 'theorem other (n : Nat) : n ≤ n := Nat.le_refl n\n',
+      },
+      '.',
+      undefined,
+      (dir) => {
+        lake(dir, 'build', 'Other');
+        fs.writeFileSync(path.join(dir, 'Other.lean'), 'theorem other (n : Nat) : n < n := Nat.le_refl n\n');
+      },
+    );
+    assert.equal(res.mainTheorem?.name, 'good');
+    assert.deepEqual(res.unusedFiles?.map(rel), ['Other.lean']);
+  });
+
+  it('does not guess between two files that could be the same module', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twins-'));
+    try {
+      for (const d of ['src', '.lake/build/lib/lean']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'lakefile.toml'), lakefile('src'));
+      fs.writeFileSync(path.join(dir, '.lake/build/lib/lean/Lib.olean'), '');
+      const files = [path.join(dir, 'Lib.lean'), path.join(dir, 'src', 'Lib.lean')];
+      files.forEach((f, i) => fs.writeFileSync(f, `-- ${i}\n`));
+      assert.throws(() => mapCompiledModules(dir, files), /Two different files could be the source of the module Lib/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('builds local packages inside the project', async () => {
+    const dep = (source: string) => ({
+      'lakefile.toml': `${lakefile()}[[require]]\nname = "dep"\npath = "dep"\n`,
+      'lake-manifest.json': JSON.stringify({
+        version: '1.1.0', packagesDir: '.lake/packages', name: 'p', lakeDir: '.lake',
+        packages: [{ type: 'path', scope: '', name: 'dep', manifestFile: 'lake-manifest.json', inherited: false, dir: 'dep', configFile: 'lakefile.toml' }],
+      }),
+      'Lib.lean': 'import Dep\ntheorem good (n : Nat) : n + 0 = n := dep n\n',
+      'dep/lakefile.toml': 'name = "dep"\n[[lean_lib]]\nname = "Dep"\n',
+      'dep/Dep.lean': source,
+    });
+    const { res } = await check(dep('theorem dep (n : Nat) : n + 0 = n := rfl\n'), '.');
+    assert.equal(res.passedMachineChecks, true, `${res.machineVerdictReason}\n${res.buildOutput}`);
+    const bad = await check(dep('theorem dep (n : Nat) : n + 0 = n := by sorry\n'), '.');
+    assert.equal(bad.res.passedMachineChecks, false);
+  });
+
+  it('does not show folders elsewhere to a project that calls them a package', async () => {
+    await assert.rejects(
+      check(
+        {
+          'lakefile.toml': lakefile(),
+          'Lib.lean': GOOD,
+          'lake-manifest.json': JSON.stringify({ version: '1.1.0', packages: [{ type: 'path', name: 'x', dir: '../../../..' }] }),
+        },
+        '.',
+      ),
+      /only reads such packages inside the project or right next to it/,
+    );
+  });
+
+  it('says so when the project builds into a folder of its own', async () => {
+    await assert.rejects(check({ 'lakefile.toml': `buildDir = "out"\n${lakefile()}`, 'Lib.lean': GOOD }, '.'), /sets buildDir/);
+  });
+
+  it('never lets files of the proof take the place of the Lean library', async () => {
+    const files = { 'lakefile.toml': lakefile(), 'Lib.lean': GOOD };
+    await assert.rejects(
+      check(files, '.', undefined, (dir) => {
+        fs.mkdirSync(path.join(dir, '.lake/build/lib/lean'), { recursive: true });
+        fs.writeFileSync(path.join(dir, '.lake/build/lib/lean/Lean.olean'), 'x');
+      }),
+      /take the place of Lean's own library/,
+    );
+    const written = '#eval show IO Unit from do\n  IO.FS.createDirAll ".lake/build/lib/lean"\n  IO.FS.writeFile ".lake/build/lib/lean/Init.olean" "x"\n';
+    await assert.rejects(check({ 'Alone.lean': written + GOOD }, 'Alone.lean'), /take the place of Lean's own library/);
+  });
+});
+
+describe('Stopping a check', () => {
+  it('leaves nothing behind in the project, also when it is stopped', { timeout: 60_000 }, async () => {
+    const dir = fs.mkdtempSync(path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp', 'stop-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'lean-toolchain'), 'leanprover/lean4:v4.36.0\n');
+      fs.writeFileSync(path.join(dir, 'lakefile.toml'), lakefile());
+      fs.writeFileSync(path.join(dir, 'Lib.lean'), `#eval IO.sleep 20000\n${GOOD}`);
+      const child = spawn(process.execPath, [path.resolve('dist/src/cli.js'), dir, '--claim', 'x', '--agent', 'mock', '--no-write']);
+      const manifest = path.join(dir, 'lake-manifest.json');
+      while (!fs.existsSync(manifest)) await new Promise((r) => setTimeout(r, 50));
+      child.kill('SIGINT');
+      await new Promise((r) => child.on('exit', r));
+      assert.equal(fs.existsSync(manifest), false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

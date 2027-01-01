@@ -7,7 +7,7 @@ import type {
 import { runSmallCaseCodeCheck } from './codecheck.js';
 import { tryFormalizeWeakestStep } from './formalize.js';
 import { runAdversarialReviewers } from './reviewer.js';
-import { splitInformalSteps, stepCoverage } from './steps.js';
+import { keepsEveryWord, splitInformalSteps } from './steps.js';
 
 function mergeCitations(listA: CitationCheck[], listB: CitationCheck[]): CitationCheck[] {
   const seen = new Set<string>();
@@ -37,11 +37,9 @@ export async function verifyInformalProof(options: {
   const steps = await splitInformalSteps(options.proofText, options.primaryAgent);
   // The reviewers only see the steps. If the steps do not cover the proof text, part
   // of the proof was never reviewed, so a clean pass is impossible.
-  const coverage = stepCoverage(options.proofText, steps);
-  const stepsIncomplete =
-    coverage < 0.8
-      ? `the numbered steps cover only ${Math.round(coverage * 100)}% of the proof text`
-      : undefined;
+  const stepsIncomplete = keepsEveryWord(options.proofText, steps)
+    ? undefined
+    : 'the numbered steps are not the whole proof text';
 
   // 2. Run adversarial reviewers (two independent reviewers) AND small-case Python check in parallel
   options.onProgress?.(

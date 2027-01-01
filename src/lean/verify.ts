@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   LeanMachineResult,
@@ -8,7 +9,7 @@ import type {
 } from '../types.js';
 import { runLakeComparator, runLeanChecker } from './comparator.js';
 import { CouldNotCheckError } from '../errors.js';
-import { runUntrusted, UnsafeProjectError } from '../sandbox.js';
+import { isSandboxDisabled, runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import {
   REFERENCE_MODULE,
   compareTypesInLean,
@@ -17,13 +18,14 @@ import {
   inspectLeanModules,
   type LeanProject,
 } from './inspector.js';
-import { fetchOtherPackages, importedModules, otherPackageFiles, prepareOfficialPackages, readManifest } from './packages.js';
+import { fetchOtherPackages, importedModules, otherPackageFiles, pathPackages, prepareOfficialPackages, readManifest } from './packages.js';
 import { projectOwnPackages, toolchainPrefix } from './trust.js';
-import { collectProjectLeanFiles, scanLeanSource } from './scanner.js';
+import { collectProjectLeanFiles, scanLeanSource, stripLeanCommentsAndStrings } from './scanner.js';
 import {
   detectToolchain,
   getLeanEnv,
   getSafeTmpDir,
+  leanModuleName,
   readPinnedToolchain,
   toolchainProblem,
 } from './toolchain.js';
@@ -47,7 +49,7 @@ function collectSiblingSrcDirs(projectDir: string): string[] {
     const lf = path.join(projectDir, name);
     if (!fs.existsSync(lf)) continue;
     const text = fs.readFileSync(lf, 'utf8');
-    const re = /\bsrcDir\s*(?::=|=)\s*"([^"]+)"/g;
+    const re = /\bsrcDir\s*(?::=|=)\s*["']([^"']+)["']/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const raw = m[1];
@@ -96,12 +98,38 @@ function refuseUnsafeProject(projectDir: string): void {
   }
 }
 
+/** Results in another folder than .lake/build would leave old ones there to be read instead. */
+function refuseOwnBuildFolder(dirs: string[]): void {
+  for (const dir of dirs) {
+    for (const name of ['lakefile.toml', 'lakefile.lean']) {
+      const file = path.join(dir, name);
+      if (!fs.existsSync(file)) continue;
+      const source = fs.readFileSync(file, 'utf8');
+      const code = name.endsWith('.lean') ? stripLeanCommentsAndStrings(source) : source.replace(/^\s*#.*$/gm, '');
+      const option = code.match(/\b(?:buildDir|leanLibDir)\b/)?.[0];
+      if (option) {
+        throw new CouldNotCheckError(
+          `${file} sets ${option}. proofcheck only checks projects that build into .lake/build, so this proof was not checked. Remove that line to check it.`,
+        );
+      }
+    }
+  }
+}
+
 function realPath(p: string): string {
   try {
     return fs.realpathSync(p);
   } catch {
     return path.resolve(p);
   }
+}
+
+/** The toolchain's folder as seen outside and inside the sandbox, where ~/.elan is never a link. */
+function toolchainRoots(prefix: string): string[] {
+  const elan = path.join(os.homedir(), '.elan');
+  const real = realPath(prefix);
+  const inside = real.startsWith(realPath(elan) + path.sep) ? path.join(elan, path.relative(realPath(elan), real)) : real;
+  return Array.from(new Set([path.resolve(prefix), real, inside]));
 }
 
 function referenceIsFile(ref: string | undefined): boolean {
@@ -141,7 +169,7 @@ function sourceRoots(projectDir: string, siblingSrcDirs: string[]): string[] {
   for (const name of ['lakefile.toml', 'lakefile.lean']) {
     const lakefile = path.join(projectDir, name);
     if (!fs.existsSync(lakefile)) continue;
-    for (const m of fs.readFileSync(lakefile, 'utf8').matchAll(/\bsrcDir\s*:?=\s*"([^"]+)"/g)) {
+    for (const m of fs.readFileSync(lakefile, 'utf8').matchAll(/\bsrcDir\s*:?=\s*["']([^"']+)["']/g)) {
       const dir = path.resolve(projectDir, m[1]);
       if (dir.startsWith(path.resolve(projectDir) + path.sep)) roots.push(dir);
     }
@@ -166,10 +194,16 @@ export function mapCompiledModules(
     for (const root of roots) {
       if (!path.resolve(file).startsWith(root + path.sep)) continue;
       const mod = fileToModuleName(root, file);
-      if (!map.has(mod) && fs.existsSync(path.join(lib, `${mod.split('.').join(path.sep)}.olean`))) {
-        map.set(mod, file);
-        break;
+      if (!fs.existsSync(path.join(lib, `${mod.split('.').join(path.sep)}.olean`))) continue;
+      const other = map.get(mod);
+      if (other && fs.readFileSync(other, 'utf8') !== fs.readFileSync(file, 'utf8')) {
+        // Picking one could hide what the real source does
+        throw new CouldNotCheckError(
+          `Two different files could be the source of the module ${mod}: ${other} and ${file}. Rename or remove the one that is not part of the project, then check again.`,
+        );
       }
+      if (!other) map.set(mod, file);
+      break;
     }
   }
   return map;
@@ -325,8 +359,29 @@ export async function verifyLeanProof(
   let cleanupDir: string | null = null;
   let referenceDir: string | undefined;
   let proofDir: string | undefined;
-  const emptyDirs: string[] = [];
-  let lentManifest: string | undefined;
+  /** Undo what we had to put in the project for the time of the check */
+  const undo: Array<() => void> = [];
+  const cleanUp = () => {
+    for (const step of undo.splice(0).reverse()) {
+      try {
+        step();
+      } catch {
+        // something else was put there; leave it
+      }
+    }
+    for (const dir of [cleanupDir, referenceDir, proofDir]) {
+      try {
+        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+    }
+  };
+  const onSignal = (signal: NodeJS.Signals) => {
+    cleanUp();
+    for (const s of ['SIGINT', 'SIGTERM'] as const) process.off(s, onSignal);
+    process.kill(process.pid, signal);
+  };
   let targetModules: string[] = [];
   let moduleFileMap = new Map<string, string>();
   let filesToScan: string[] = [];
@@ -378,7 +433,14 @@ export async function verifyLeanProof(
     }
   }
 
+  for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, onSignal);
   try {
+    const localPackages = cleanupDir === null ? pathPackages(projectDir) : [];
+    for (const dir of localPackages) {
+      for (const f of collectProjectLeanFiles(dir)) if (!filesToScan.includes(f)) filesToScan.push(f);
+    }
+    if (cleanupDir === null) refuseOwnBuildFolder([projectDir, ...localPackages]);
+
     // 1. Static source scan across ALL project / locally imported `.lean` files
     options.onProgress?.('lean-scan', `Scanning ${filesToScan.length} Lean file(s) for cheats and overrides...`);
     let staticFlags: StaticFlag[] = [];
@@ -419,15 +481,23 @@ export async function verifyLeanProof(
     const project: LeanProject = {
       dir: projectDir,
       official: packages.official,
-      trustedRoots: [...(prefix ? [realPath(prefix)] : []), ...packages.official.values()],
+      trustedRoots: [...(prefix ? toolchainRoots(prefix) : []), ...packages.official.values()],
     };
     const packagesDir = path.resolve(projectDir, readManifest(projectDir)?.packagesDir ?? '.lake/packages');
-    const mounts = Array.from(packages.official, ([name, from]) => ({ from, to: path.join(packagesDir, name) }));
+    // A package folder can be a link to a copy that several projects share
+    const mounts = Array.from(packages.official, ([name, from]) => ({ from, to: realPath(path.join(packagesDir, name)) }));
     for (const m of mounts) {
       if (fs.existsSync(m.to)) continue;
-      // A mount needs a folder to sit on. Lake must not find it empty afterwards.
-      fs.mkdirSync(m.to, { recursive: true });
-      emptyDirs.push(m.to);
+      if (isSandboxDisabled()) {
+        // Nothing can be mounted, so lend the project a link to our copy
+        fs.mkdirSync(path.dirname(m.to), { recursive: true });
+        fs.symlinkSync(m.from, m.to);
+        undo.push(() => fs.unlinkSync(m.to));
+      } else {
+        // A mount needs a folder to sit on. Lake must not find it empty afterwards.
+        fs.mkdirSync(m.to, { recursive: true });
+        undo.push(() => fs.rmdirSync(m.to));
+      }
     }
     options.onProgress?.('lean-build', `Building with pinned toolchain (${pinnedToolchain})...`);
     // In your own copy of a project, the proof may only write build results. It must not
@@ -444,13 +514,13 @@ export async function verifyLeanProof(
         throw new CouldNotCheckError('The project uses packages but has no lake-manifest.json, so their versions are unknown. Run `lake update` in it first.');
       }
       fs.writeFileSync(manifestPath, JSON.stringify({ version: 7, packagesDir: '.lake/packages', packages: [] }), 'utf8');
-      lentManifest = manifestPath;
+      undo.push(() => fs.rmSync(manifestPath, { force: true }));
     }
     const lakeBuild = (targets: string[]) =>
       runUntrusted(status.lakePath!, ['build', ...targets], {
         cwd: projectDir,
-        readable: cleanupDir !== null ? [] : [projectDir, ...siblingSrcDirs],
-        writable: [cleanupDir !== null ? projectDir : lakeDir],
+        readable: cleanupDir !== null ? [] : [projectDir, ...siblingSrcDirs, ...localPackages],
+        writable: cleanupDir !== null ? [projectDir] : [lakeDir, ...localPackages.map((d) => path.join(d, '.lake'))],
         mounts,
         readOnlyInside: [
           ...packageGitDirs,
@@ -494,6 +564,11 @@ export async function verifyLeanProof(
         `The sandbox could not start, so this proof was not checked: ${buildRes.stderr.trim().slice(0, 300)}`,
       );
     }
+    if (buildRes.code !== 0 && /read-only file system/i.test(buildOutput)) {
+      throw new CouldNotCheckError(
+        `The build wants to write outside the .lake folder, which proofcheck does not allow, so this proof was not checked:\n${buildOutput.slice(-600)}`,
+      );
+    }
     if (buildRes.code !== 0) {
       return {
         toolchain: pinnedToolchain,
@@ -518,6 +593,17 @@ export async function verifyLeanProof(
       if (proofDir) {
         moduleFileMap.set(PROOF_MODULE, absPath);
       } else if (isDir) {
+        // A compiled file can be older than its source: `lake build` only looks at the
+        // default targets. Build each one by name, and leave out what does not build.
+        const build = async (mods: string[]) => {
+          const res = await lakeBuild(mods.map((m) => `+${leanModuleName(m)}`));
+          if (res.code === 0) buildOutput += `\n${res.stdout}\n${res.stderr}`;
+          return res.code === 0;
+        };
+        const compiled = Array.from(moduleFileMap.keys());
+        if (compiled.length > 0 && !(await build(compiled))) {
+          for (const m of compiled) if (!(await build([m]))) moduleFileMap.delete(m);
+        }
         targetModules = Array.from(moduleFileMap.keys());
       } else {
         targetModules = Array.from(moduleFileMap).filter(([, f]) => f === absPath).map(([m]) => m);
@@ -529,10 +615,15 @@ export async function verifyLeanProof(
       }
     }
 
+    for (const dir of localPackages) {
+      for (const [m, f] of mapCompiledModules(dir, collectProjectLeanFiles(dir))) {
+        if (!moduleFileMap.has(m)) moduleFileMap.set(m, f);
+      }
+    }
+
     // Lean itself reports every declaration that uses sorry, including `example`s,
     // which never reach the compiled environment.
-    const sorryWarnings = buildOutput
-      .split(/\r?\n/)
+    const sorryWarnings = Array.from(new Set(buildOutput.split(/\r?\n/)))
       .filter((l) => /declaration uses ['`]sorry['`]/.test(l));
     for (const w of sorryWarnings) {
       const named = w.match(/([^\s:]+\.lean):\d+:\d+:/)?.[1];
@@ -585,7 +676,7 @@ export async function verifyLeanProof(
 
     // A reference file is compiled on its own. Its theorem name also says which theorem
     // of the proof to compare, unless the user named one.
-    let referenceTheorem: string | undefined;
+    let reference: TheoremInspection | undefined;
     if (referenceIsFile(options.referencePath)) {
       referenceDir = await compileReference(project, options.referencePath!);
       const refInspection = await inspectLeanModules({
@@ -595,17 +686,16 @@ export async function verifyLeanProof(
         extraModuleDirs: [referenceDir],
       });
       const names = refInspection.theorems;
-      referenceTheorem = (
+      reference =
         names.find((t) => t.name === options.theoremName) ??
-        selectMainTheorem(names, undefined, options.referencePath)
-      )?.name;
-      if (!referenceTheorem) {
+        selectMainTheorem(names, undefined, options.referencePath);
+      if (!reference) {
         throw new CouldNotCheckError(`The reference file ${options.referencePath} contains no theorem to compare with.`);
       }
     }
     const requested =
       options.theoremName ??
-      (inspection.theorems.some((t) => t.name === referenceTheorem) ? referenceTheorem : undefined);
+      (inspection.theorems.some((t) => t.name === reference?.name) ? reference?.name : undefined);
     const mainTheorem = selectMainTheorem(inspection.theorems, requested, primaryFile);
 
     // 5. Kernel replay via `leanchecker` (merged lean4checker)
@@ -623,16 +713,20 @@ export async function verifyLeanProof(
       try {
         const common = {
           project,
-          solutionModule: mainTheorem.module ?? targetModules[0],
-          solutionTheorem: mainTheorem.name,
+          solution: mainTheorem,
           referenceSourceLabel: options.referencePath,
           proofDir,
         };
-        if (referenceDir && referenceTheorem) {
-          referenceComparison = await compareTypesInLean({ ...common, referenceDir, referenceTheorem });
+        if (referenceDir && reference) {
+          referenceComparison = await compareTypesInLean({
+            ...common,
+            referenceDir,
+            referenceTheorem: reference.name,
+            referenceIndex: reference.index,
+          });
           // For a single file, also ask Lean's official `lake comparator`. It needs the
           // same theorem name on both sides; both checks have to agree.
-          if (referenceComparison.matched && cleanupDir !== null && primaryFile && referenceTheorem === mainTheorem.name) {
+          if (referenceComparison.matched && cleanupDir !== null && primaryFile && reference.name === mainTheorem.name) {
             const official = await runLakeComparator({
               challengeSource: fs.readFileSync(options.referencePath, 'utf8'),
               solutionSource: fs.readFileSync(primaryFile, 'utf8'),
@@ -725,21 +819,7 @@ export async function verifyLeanProof(
       durationMs: Date.now() - start,
     };
   } finally {
-    if (lentManifest) fs.rmSync(lentManifest, { force: true });
-    for (const dir of emptyDirs) {
-      try {
-        fs.rmdirSync(dir);
-      } catch {
-        // something was put there; leave it
-      }
-    }
-    for (const dir of [cleanupDir, referenceDir, proofDir]) {
-      if (!dir) continue;
-      try {
-        fs.rmSync(dir, { recursive: true, force: true });
-      } catch {
-        // ignore
-      }
-    }
+    for (const s of ['SIGINT', 'SIGTERM'] as const) process.off(s, onSignal);
+    cleanUp();
   }
 }
