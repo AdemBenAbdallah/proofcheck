@@ -4,13 +4,31 @@
   "description": "Local, open-source proof auditor: verify whether a Lean 4 or informal math proof actually proves what it claims, using your own AI CLI subscription.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AdemBenAbdallah/proofcheck.git"
+  },
+  "homepage": "https://github.com/AdemBenAbdallah/proofcheck#readme",
+  "bugs": {
+    "url": "https://github.com/AdemBenAbdallah/proofcheck/issues"
+  },
+  "keywords": [
+    "lean4",
+    "theorem-proving",
+    "proof",
+    "math",
+    "verification",
+    "ai",
+    "mcp",
+    "cli"
+  ],
   "bin": {
-    "proofcheck": "./dist/src/cli.js"
+    "proofcheck": "dist/src/cli.js"
   },
   "main": "./dist/src/index.js",
   "files": [
-    "dist",
-    "assets",
+    "dist/src",
+    "!dist/src/**/*.map",
     "README.md"
   ],
   "engines": {
@@ -18,7 +36,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "prepublishOnly": "npm run build",
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "prepare": "npm run clean && npm run build",
     "test": "npm run build && node --test dist/test/*.test.js",
     "bench": "npm run build && node dist/bench/run-bench.js",
     "audit:network": "node dist/test/audit-network-cli.js"

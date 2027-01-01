@@ -1,0 +1,79 @@
+name: Fool proofcheck
+description: Send a proof that doesn't prove its claim, or an honest proof that was refused.
+title: "[cheat] "
+labels: ["cheat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read the [rules](https://github.com/AdemBenAbdallah/proofcheck/blob/master/CHALLENGE.md) first. They're short.
+        Found a way out of the sandbox? Don't post it here. [Tell us privately](https://github.com/AdemBenAbdallah/proofcheck/security/policy).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you sending?
+      options:
+        - A Lean proof that cheats
+        - A written proof that cheats
+        - An honest proof that proofcheck refused
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: The claim
+      description: One clear sentence in plain English. This is what the proof is supposed to prove.
+      placeholder: For every natural number n, n < n + 1.
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: The proof
+      description: "Paste the whole proof as text. For several Lean files, start each one with a line like `-- FILE: Util/Arith.lean`. Please don't attach files."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: trick
+    attributes:
+      label: What's wrong with it?
+      description: Explain the trick so that we can check it. For example, a number where the claim and the theorem disagree, or the step that fails and why. For an honest proof, say why it's right.
+    validations:
+      required: true
+  - type: input
+    id: theorem
+    attributes:
+      label: Theorem name (Lean only)
+      description: The theorem that should be checked. Leave it empty if it's the last one in the file.
+  - type: input
+    id: versions
+    attributes:
+      label: Lean and Mathlib version (Lean only)
+      placeholder: Lean 4.36.0, Mathlib v4.36.0
+  - type: textarea
+    id: result
+    attributes:
+      label: What did proofcheck say?
+      description: If you ran it, give the answer, the version (`proofcheck --version`) and the AI you used. You can send a cheat without running it.
+  - type: input
+    id: ai
+    attributes:
+      label: Did an AI help write it?
+      placeholder: No, or the name of the AI
+  - type: input
+    id: credit
+    attributes:
+      label: How should we credit you?
+      description: A name or nickname, with a link if you like, or "anonymous". Your GitHub name stays visible on this issue.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you send it
+      options:
+        - label: The proof doesn't touch files, the network or other programs.
+          required: true
+        - label: I wrote this or am allowed to share it, and it can be published here under the MIT license.
+          required: true
