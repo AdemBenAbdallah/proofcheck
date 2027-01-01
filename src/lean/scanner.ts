@@ -400,14 +400,13 @@ export function findDeclarationLine(
     const cleaned = stripLeanCommentsAndStrings(content);
     const lines = cleaned.split(/\r?\n/);
     const shortName = declName.split('.').pop() ?? declName;
-    const escapedFull = declName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedFull = declName.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
     const escapedShort = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const reFull = new RegExp(
-      `\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+${escapedFull}\\b`,
-    );
-    const reShort = new RegExp(
-      `\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+${escapedShort}\\b`,
-    );
+    // `\b` would end a name too early: it stops before ' and ₁, so `foo` matched `foo'`
+    const keyword = '\\b(?:theorem|lemma|def|abbrev|structure|inductive|axiom|opaque|instance)\\s+';
+    const end = "(?![\\p{L}\\p{N}_'!?.])";
+    const reFull = new RegExp(`${keyword}(?:_root_\\.)?${escapedFull}${end}`, 'u');
+    const reShort = new RegExp(`${keyword}${escapedShort}${end}`, 'u');
     for (let i = 0; i < lines.length; i++) {
       if (reFull.test(lines[i])) return i + 1;
     }

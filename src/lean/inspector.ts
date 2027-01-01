@@ -125,6 +125,7 @@ export async function inspectLeanModules(options: {
       module: string;
       prettyType: string;
       explicitType: string;
+      line?: number | null;
       axioms: string[];
       localDefinitions: Array<{
         name: string;
@@ -150,7 +151,8 @@ export async function inspectLeanModules(options: {
   const allowedSet = new Set<string>(ALLOWED_AXIOMS);
   const theorems: TheoremInspection[] = parsed.theorems.map((t) => {
     const file = options.moduleFileMap.get(t.module);
-    const line = file ? findDeclarationLine(file, t.name) : undefined;
+    const sourceLine = file ? findDeclarationLine(file, t.name) : undefined;
+    const line = t.line ?? sourceLine;
     const disallowedAxioms = t.axioms.filter((a) => !allowedSet.has(a));
     const hasSorryAx = t.axioms.some((a) => a === 'sorryAx' || a.endsWith('.sorryAx'));
     const localDefinitions: LocalDefinitionInfo[] = t.localDefinitions.map((d) => {
@@ -184,6 +186,7 @@ export async function inspectLeanModules(options: {
       junkValueOperations: t.junkValueOperations ?? [],
       file,
       line,
+      writtenInSource: sourceLine !== undefined,
     };
   });
 
