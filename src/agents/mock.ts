@@ -91,7 +91,7 @@ export function createMockAgent(): AgentBackend {
         }
 
         // Detect custom local instance overriding LT/LE/Add/Mul (flagged in SUSPICIOUS_FLAGS or LOCAL_DEFINITIONS)
-        if (/\[local_instance\]/.test(prompt) || /LOCAL_DEFINITIONS:[\s\S]*?\binst(?:LT|LE|Add|Mul)/.test(prompt)) {
+        if (/\[local_instance\]/.test(prompt) || /\[INSTANCE written by the proof itself\]/.test(prompt)) {
           differences.push({
             category: 'notation_override',
             claimed: 'Standard arithmetic/ordering operator',
