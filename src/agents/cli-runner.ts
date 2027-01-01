@@ -24,11 +24,20 @@ async function runClaude(
     args.push('--append-system-prompt', options.systemPrompt);
   }
 
-  const res = await runProcess(bin, args, {
-    stdin: prompt,
-    timeoutMs: options.timeoutMs ?? 120_000,
-    env: process.env,
-  });
+  // An empty folder: started in the proof's folder, Claude Code would load that folder's
+  // settings (which can run commands) and its CLAUDE.md (which can talk to the judge).
+  const workDir = fs.mkdtempSync(path.join(getSafeTmpDir(), 'judge-'));
+  let res;
+  try {
+    res = await runProcess(bin, args, {
+      cwd: workDir,
+      stdin: prompt,
+      timeoutMs: options.timeoutMs ?? 120_000,
+      env: process.env,
+    });
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
 
   if (res.code !== 0) {
     throw new Error(

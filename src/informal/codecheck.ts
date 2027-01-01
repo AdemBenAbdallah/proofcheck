@@ -2,7 +2,7 @@ import type { AgentId, ComputationalCheck, InformalStep } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
 import { whichBinary } from '../lean/toolchain.js';
-import { runUntrusted } from '../sandbox.js';
+import { runUntrusted, sandboxStatus } from '../sandbox.js';
 
 interface RawCodeCheckJson {
   applicable?: boolean;
@@ -86,6 +86,22 @@ export async function runSmallCaseCodeCheck(options: {
         counterexampleFound: false,
         stdout: '',
         stderr: safety.reason ?? 'Blocked by static safety filter.',
+      },
+    ];
+  }
+
+  // No sandbox (macOS, Windows, or bubblewrap missing): skip this extra check and say so,
+  // instead of failing the whole review. The AI reviewers still run.
+  if (sandboxStatus().kind === 'none') {
+    return [
+      {
+        description,
+        code,
+        ran: false,
+        passed: true,
+        counterexampleFound: false,
+        stdout: '',
+        stderr: 'Skipped: no sandbox is available to run the Python check (install bubblewrap on Linux).',
       },
     ];
   }

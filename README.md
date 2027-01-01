@@ -118,7 +118,11 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 
 **When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, the answer is at most NEEDS EXPERT, whatever the AI judges say.
 
-**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, the rest of the system is read-only, and there is no network. The proof can only write to its own work folder. Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless you pass `--no-sandbox`. Only do that for proofs you trust.
+**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. The proof can only write its own build results.
+
+Only one step uses the network: downloading Mathlib's ready-made files, if your project doesn't have them yet. proofcheck does that only when no code from the project can run in that step. Otherwise it stops and tells you what to do. It also refuses a project that asks for an unofficial version of Lean.
+
+For a stranger's proof, take only the `.lean` files. Leave their `.lake` folder behind, because proofcheck believes the compiled Mathlib files in it. Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless you pass `--no-sandbox`. Only do that for proofs you trust.
 
 ---
 

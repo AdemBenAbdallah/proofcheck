@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getLeanEnv, runProcess, whichBinary } from './toolchain.js';
+import { getLeanEnv, neutralDir, pinnedToolchainFor, runProcess, whichBinary } from './toolchain.js';
 
 /**
  * Decide which compiled Lean code is TRUSTED library code by where its .olean file
@@ -35,10 +35,11 @@ function real(p: string): string {
 async function toolchainPrefix(projectDir: string): Promise<string | null> {
   const lean = whichBinary('lean');
   if (!lean) return null;
-  // `lean --print-prefix` only asks elan which toolchain applies; no project code runs.
+  // Started away from the project: elan would otherwise run whatever program the
+  // project's `lean-toolchain` file points at, outside the sandbox.
   const res = await runProcess(lean, ['--print-prefix'], {
-    cwd: projectDir,
-    env: getLeanEnv(),
+    cwd: neutralDir(),
+    env: { ...getLeanEnv(), ...pinnedToolchainFor(projectDir) },
     timeoutMs: 60_000,
   });
   const out = res.stdout.trim().split(/\r?\n/).pop()?.trim();
@@ -135,4 +136,49 @@ export async function computeTrustedRoots(projectDir: string): Promise<TrustedRo
     roots.push(real(pkgDir));
   }
   return { roots, rejectedPackages };
+}
+
+/**
+ * `lake exe cache get` needs the network, and Lake runs every `lakefile.lean` it loads.
+ * Returns why this project could run its own code in that step, or null if only
+ * official packages take part.
+ */
+export async function networkStepProblem(projectDir: string): Promise<string | null> {
+  if (fs.existsSync(path.join(projectDir, 'lakefile.lean'))) {
+    return 'its `lakefile.lean` is a program that would run with it';
+  }
+  let toml: string;
+  let manifest: {
+    packagesDir?: string;
+    packages?: Array<{ name?: string; type?: string; url?: string; subDir?: string | null; configFile?: string }>;
+  };
+  try {
+    toml = fs.readFileSync(path.join(projectDir, 'lakefile.toml'), 'utf8');
+    manifest = JSON.parse(fs.readFileSync(path.join(projectDir, 'lake-manifest.json'), 'utf8'));
+  } catch {
+    return 'it has no readable `lakefile.toml` and `lake-manifest.json`';
+  }
+  // The project could define its own program called `cache`; a backslash could hide the name
+  if (/cache/i.test(toml) || toml.includes('\\')) {
+    return 'its `lakefile.toml` may define its own `cache` program';
+  }
+  if ((manifest.packagesDir ?? '.lake/packages') !== '.lake/packages') {
+    return 'its packages are kept in an unusual folder';
+  }
+  for (const pkg of manifest.packages ?? []) {
+    const name = pkg.name ?? '(unnamed)';
+    if (
+      pkg.type !== 'git' ||
+      !OFFICIAL_URL.test(pkg.url ?? '') ||
+      pkg.subDir ||
+      !/^[A-Za-z0-9_.-]+$/.test(name) ||
+      !['lakefile.lean', 'lakefile.toml'].includes(pkg.configFile ?? 'lakefile.lean')
+    ) {
+      return `its package \`${name}\` is not an official one`;
+    }
+  }
+  // Official packages that are already here must be unmodified (missing ones are downloaded fresh)
+  const { rejectedPackages } = await computeTrustedRoots(projectDir);
+  const changed = rejectedPackages.find((r) => !r.includes(': not downloaded at '));
+  return changed ? `of this package: ${changed}` : null;
 }

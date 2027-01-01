@@ -11,12 +11,22 @@ import { runProcess, whichBinary, type CommandResult } from './lean/toolchain.js
  *
  * Linux: bubblewrap. The whole filesystem is read-only, $HOME and /tmp are empty
  * throwaway tmpfs mounts (so ~/.ssh, browser profiles and tokens are invisible),
- * only the work folders listed in `writable` can be written, and the network is
- * off unless `network: true`.
+ * /run is empty too (so the code cannot talk to programs running on your computer,
+ * such as the session D-Bus or Docker), environment variables are cut down to a short
+ * list (so API keys are invisible), only the work folders listed in `writable` can be
+ * written, and the network is off unless `network: true`.
  *
  * If no sandbox is available we refuse to run untrusted code, unless the user
  * explicitly opted out with `--no-sandbox` / PROOFCHECK_NO_SANDBOX=1.
  */
+
+/** The project itself tries something that could reach outside the sandbox, so we do not run it. */
+export class UnsafeProjectError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsafeProjectError';
+  }
+}
 
 export class SandboxUnavailableError extends Error {
   constructor() {
@@ -47,7 +57,8 @@ export function sandboxStatus(): { kind: 'bwrap' | 'none' | 'disabled'; detail: 
   if (bwrap) {
     return {
       kind: 'bwrap',
-      detail: 'bubblewrap: read-only system, empty home folder, no network, only the work folder writable',
+      detail:
+        'bubblewrap: read-only system, empty home folder, no network for the proof, only the work folder writable',
     };
   }
   return { kind: 'none', detail: 'no sandbox available (install bubblewrap)' };
@@ -61,6 +72,14 @@ function realDir(p: string): string {
   }
 }
 
+function accountHome(): string {
+  try {
+    return os.userInfo().homedir;
+  } catch {
+    return os.homedir();
+  }
+}
+
 /** Directories under $HOME the command itself needs to read (its install prefix). */
 function binaryPrefixUnderHome(cmd: string, home: string): string[] {
   const out: string[] = [];
@@ -70,6 +89,57 @@ function binaryPrefixUnderHome(cmd: string, home: string): string[] {
     if (!candidate.startsWith(home + path.sep)) continue;
     // bind the install prefix, e.g. ~/.local/share/mise/installs/python/3.13.1
     out.push(path.dirname(path.dirname(candidate)));
+  }
+  return out;
+}
+
+/**
+ * Environment variables the proof's code may see. Everything else is dropped: a shell
+ * often holds API keys and tokens, and the proof could print them into the report.
+ */
+const SANDBOX_ENV = new Set([
+  'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM', 'LANG', 'LANGUAGE', 'TZ', 'TMPDIR',
+  'ELAN_HOME', 'ELAN_TOOLCHAIN',
+  'LEAN_PATH', 'LEAN_SRC_PATH', 'LEAN_SYSROOT', 'LEAN_CC', 'LEAN_NUM_THREADS',
+  'LAKE_HOME', 'LAKE_NO_CACHE', 'MATHLIB_CACHE_DIR', 'XDG_CACHE_HOME',
+  'LD_LIBRARY_PATH', 'NIX_LD', 'NIX_LD_LIBRARY_PATH',
+]);
+/** Only needed by the one step that uses the network (fetching the Mathlib cache). */
+const SANDBOX_NETWORK_ENV = new Set([
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY',
+  'SSL_CERT_FILE', 'SSL_CERT_DIR', 'CURL_CA_BUNDLE', 'GIT_SSL_CAINFO', 'NIX_SSL_CERT_FILE',
+]);
+
+export function sandboxEnv(env: NodeJS.ProcessEnv, network = false): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [name, value] of Object.entries(env)) {
+    if (
+      SANDBOX_ENV.has(name) ||
+      name.startsWith('LC_') ||
+      (network && SANDBOX_NETWORK_ENV.has(name.toUpperCase()))
+    ) {
+      out[name] = value;
+    }
+  }
+  return out;
+}
+
+/**
+ * Hide /run. Its sockets belong to programs outside the sandbox (session D-Bus,
+ * Docker, ...). A read-only mount and no network do not stop code from connecting to
+ * them, and some of them will start any program for the caller.
+ */
+function hideRunArgs(network: boolean): string[] {
+  const out: string[] = [];
+  for (const dir of new Set(['/run', realDir('/var/run')])) {
+    if (fs.existsSync(dir)) out.push('--tmpfs', dir);
+  }
+  // NixOS keeps its programs here
+  out.push('--ro-bind-try', '/run/current-system', '/run/current-system');
+  if (network) {
+    // /etc/resolv.conf is often a link into /run; without it, no name can be looked up
+    const resolv = realDir('/etc/resolv.conf');
+    if (resolv.startsWith('/run/')) out.push('--ro-bind-try', resolv, resolv);
   }
   return out;
 }
@@ -95,12 +165,15 @@ export function buildBwrapArgs(
   options: UntrustedRunOptions,
 ): string[] {
   const home = os.homedir();
+  // $HOME can point elsewhere (account switchers do that): hide the real home folder too
+  const homes = new Set([home, accountHome()].filter((h) => h !== '/' && fs.existsSync(h)));
   const b: string[] = [
     '--ro-bind', '/', '/',
     '--dev', '/dev',
     '--proc', '/proc',
     '--tmpfs', '/tmp',
-    '--tmpfs', home,
+    ...hideRunArgs(options.network === true),
+    ...[...homes].flatMap((h) => ['--tmpfs', h]),
     '--unshare-pid',
     '--unshare-ipc',
     '--unshare-uts',
@@ -157,7 +230,7 @@ export async function runUntrusted(
   // Only the folders the caller names are visible/writable; temp files go to the
   // sandbox's own empty /tmp.
   return runProcess(bwrap, buildBwrapArgs(cmd, args, options), {
-    env: { ...(options.env ?? process.env), TMPDIR: '/tmp' },
+    env: { ...sandboxEnv(options.env ?? process.env, options.network), TMPDIR: '/tmp' },
     stdin: options.stdin,
     timeoutMs: options.timeoutMs,
   });
@@ -211,12 +284,13 @@ export async function runAgentSandboxed(
   options: { stdin?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv; writable?: string[] },
 ): Promise<CommandResult> {
   const status = sandboxStatus();
-  if (status.kind !== 'bwrap' || process.env.PROOFCHECK_AGENT_SANDBOX === '0') {
-    return runProcess(cmd, args, options);
-  }
   const dirs = agentSandboxDirs(agent);
+  // Always an empty folder: started in the proof's folder, the CLI would load settings from there
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proofcheck-agent-'));
   try {
+    if (status.kind !== 'bwrap' || process.env.PROOFCHECK_AGENT_SANDBOX === '0') {
+      return await runProcess(cmd, args, { ...options, cwd: workDir });
+    }
     const bwrap = whichBinary('bwrap')!;
     return await runProcess(
       bwrap,
