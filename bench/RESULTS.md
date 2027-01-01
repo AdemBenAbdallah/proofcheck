@@ -198,6 +198,31 @@ Then the gaps that this page still listed:
 48. **Trying one step of a written proof in Lean never worked inside the sandbox:** Lean could not see
     the file. The report then said that Lean did not accept the step.
 
+A fresh attempt to get a false proof accepted, against all of this, found more. All fixed:
+
+49. **A proof could swap the `--ref` statement for its own,** when it was a file that no library of
+    its project covers: the file left a compiled module with the reference's name. VERIFIED, with no
+    AI asked. The reference now has a name the proof cannot know and is looked up first, and only
+    what Lean itself made is kept from such a file.
+50. **A home-made instance inside a structure, or late in a long definition,** was not shown to the
+    judges. `@Nat.cast Int ⟨fun _ => 7⟩ n = 7` reads as "n = 7". Definitions are shown in full, with
+    their hidden arguments, and such an instance blocks VERIFIED whatever the judges say.
+51. **The list of Lean's junk values** (point 8) missed `a - b` behind a definition, behind another
+    name for `Nat`, or written `Nat.sub a b`.
+52. **Comments next to a flagged line,** and file names, could carry a message to the judges.
+53. **Written proofs in LaTeX** were reviewed with their comments and everything after
+    `\end{document}`, which no reader sees, and without the files they include. Now the reviewers
+    get what the reader gets. If a part is missing, the answer is at most NEEDS EXPERT.
+54. **A Python check that printed a counterexample** but ended normally was counted as passed.
+55. **A project could show its code any folder next to it,** or write into the `.lake` of a project
+    there. Now only when both are in the same git repository, and never a hidden folder.
+56. **A proof could print its own "VERDICT: VERIFIED"** in the terminal, or in the Markdown report,
+    through a theorem name or a build message. Such text is now cleaned and marked.
+57. **Judges run with Claude** could still have your own MCP servers as tools. Now they have none.
+58. **Equal statements were called different** by `--ref` when they used a private definition, listed
+    their universe names in another order, or when the reference is a `def Goal : Prop`. A theorem
+    named `eq_1` or `match_1` was not found at all.
+
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
 stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.

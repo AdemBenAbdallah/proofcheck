@@ -11,6 +11,7 @@ import { runLakeComparator, runLeanChecker } from './comparator.js';
 import { CouldNotCheckError } from '../errors.js';
 import { isSandboxDisabled, runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import {
+  PROOF_MODULE,
   REFERENCE_MODULE,
   compareTypesInLean,
   compileAlone,
@@ -18,7 +19,7 @@ import {
   inspectLeanModules,
   type LeanProject,
 } from './inspector.js';
-import { fetchOtherPackages, importedModules, otherPackageFiles, pathPackages, prepareOfficialPackages, readManifest } from './packages.js';
+import { fetchOtherPackages, importedModules, otherPackageFiles, pathPackages, prepareOfficialPackages, readManifest, sameRepository } from './packages.js';
 import { projectOwnPackages, toolchainPrefix } from './trust.js';
 import { collectProjectLeanFiles, scanLeanSource, stripLeanCommentsAndStrings } from './scanner.js';
 import {
@@ -40,15 +41,13 @@ export interface LeanVerifyOptions {
 /** Time for building the proof. Large projects need more than a few minutes. */
 const BUILD_TIMEOUT_MINUTES = 30;
 
-const PROOF_MODULE = 'ProofcheckProof';
-
 function collectSiblingSrcDirs(projectDir: string): string[] {
   const parentDir = path.dirname(path.resolve(projectDir));
   const out: string[] = [];
   for (const name of ['lakefile.toml', 'lakefile.lean']) {
     const lf = path.join(projectDir, name);
     if (!fs.existsSync(lf)) continue;
-    const text = fs.readFileSync(lf, 'utf8');
+    const text = withoutComments(lf);
     const re = /\bsrcDir\s*(?::=|=)\s*["']([^"']+)["']/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
@@ -67,11 +66,22 @@ function collectSiblingSrcDirs(projectDir: string): string[] {
         fs.statSync(resolved).isDirectory() &&
         !out.includes(resolved)
       ) {
+        if (!sameRepository(projectDir, resolved)) {
+          throw new CouldNotCheckError(
+            `The project also builds files from ${raw}, outside its own folder. proofcheck only shows it that folder when both are in the same git repository, so this proof was not checked.`,
+          );
+        }
         out.push(resolved);
       }
     }
   }
   return out;
+}
+
+/** Source of a lakefile without its comments. */
+function withoutComments(lakefile: string): string {
+  const source = fs.readFileSync(lakefile, 'utf8');
+  return lakefile.endsWith('.lean') ? stripLeanCommentsAndStrings(source, true) : source.replace(/^\s*#.*$/gm, '');
 }
 
 /** False if `p` is a link that leads out of `root`, for example to a private folder. */
@@ -104,9 +114,7 @@ function refuseOwnBuildFolder(dirs: string[]): void {
     for (const name of ['lakefile.toml', 'lakefile.lean']) {
       const file = path.join(dir, name);
       if (!fs.existsSync(file)) continue;
-      const source = fs.readFileSync(file, 'utf8');
-      const code = name.endsWith('.lean') ? stripLeanCommentsAndStrings(source) : source.replace(/^\s*#.*$/gm, '');
-      const option = code.match(/\b(?:buildDir|leanLibDir)\b/)?.[0];
+      const option = withoutComments(file).match(/\b(?:buildDir|leanLibDir)\b/)?.[0];
       if (option) {
         throw new CouldNotCheckError(
           `${file} sets ${option}. proofcheck only checks projects that build into .lake/build, so this proof was not checked. Remove that line to check it.`,
@@ -169,7 +177,7 @@ function sourceRoots(projectDir: string, siblingSrcDirs: string[]): string[] {
   for (const name of ['lakefile.toml', 'lakefile.lean']) {
     const lakefile = path.join(projectDir, name);
     if (!fs.existsSync(lakefile)) continue;
-    for (const m of fs.readFileSync(lakefile, 'utf8').matchAll(/\bsrcDir\s*:?=\s*["']([^"']+)["']/g)) {
+    for (const m of withoutComments(lakefile).matchAll(/\bsrcDir\s*:?=\s*["']([^"']+)["']/g)) {
       const dir = path.resolve(projectDir, m[1]);
       if (dir.startsWith(path.resolve(projectDir) + path.sep)) roots.push(dir);
     }
@@ -242,15 +250,6 @@ export function selectMainTheorem(
   );
 }
 
-function extractLeanImports(source: string): string[] {
-  const imports: string[] = [];
-  for (const line of source.split(/\r?\n/)) {
-    const m = line.match(/^\s*import\s+([A-Za-z0-9_.]+)/);
-    if (m) imports.push(m[1]);
-  }
-  return imports;
-}
-
 /**
  * Prepare a standalone `.lean` file in a temporary Lake project so we can run
  * full `lake build`, `leanchecker`, Lean MetaM inspection, and `lake comparator`.
@@ -269,7 +268,8 @@ function prepareStandaloneWorkspace(
   const workDir = fs.mkdtempSync(path.join(tmpRoot, 'lean-single-'));
   const srcDir = path.dirname(path.resolve(leanFile));
   const rawBase = path.basename(leanFile, '.lean').replace(/[^A-Za-z0-9_]/g, '_');
-  const mainModule = /^[A-Z]/.test(rawBase)
+  // Never the name of a library: Init.lean would be built as a part of Lean itself
+  const mainModule = /^[A-Z]/.test(rawBase) && !/^(?:Init|Std|Lean|Lake|Mathlib|Batteries)$/.test(rawBase)
     ? rawBase
     : `Proof_${rawBase}`;
 
@@ -285,7 +285,7 @@ function prepareStandaloneWorkspace(
 
   // Copy any local sibling imported `.lean` files referenced by the standalone file
   const visited = new Set<string>();
-  const queue = extractLeanImports(mainSource);
+  const queue = importedModules(mainSource);
   while (queue.length > 0) {
     const mod = queue.shift()!;
     if (visited.has(mod)) continue;
@@ -302,7 +302,7 @@ function prepareStandaloneWorkspace(
       extraRefFiles.push({ relPath, content });
       const topLib = mod.split('.')[0];
       if (!extraLibs.includes(topLib)) extraLibs.push(topLib);
-      for (const subImp of extractLeanImports(content)) {
+      for (const subImp of importedModules(content)) {
         if (!visited.has(subImp)) queue.push(subImp);
       }
     }
@@ -725,8 +725,8 @@ export async function verifyLeanProof(
             referenceIndex: reference.index,
           });
           // For a single file, also ask Lean's official `lake comparator`. It needs the
-          // same theorem name on both sides; both checks have to agree.
-          if (referenceComparison.matched && cleanupDir !== null && primaryFile && reference.name === mainTheorem.name) {
+          // same names on both sides, private ones included; both checks have to agree.
+          if (referenceComparison.matched && !referenceComparison.otherNames && cleanupDir !== null && primaryFile && reference.name === mainTheorem.name) {
             const official = await runLakeComparator({
               challengeSource: fs.readFileSync(options.referencePath, 'utf8'),
               solutionSource: fs.readFileSync(primaryFile, 'utf8'),

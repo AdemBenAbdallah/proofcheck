@@ -168,6 +168,16 @@ def classifyJunk (n : String) (args : Array Expr) : Option String :=
     if ty0 == "Nat" then some "division on natural numbers (rounds down; x / 0 = 0)"
     else if ty0 == "Int" then some "division on integers (rounds; x / 0 = 0)"
     else some "division (x / 0 = 0)"
+  | "Sub.sub" => if ty0 == "Nat" then some "subtraction on natural numbers (truncated: a - b = 0 when a < b)" else none
+  | "Nat.sub" => some "subtraction on natural numbers (truncated: a - b = 0 when a < b)"
+  | "Div.div" | "Nat.div" | "Int.div" | "Int.ediv" | "Int.tdiv" | "Int.fdiv" => some "division (rounds on whole numbers; x / 0 = 0)"
+  | "Mod.mod" | "Nat.mod" | "Int.emod" | "Int.tmod" | "Int.fmod" => some "remainder (x % 0 = x)"
+  | "HAdd.hAdd" | "HMul.hMul" =>
+    if ["Fin", "BitVec", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Int8", "Int16", "Int32", "Int64", "ISize"].contains ty0
+      then some "arithmetic on a type of limited size (wraps around)" else none
+  | "getElem!" | "GetElem?.getElem!" | "List.head!" | "List.getLast!" | "List.get!" | "Option.get!" | "Array.get!" | "Array.back!" =>
+    some "element access with ! (a default value when there is no such element)"
+  | "List.getD" | "Array.getD" | "Option.getD" | "List.headD" => some "element access with a default value when there is no such element"
   | "HMod.hMod" => some "remainder (x % 0 = x)"
   | "Inv.inv" => some "inverse (0⁻¹ = 0)"
   | "Real.log" => some "Real.log (log 0 = 0, and log x = log |x| for x < 0)"
@@ -217,23 +227,35 @@ def classifyJunk (n : String) (args : Array Expr) : Option String :=
   | "Real.arctan" => none
   | _ => none
 
-partial def junkOps (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :=
+/-- Abbreviations like "abbrev Natural := Nat" must not hide which numbers are meant. -/
+def unfoldHead (env : Environment) (e : Expr) : Expr := Id.run do
+  let mut e := e.consumeMData
+  for _ in [0:20] do
+    match e.getAppFn with
+    | .const c ls =>
+      match env.find? c with
+      | some (.defnInfo d) => e := ((d.value.instantiateLevelParams d.levelParams ls).beta e.getAppArgs).consumeMData
+      | _ => return e
+    | _ => return e
+  return e
+
+partial def junkOps (env : Environment) (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :=
   match e with
   | .app .. =>
     let fn := e.getAppFn
     let args := e.getAppArgs
     let acc := match fn.constName? with
-      | some n => match classifyJunk n.toString args with
+      | some n => match classifyJunk n.toString (args.map (unfoldHead env)) with
         | some d => acc.insert d
         | none => acc
       | none => acc
-    let acc := junkOps fn acc
-    args.foldl (fun a x => junkOps x a) acc
-  | .lam _ t b _ => junkOps b (junkOps t acc)
-  | .forallE _ t b _ => junkOps b (junkOps t acc)
-  | .letE _ t v b _ => junkOps b (junkOps v (junkOps t acc))
-  | .mdata _ b => junkOps b acc
-  | .proj _ _ b => junkOps b acc
+    let acc := junkOps env fn acc
+    args.foldl (fun a x => junkOps env x a) acc
+  | .lam _ t b _ => junkOps env b (junkOps env t acc)
+  | .forallE _ t b _ => junkOps env b (junkOps env t acc)
+  | .letE _ t v b _ => junkOps env b (junkOps env v (junkOps env t acc))
+  | .mdata _ b => junkOps env b acc
+  | .proj _ _ b => junkOps env b acc
   | _ => acc
 
 partial def collectAxiomsMemo (env : Environment) (c : Name) :
@@ -293,6 +315,22 @@ def collectReachable (env : Environment) (roots : Array Name) : Std.HashSet Name
     | some (.inductInfo v) => stack := stack ++ v.type.getUsedConstants ++ v.ctors.toArray
     | _ => pure ()
   return seen
+
+/-- A home-made instance written inside a statement or definition, like @Nat.cast Int ⟨fun _ => 7⟩ n.
+    Printed the usual way it cannot be seen. -/
+def makesInstance (env : Environment) (classes : Std.HashSet Name) (isLocal : Name → Bool) (e : Expr) : Bool :=
+  (e.find? fun
+    | .const c _ => match env.find? c with
+      | some (.ctorInfo v) => classes.contains v.induct && !isLocal v.induct &&
+          !["Decidable", "Fintype"].contains v.induct.toString && !isPropClass env v.induct
+      | _ => false
+    | _ => false).isSome
+where
+  /-- Classes of propositions: the kernel checked the proof in such an instance. -/
+  isPropClass (env : Environment) (c : Name) : Bool :=
+    match env.find? c with
+    | some info => info.type.getForallBody == .sort .zero
+    | none => false
 
 def inspect (env : Environment) (job : Job) : IO Json := do
   let (trusted, untrustedMods, externalMods) ← trustedModules env job.trustedRoots
@@ -373,7 +411,9 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       -- section of a module file) have a mangled internal name: report them under
       -- their user-facing name instead of skipping them.
       let userName := (privateToUserName? name).getD name
-      if userName.isInternal || userName.isInternalDetail then continue
+      -- Helpers that Lean makes by itself (eq_1, match_1, ...), but not a theorem of that
+      -- name that has its own line in the source
+      if (userName.isInternal || userName.isInternalDetail) && !lines.contains name then continue
       let some info := env.find? name | continue
       let .thmInfo _ := info | continue
       let (axioms, nextCache) := (collectAxiomsMemo env name).run axCache
@@ -381,6 +421,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       let long := tooLong info.type
       let prettyTy ← if long then pure "(too long to print)" else pp env info.type
       let explicitTy ← if long then pure "(too long to print)" else ppExplicit env info.type
+      let mut inlineInstance := makesInstance env classes isLocal info.type
+      let mut junk := junkOps env info.type {}
       let mut odd := oddName userName || hasOddName info.type || info.levelParams.any oddName
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
@@ -423,6 +465,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | _ => none
         let long := tooLong ci.type || value?.any tooLong
         if long then truncated := true
+        unless instStd || kind == "theorem" do
+          if makesInstance env classes isLocal ci.type || value?.any (makesInstance env classes isLocal) then
+            inlineInstance := true
+        junk := junkOps env ci.type junk
+        if let some v := value? then junk := junkOps env v junk
         odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
         let valStr ← match value? with
           | some v => pure (some (← if long then pure "(too long to print)" else pp env v))
@@ -430,10 +477,12 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         let expValStr ← match value? with
           | some v => if long then pure none else pure (some (← ppExplicit env v))
           | none => pure none
+        let explicitTy ← if tooLong ci.type then pure "" else ppExplicit env ci.type
         let modName := (env.getModuleIdxFor? c).map (fun idx => env.header.moduleNames[idx.toNat]!.toString) |>.getD ""
         ldefs := ldefs.push <| Json.mkObj [
           ("name", toJson c.toString), ("kind", toJson kind), ("module", toJson modName),
           ("type", toJson (← if tooLong ci.type then pure "(too long to print)" else pp env ci.type)),
+          ("explicitType", if tooLong ci.type then Json.null else toJson explicitTy),
           ("value", match valStr with | some v => toJson v | none => Json.null),
           ("explicitValue", match expValStr with | some v => toJson v | none => Json.null),
           ("isInstance", toJson isInst), ("instanceOfStandardClass", toJson instStd)]
@@ -449,7 +498,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),
         ("localDefinitionsTruncated", toJson truncated),
-        ("junkValueOperations", toJson (junkOps info.type {}).toArray)]
+        ("inlineInstance", toJson inlineInstance),
+        ("junkValueOperations", toJson junk.toArray)]
   return Json.mkObj [
     ("theorems", Json.arr theorems),
     ("violations", Json.arr violations),
@@ -463,10 +513,22 @@ def theoremAt (env : Environment) (modName : Name) (index : Nat) : Option Consta
   | some (.thmInfo v) => some (.thmInfo v)
   | _ => none
 
+/-- A private name holds the name of its file. Read one of the reference file as if it stood in the proof. -/
+def samePrivate (refMod solMod : Name) (c : Name) : Name :=
+  match privateToUserName? c with
+  | some user => if c == mkPrivateNameCore refMod user then mkPrivateNameCore solMod user else c
+  | none => c
+
+def renamePrivate (refMod solMod : Name) (e : Expr) : Expr :=
+  e.replace fun
+    | .const c ls => some (.const (samePrivate refMod solMod c) ls)
+    | _ => none
+
 /-- Same declaration in both environments: same type, and same content. -/
-def sameDecl (a b : ConstantInfo) : Bool :=
+def sameDecl (refMod solMod : Name) (a b : ConstantInfo) : Bool :=
   a.levelParams.length == b.levelParams.length &&
-  let inst (e : Expr) := e.instantiateLevelParams b.levelParams (a.levelParams.map mkLevelParam)
+  let inst (e : Expr) := (renamePrivate refMod solMod e).instantiateLevelParams b.levelParams (a.levelParams.map mkLevelParam)
+  let own := samePrivate refMod solMod
   a.type == inst b.type &&
   match a, b with
   | .defnInfo x, .defnInfo y => x.value == inst y.value
@@ -474,9 +536,9 @@ def sameDecl (a b : ConstantInfo) : Bool :=
   | .thmInfo _, .thmInfo _ => true
   | .axiomInfo _, .axiomInfo _ => true
   | .quotInfo _, .quotInfo _ => true
-  | .inductInfo x, .inductInfo y => x.ctors == y.ctors && x.numParams == y.numParams && x.numIndices == y.numIndices
-  | .ctorInfo x, .ctorInfo y => x.induct == y.induct && x.cidx == y.cidx
-  | .recInfo x, .recInfo y => x.all == y.all
+  | .inductInfo x, .inductInfo y => x.ctors == y.ctors.map own && x.numParams == y.numParams && x.numIndices == y.numIndices
+  | .ctorInfo x, .ctorInfo y => x.induct == own y.induct && x.cidx == y.cidx
+  | .recInfo x, .recInfo y => x.all == y.all.map own
   | _, _ => false
 
 /-- Compare the proved theorem with a reference statement. The reference is read in its
@@ -504,6 +566,7 @@ def compare (env : Environment) (job : Job) : IO Json := do
     else if solTrusted.contains (moduleOf env refInfo.name) then #[] else #[moduleOf env refInfo.name]
   -- Every definition behind the reference statement, compared with the proof's side
   let mut differs : Array String := #[]
+  let mut otherNames := solInfo.levelParams != refInfo.levelParams
   if ownFile then
     let mut seen : Std.HashSet Name := {}
     let mut stack := refInfo.type.getUsedConstants
@@ -513,11 +576,12 @@ def compare (env : Environment) (job : Job) : IO Json := do
       if seen.contains c then continue
       seen := seen.insert c
       let some rc := refEnv.find? c | continue
-      let some sc := env.find? c | differs := differs.push c.toString; continue
+      if samePrivate refMod solMod c != c then otherNames := true
+      let some sc := env.find? (samePrivate refMod solMod c) | differs := differs.push c.toString; continue
       if refTrusted.contains (moduleOf refEnv c) then
         unless solTrusted.contains (moduleOf env c) do differs := differs.push c.toString
       else
-        unless sameDecl sc rc do differs := differs.push c.toString
+        unless sameDecl refMod solMod sc rc do differs := differs.push c.toString
         stack := stack ++ rc.type.getUsedConstants
         match rc with
         | .defnInfo d => stack := stack ++ d.value.getUsedConstants
@@ -525,22 +589,32 @@ def compare (env : Environment) (job : Job) : IO Json := do
         | .inductInfo d => stack := stack ++ d.ctors.toArray
         | _ => pure ()
   let sameLevels := solInfo.levelParams.length == refInfo.levelParams.length
-  let refType := if sameLevels
-    then refInfo.type.instantiateLevelParams refInfo.levelParams (solInfo.levelParams.map mkLevelParam)
-    else refInfo.type
-  let eq ← if sameLevels && differs.isEmpty
-    then runMeta env (withTransparency .reducible (isDefEq solInfo.type refType))
-    else pure false
+  -- The same names may be listed in another order
+  let solLevels := (if refInfo.levelParams.all solInfo.levelParams.contains then refInfo.levelParams else solInfo.levelParams).map mkLevelParam
+  let level (e : Expr) : Expr :=
+    if sameLevels then (renamePrivate refMod solMod e).instantiateLevelParams refInfo.levelParams solLevels else e
+  -- A reference can also be a statement with a name: def Goal : Prop := ...
+  let refTypes ← match refInfo with
+    | .thmInfo _ | .axiomInfo _ => pure #[refInfo.type]
+    | .defnInfo d =>
+      if d.type == .sort .zero then pure #[mkConst d.name (d.levelParams.map mkLevelParam), d.value]
+      else throw (IO.userError s!"The reference {job.referenceTheorem} is not a statement")
+    | _ => throw (IO.userError s!"The reference {job.referenceTheorem} is not a statement")
+  let mut eq := false
+  if sameLevels && differs.isEmpty then
+    for t in refTypes do
+      if !eq then eq ← runMeta env (withTransparency .reducible (isDefEq solInfo.type (level t)))
+  let refShown := refTypes.back!
   let shown (print : Environment → Expr → IO String) (e : Environment) (x : Expr) : IO String :=
     if tooLong x then pure "(too long to print)" else print e x
   return Json.mkObj [
-    ("matched", toJson eq),
+    ("matched", toJson eq), ("otherNames", toJson otherNames),
     ("proofFiles", toJson (proofFiles.map (·.toString))),
     ("differingDefinitions", toJson differs),
     ("provedType", toJson (← shown pp env solInfo.type)),
-    ("referenceType", toJson (← shown pp refEnv refInfo.type)),
+    ("referenceType", toJson (← shown pp refEnv refShown)),
     ("provedExplicit", toJson (← shown ppExplicit env solInfo.type)),
-    ("referenceExplicit", toJson (← shown ppExplicit refEnv refInfo.type))]
+    ("referenceExplicit", toJson (← shown ppExplicit refEnv refShown))]
 
 def main (args : List String) : IO UInt32 := do
   let [nonce, jobFile] := args | do IO.eprintln "usage: inspector <nonce> <job.json>"; return 2

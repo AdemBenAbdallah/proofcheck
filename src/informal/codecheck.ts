@@ -1,7 +1,8 @@
+import path from 'node:path';
 import type { AgentId, ComputationalCheck, InformalStep } from '../types.js';
 import { createAgentBackend } from '../agents/cli-runner.js';
 import { extractJson } from '../agents/json-parse.js';
-import { whichBinary, type CommandResult } from '../lean/toolchain.js';
+import { runProcess, whichBinary, type CommandResult } from '../lean/toolchain.js';
 import { runUntrusted, sandboxStatus } from '../sandbox.js';
 
 interface RawCodeCheckJson {
@@ -107,9 +108,12 @@ export async function runSmallCaseCodeCheck(options: {
   }
 
   // Run isolated Python (`-I`) with strict 5-second timeout and no network/file imports
+  // pyenv and similar put a small script in front of the real program
+  const asked = await runProcess(pythonBin, ['-I', '-c', 'import sys; print(sys.executable)'], { timeoutMs: 10_000 });
+  const python = asked.code === 0 && path.isAbsolute(asked.stdout.trim()) ? asked.stdout.trim() : pythonBin;
   let res: CommandResult;
   try {
-    res = await runUntrusted(pythonBin, ['-I', '-c', code], {
+    res = await runUntrusted(python, ['-I', '-c', code], {
       timeoutMs: 5_000,
       env: { PATH: process.env.PATH ?? '/usr/bin:/bin' },
     });
@@ -122,15 +126,20 @@ export async function runSmallCaseCodeCheck(options: {
 
   const stdout = res.stdout.trim();
   const stderr = res.stderr.trim();
+  if (res.code === 126 || res.code === 127) {
+    return [{ description, code, ran: false, passed: true, counterexampleFound: false, stdout: '', stderr: 'Skipped: Python did not start inside the sandbox.' }];
+  }
+  // A script can print one and still end without an error
   const counterexampleFound =
-    res.code !== 0 && /COUNTEREXAMPLE/i.test(stdout + '\n' + stderr);
+    (res.code !== 0 && /COUNTEREXAMPLE/i.test(stdout + '\n' + stderr)) ||
+    /^\s*COUNTEREXAMPLE\b(?!\s*:?\s*(?:none|no\b|not\b))/im.test(stdout);
 
   return [
     {
       description,
       code,
       ran: true,
-      passed: res.code === 0,
+      passed: res.code === 0 && !counterexampleFound,
       counterexampleFound,
       stdout,
       stderr,

@@ -7,6 +7,7 @@ import { PROOFCHECK_VERSION, verifyProof } from '../index.js';
 import { detectToolchain, getSafeTmpDir } from '../lean/toolchain.js';
 import { formatHtmlReport } from '../report/html.js';
 import { formatJsonReport } from '../report/json.js';
+import { oneLine, quoted } from '../report/clean.js';
 import { formatMarkdownReport } from '../report/markdown.js';
 import type { AgentId, ProofCheckReport } from '../types.js';
 import { sandboxStatus } from '../sandbox.js';
@@ -104,10 +105,10 @@ function summarize(report: ProofCheckReport, files: { md: string; json: string; 
   const lines: string[] = [];
   lines.push(`VERDICT: ${report.verdict}`);
   lines.push('');
-  lines.push(report.verdictExplanation);
+  lines.push(oneLine(report.verdictExplanation));
   lines.push('');
   if (report.lean?.mainTheorem) {
-    lines.push(`Theorem checked: ${report.lean.mainTheorem.name} : ${report.lean.mainTheorem.prettyType}`);
+    lines.push(`Theorem checked: ${oneLine(report.lean.mainTheorem.name)} : ${oneLine(report.lean.mainTheorem.prettyType)}`);
     lines.push('');
   }
   const evidence = report.evidence ?? [];
@@ -117,16 +118,16 @@ function summarize(report: ProofCheckReport, files: { md: string; json: string; 
     lines.push('Evidence:');
     for (const e of shown) {
       const loc = e.file ? ` (${e.file}${e.line ? `:${e.line}` : ''})` : '';
-      lines.push(`- [${e.source === 'machine' ? 'MACHINE' : 'AI'}] ${e.message}${loc}`);
+      lines.push(`- [${e.source === 'machine' ? 'MACHINE' : 'AI'}] ${oneLine(e.message + loc)}`);
     }
     lines.push('');
   }
   lines.push('Checked by machine:');
   if (report.trustBoundary.checkedByMachine.length === 0) lines.push('- (nothing: this verdict is AI opinion only)');
-  for (const item of report.trustBoundary.checkedByMachine) lines.push(`- ${item}`);
+  for (const item of report.trustBoundary.checkedByMachine) lines.push(`- ${oneLine(item)}`);
   if (report.trustBoundary.aiOpinionOnly.length > 0) {
     lines.push('AI opinion only:');
-    for (const item of report.trustBoundary.aiOpinionOnly) lines.push(`- ${item}`);
+    for (const item of report.trustBoundary.aiOpinionOnly) lines.push(`- ${oneLine(item)}`);
   }
   lines.push('');
   lines.push('Full reports:');
@@ -223,7 +224,7 @@ async function callCheckProof(
       reports: files,
     });
   } catch (err) {
-    return textResult(`proofcheck failed: ${err instanceof Error ? err.message : String(err)}`, true);
+    return textResult(`proofcheck failed: ${quoted(err instanceof Error ? err.message : String(err))}`, true);
   } finally {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   }

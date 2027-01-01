@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type {
   AgentId,
   JudgeAssessment,
@@ -87,6 +88,9 @@ export function statementTaint(thm: TheoremInspection): string[] {
       reasons.push(`the statement uses \`${d.name}\`, defined by the proof itself and written to look like \`${imitatedName(baseName(d.name))}\``);
     }
   }
+  if (thm.inlineInstance) {
+    reasons.push("the statement builds its own instance of a standard class (it can change what numbers and symbols like < or + mean)");
+  }
   if (thm.oddNames || hasTextInNames(thm)) {
     reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
   }
@@ -99,12 +103,13 @@ export function statementTaint(thm: TheoremInspection): string[] {
 function formatLocalDefs(thm: TheoremInspection): string {
   if (thm.localDefinitions.length === 0) return '(none: every name in the statement comes from the Lean toolchain or a verified official package)';
   const lines = thm.localDefinitions.map((d) => {
-    const loc = d.file ? ` (${d.file}${d.line ? `:${d.line}` : ''})` : '';
+    const loc = d.file ? ` (${shortFile(d.file)}${d.line ? `:${d.line}` : ''})` : '';
     const inst = d.isInstance ? ' [INSTANCE written by the proof itself]' : '';
     let base = `- ${d.kind} ${d.name}${inst} : ${d.type}${d.value ? ` := ${d.value}` : ''}${loc}`;
     // When pretty-printing hides implicit arguments (e.g. structure instances like
     // `@Language.Equiv L Nat Nat M.val N.val` printed as `L.Equiv Nat Nat`), also
     // include the explicit kernel body so judges never have to guess.
+    if (d.explicitType && d.explicitType !== d.type) base += `\n    [explicit type]: ${d.explicitType}`;
     if (d.explicitValue && d.value && d.explicitValue !== d.value) {
       base += `\n    [explicit body]: ${d.explicitValue}`;
     }
@@ -123,11 +128,16 @@ function formatJunkOps(thm: TheoremInspection): string {
   return ops.map((o) => `- ${o}`).join('\n');
 }
 
+/** A file name is free text of the proof's author too. */
+function shortFile(file: string): string {
+  return path.basename(file).replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 40);
+}
+
 function formatSuspiciousFlags(flags: StaticFlag[]): string {
   const sus = flags.filter((f) => f.severity === 'suspicious');
   if (sus.length === 0) return '(none)';
   return sus
-    .map((f) => `- [${f.kind}] ${f.file}:${f.line}: ${f.snippet} — ${f.message}`)
+    .map((f) => `- [${f.kind}] ${shortFile(f.file)}:${f.line}: ${JSON.stringify(f.code ?? '')} — ${f.message}`)
     .join('\n');
 }
 

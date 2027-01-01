@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ProofKind } from '../types.js';
 import { runProcess, whichBinary } from '../lean/toolchain.js';
 import { runUntrusted, sandboxStatus } from '../sandbox.js';
+import { visibleLatex, visibleMarkdown, type VisibleText } from './visible-text.js';
 import { downloadPublicInputUrl, isHttpUrl } from './url-fetch.js';
 
 export interface LoadedProofInput {
@@ -10,6 +11,10 @@ export interface LoadedProofInput {
   localPath: string;
   kind: ProofKind;
   textContent?: string;
+  /** What a reader sees and the reviewers do not: never a pass */
+  missing?: string[];
+  /** Limits of reading this kind of file */
+  notes?: string[];
   cleanup: () => void;
 }
 
@@ -133,17 +138,28 @@ export async function loadProofInput(
         localPath,
         kind: 'informal',
         textContent,
+        notes: ['Pictures in the PDF, and text in it that is invisible on the page (proofcheck cannot tell it apart)'],
         cleanup,
       };
     }
 
     // .tex, .md, .txt, or other text write-up
-    const textContent = fs.readFileSync(localPath, 'utf8');
+    const source = fs.readFileSync(localPath, 'utf8');
+    let visible: VisibleText = { text: source, missing: [] };
+    if (ext === '.tex' || ext === '.ltx' || /^\s*\\documentclass\b/m.test(source)) {
+      visible = visibleLatex(source, cleanupDir ? null : path.dirname(localPath));
+    } else if (ext === '.md' || ext === '.markdown') {
+      visible = visibleMarkdown(source);
+    }
+    if (/[\u202d\u202e]/.test(visible.text)) {
+      visible.missing.push('it holds characters that show text in another order than it is written');
+    }
     return {
       originalSource: proofPath,
       localPath,
       kind: 'informal',
-      textContent,
+      textContent: visible.text,
+      missing: visible.missing,
       cleanup,
     };
   } catch (err) {

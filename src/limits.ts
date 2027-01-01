@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 
 /**
  * How much of the computer a proof may use. Time is limited elsewhere; a program can also
@@ -50,7 +51,7 @@ function memoryOf(pid: number): number {
   try {
     const status = fs.readFileSync(`/proc/${pid}/status`, 'utf8');
     let kb = 0;
-    for (const m of status.matchAll(/^(?:RssAnon|VmSwap):\s+(\d+) kB/gm)) kb += Number(m[1]);
+    for (const m of status.matchAll(/^(?:RssAnon|RssShmem|VmSwap):\s+(\d+) kB/gm)) kb += Number(m[1]);
     return kb * 1024;
   } catch {
     return 0;
@@ -66,6 +67,38 @@ function freeDisk(dir: string): number | undefined {
   }
 }
 
+/** Size of the files in a folder that changed after a moment. That time cannot be set back. */
+function writtenSince(dir: string, since: number): number {
+  let total = 0;
+  const walk = (d: string) => {
+    try {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, entry.name);
+        if (entry.isDirectory()) walk(p);
+        else {
+          const s = fs.lstatSync(p);
+          if (s.ctimeMs >= since) total += s.blocks * 512;
+        }
+      }
+    } catch {
+      // it changed while we looked
+    }
+  };
+  walk(dir);
+  return total;
+}
+
+/** End a program and everything it started. */
+export function endFamily(pid: number): void {
+  for (const p of process.platform === 'linux' ? family(pid).reverse() : [pid]) {
+    try {
+      process.kill(p, 'SIGKILL');
+    } catch {
+      // it has ended
+    }
+  }
+}
+
 /**
  * Watch a running program and stop it when it uses too much. `onStop` gets the reason.
  * Returns a function that ends the watch. Memory is only watched on Linux.
@@ -74,6 +107,7 @@ export function watchUse(child: ChildProcess, writable: string[], onStop: (reaso
   const pid = child.pid;
   if (!pid) return () => {};
   const atStart = writable.map((dir) => ({ dir, free: freeDisk(dir) }));
+  const since = Date.now() - 1000;
   const known = new Set<number>();
   let tick = 0;
 
@@ -99,13 +133,21 @@ export function watchUse(child: ChildProcess, writable: string[], onStop: (reaso
       return `used ${show(memory)} of memory, and this computer has almost none left`;
     }
     if (tick++ % 4 === 0) {
-      for (const { dir, free } of atStart) {
+      for (const start of atStart) {
+        const { dir, free } = start;
         const now = freeDisk(dir);
-        if (free === undefined || now === undefined) continue;
-        if (free - now > maxDisk()) {
+        if (free === undefined || now === undefined || free - now < Math.min(maxDisk(), 0.2 * GB)) continue;
+        const full = now < 0.2 * GB;
+        if (!full && free - now <= maxDisk()) continue;
+        // Another program may have used the space: look at what was written here
+        if (writtenSince(dir, since) < (free - now) / 2) {
+          start.free = now;
+          continue;
+        }
+        if (!full) {
           return `filled more than ${show(maxDisk())} of the disk (to allow more, set PROOFCHECK_MAX_DISK_GB). Its build results are in ${dir}`;
         }
-        if (now < 0.2 * GB && free - now > 0.2 * GB) return `filled the disk. Its build results are in ${dir}`;
+        return `filled the disk. Its build results are in ${dir}`;
       }
     }
     return undefined;
@@ -116,13 +158,7 @@ export function watchUse(child: ChildProcess, writable: string[], onStop: (reaso
     if (!reason) return;
     clearInterval(timer);
     // Without the sandbox, the programs it started would go on without it
-    for (const p of process.platform === 'linux' ? family(pid).reverse() : [pid]) {
-      try {
-        process.kill(p, 'SIGKILL');
-      } catch {
-        // it has ended
-      }
-    }
+    endFamily(pid);
     onStop(reason);
   }, 250);
   return () => clearInterval(timer);

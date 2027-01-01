@@ -141,6 +141,7 @@ export async function inspectLeanModules(options: {
       module: string;
       index: number;
       oddNames: boolean;
+      inlineInstance: boolean;
       prettyType: string;
       explicitType: string;
       line?: number | null;
@@ -151,6 +152,7 @@ export async function inspectLeanModules(options: {
         module: string;
         type: string;
         value: string | null;
+        explicitType?: string | null;
         explicitValue?: string | null;
         isInstance?: boolean;
         instanceOfStandardClass?: boolean;
@@ -181,11 +183,8 @@ export async function inspectLeanModules(options: {
         kind: d.kind,
         type: d.type,
         value: d.value ?? undefined,
-        explicitValue: d.explicitValue
-          ? d.explicitValue.length > 1500
-            ? `${d.explicitValue.slice(0, 1500)} ...`
-            : d.explicitValue
-          : undefined,
+        explicitType: d.explicitType ?? undefined,
+        explicitValue: d.explicitValue ?? undefined,
         file: dFile,
         line: dLine,
         isInstance: Boolean(d.isInstance),
@@ -196,6 +195,7 @@ export async function inspectLeanModules(options: {
       name: t.name,
       index: t.index,
       oddNames: Boolean(t.oddNames),
+      inlineInstance: Boolean(t.inlineInstance),
       prettyType: t.prettyType,
       explicitType: t.explicitType,
       axioms: t.axioms,
@@ -224,7 +224,9 @@ export async function inspectLeanModules(options: {
   };
 }
 
-export const REFERENCE_MODULE = 'ProofcheckRef';
+/** A name that code inside the proof cannot know, so it cannot leave a file of that name. */
+export const REFERENCE_MODULE = `ProofcheckRef${crypto.randomBytes(8).toString('hex')}`;
+export const PROOF_MODULE = `ProofcheckProof${crypto.randomBytes(8).toString('hex')}`;
 
 /**
  * Compile one `.lean` file on its own, next to the project and never inside it, with the
@@ -253,7 +255,15 @@ export async function compileAlone(
     },
   );
   const output = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
-  return { dir, code: res.code, timedOut: res.timedOut, output };
+  // The code in the file could write in this folder too. Keep only what Lean made.
+  const kept = fs.mkdtempSync(path.join(getSafeTmpDir(), 'alone-'));
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith(`${moduleName}.olean`) && fs.lstatSync(path.join(dir, name)).isFile()) {
+      fs.copyFileSync(path.join(dir, name), path.join(kept, name));
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { dir: kept, code: res.code, timedOut: res.timedOut, output };
 }
 
 /** Compile a reference statement. Returns the folder that holds it. */
@@ -288,6 +298,7 @@ export async function compareTypesInLean(options: {
 }): Promise<ReferenceComparisonResult> {
   let parsed: {
     matched: boolean;
+    otherNames: boolean;
     proofFiles: string[];
     differingDefinitions: string[];
     provedType: string;
@@ -309,13 +320,15 @@ export async function compareTypesInLean(options: {
         referenceModule: options.referenceDir ? REFERENCE_MODULE : '',
         referenceIndex: options.referenceIndex ?? null,
       },
-      [options.proofDir, options.referenceDir].filter((d) => d !== undefined),
+      [options.referenceDir, options.proofDir].filter((d) => d !== undefined),
     );
     parsed = json as typeof parsed;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new CouldNotCheckError(
-      /Reference theorem .* not found/.test(msg)
+      /is not a statement/.test(msg)
+        ? `The reference \`${options.referenceTheorem}\` is not a statement (a theorem, or a definition of type Prop), so nothing was compared.`
+        : /Reference theorem .* not found/.test(msg)
         ? `The reference \`${options.referenceTheorem}\` is not a file, and no theorem of that name is available to this proof, so nothing was compared.`
         : `The reference comparison could not run:\n${msg.slice(0, 1200)}`,
     );
@@ -344,6 +357,7 @@ export async function compareTypesInLean(options: {
     referenceTheorem: options.referenceTheorem,
     tool: 'lean-defeq',
     matched: parsed.matched,
+    otherNames: parsed.otherNames,
     referenceType: parsed.referenceType,
     provedType: parsed.provedType,
     proofFilesUsed: parsed.proofFiles,

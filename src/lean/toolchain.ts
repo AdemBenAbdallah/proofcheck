@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { watchUse } from '../limits.js';
+import { endFamily, watchUse } from '../limits.js';
 
 export interface ToolchainStatus {
   elanPath: string | null;
@@ -237,6 +237,8 @@ export function runProcess(
       options.timeoutMs && options.timeoutMs > 0
         ? setTimeout(() => {
             timedOut = true;
+            // Without the sandbox, what it started would go on and keep us waiting
+            if (options.limitUse && child.pid) endFamily(child.pid);
             child.kill('SIGTERM');
             setTimeout(() => {
               try {

@@ -189,8 +189,27 @@ export async function fetchOtherPackages(
 }
 
 /**
+ * Whether a folder outside the project belongs to it: both lie in one git repository, like
+ * `lean/` and `formal/` of the same paper. A downloaded project could otherwise name any
+ * folder next to it, and its code could read that.
+ */
+export function sameRepository(projectDir: string, other: string): boolean {
+  const project = fs.realpathSync(projectDir);
+  const target = fs.realpathSync(other);
+  if (target.startsWith(project + path.sep)) return true;
+  // A .git in the project itself does not count: what lies outside is not part of it
+  if (fs.existsSync(path.join(project, '.git')) || fs.existsSync(path.join(target, '.git'))) return false;
+  for (let dir = path.dirname(project); dir !== path.dirname(dir) && dir !== fs.realpathSync(os.homedir()); dir = path.dirname(dir)) {
+    if (!fs.existsSync(path.join(dir, '.git'))) continue;
+    const inside = path.relative(dir, target);
+    return !inside.startsWith('..') && !inside.split(path.sep).some((part) => part.startsWith('.'));
+  }
+  return false;
+}
+
+/**
  * Folders of the local ("path") packages the project uses. Their files are shown to the
- * build, so like a `srcDir` they may only be in the project or right next to it.
+ * build, so like a `srcDir` they may only be in the project or next to it in the same repository.
  */
 export function pathPackages(projectDir: string): string[] {
   const out: string[] = [];
@@ -200,9 +219,9 @@ export function pathPackages(projectDir: string): string[] {
     if (pkg.type !== 'path' || !pkg.dir) continue;
     const dir = path.resolve(projectDir, pkg.dir);
     const isPackage = ['lakefile.toml', 'lakefile.lean'].some((f) => fs.existsSync(path.join(dir, f)));
-    if (!isPackage || real(dir) === around || !real(dir).startsWith(around) || !real(path.join(dir, '.lake')).startsWith(around)) {
+    if (!isPackage || real(dir) === around || !real(dir).startsWith(around) || !real(path.join(dir, '.lake')).startsWith(around) || !sameRepository(projectDir, dir)) {
       throw new CouldNotCheckError(
-        `The project uses the local package ${pkg.name ?? ''} in ${pkg.dir}. proofcheck only reads such packages inside the project or right next to it, so this proof was not checked.`,
+        `The project uses the local package ${pkg.name ?? ''} in ${pkg.dir}. proofcheck only reads such packages inside the project, or next to it in the same git repository, so this proof was not checked.`,
       );
     }
     out.push(dir);

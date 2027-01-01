@@ -105,6 +105,8 @@ The agent gets a `check_proof` tool (give it a claim and a proof file or text) a
 
 Run `proofcheck --help` for everything.
 
+In a script, read the verdict from `--json`: the command also ends with exit code 0 when the answer is NOT A PROOF.
+
 ---
 
 ## What the answers mean
@@ -131,11 +133,11 @@ Run `proofcheck --help` for everything.
 
 Then it checks that the theorem says what you claimed. An AI translates the theorem back into plain English **without seeing your claim**, and two separate AI judges compare that with your sentence. If they disagree, the answer is NEEDS EXPERT.
 
-**Written proofs.** The proof is split into numbered steps. Two AI reviewers try to break each step, cited theorems are checked, and small cases are tested by running Python. A written proof never gets VERIFIED.
+**Written proofs.** The reviewers get the text that a reader sees: no comments, and the files that a LaTeX document includes. The proof is split into numbered steps. Two AI reviewers try to break each step, cited theorems are checked, and small cases are tested by running Python. A written proof never gets VERIFIED.
 
 **When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, the answer is at most NEEDS EXPERT, whatever the AI judges say.
 
-**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. Of your files it sees only the proof's own folder, also when they are on another disk. The proof can only write its own build results.
+**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. Of your files it sees only the proof's own folder (and, in a git repository, a neighbouring folder that its lakefile names). The proof can only write its own build results.
 
 A proof that uses more than 80% of your memory, or fills more than 10 GB of disk, is stopped and gets no verdict. If your own project really needs more, set `PROOFCHECK_MAX_MEMORY_GB` or `PROOFCHECK_MAX_DISK_GB`.
 

@@ -6,6 +6,7 @@ import { PROOFCHECK_VERSION, verifyProof } from './index.js';
 import { detectToolchain, formatGuidedLeanSetup } from './lean/toolchain.js';
 import { formatHtmlReport } from './report/html.js';
 import { formatJsonReport } from './report/json.js';
+import { oneLine, quoted } from './report/clean.js';
 import { formatMarkdownReport } from './report/markdown.js';
 import type { AgentId } from './types.js';
 import { sandboxStatus, setSandboxDisabled } from './sandbox.js';
@@ -157,7 +158,7 @@ async function main() {
     skipLeanFormalize,
     onProgress: (stage, detail) => {
       if (!printJson && !printMarkdown) {
-        process.stderr.write(`[${stage}] ${detail}\n`);
+        process.stderr.write(`[${stage}] ${oneLine(detail)}\n`);
       }
     },
   });
@@ -183,24 +184,24 @@ async function main() {
     console.log('============================================================');
     console.log(`VERDICT: ${report.verdict}`);
     console.log('============================================================');
-    console.log(report.verdictExplanation);
+    console.log(oneLine(report.verdictExplanation));
     console.log('');
     if (report.lean?.mainTheorem) {
       const t = report.lean.mainTheorem;
       const others = report.lean.allTheorems.filter((o) => o.writtenInSource && o.name !== t.name).length;
-      console.log(`Theorem checked: ${t.name}${t.file ? ` (${path.relative('.', t.file)}${t.line ? `:${t.line}` : ''})` : ''}`);
+      console.log(`Theorem checked: ${oneLine(t.name)}${t.file ? ` (${oneLine(path.relative('.', t.file))}${t.line ? `:${t.line}` : ''})` : ''}`);
       console.log(`  ${t.prettyType.replace(/\s+/g, ' ')}`);
       if (others > 0) console.log(`  ${others} other theorem(s) in the proof. Pick one with --theorem <name>.`);
       console.log('');
     }
     console.log('Checked by machine:');
     for (const item of report.trustBoundary.checkedByMachine) {
-      console.log(`  [MACHINE] ${item}`);
+      console.log(`  [MACHINE] ${oneLine(item)}`);
     }
     if (report.trustBoundary.aiOpinionOnly.length > 0) {
       console.log('AI opinion only:');
       for (const item of report.trustBoundary.aiOpinionOnly) {
-        console.log(`  [AI]      ${item}`);
+        console.log(`  [AI]      ${oneLine(item)}`);
       }
     }
     if (writeFiles) {
@@ -214,6 +215,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`proofcheck error: ${err instanceof Error ? err.message : String(err)}`);
+  console.error(`proofcheck error: ${quoted(err instanceof Error ? err.message : String(err))}`);
   process.exit(1);
 });

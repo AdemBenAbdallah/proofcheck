@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { verifyProof } from '../src/index.js';
+import { REFERENCE_MODULE } from '../src/lean/inspector.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 
 /** Writes the files into a fresh folder, runs fn, and cleans up. */
@@ -122,6 +123,50 @@ describe('Reference statements (--ref)', () => {
           assert.equal(report.lean?.referenceComparison?.matched, false, referencePath);
           assert.notEqual(report.verdict, 'VERIFIED');
         }
+      },
+    );
+  });
+
+  it('cannot be swapped by a file that the proof leaves behind', async () => {
+    const plant = (name: string) =>
+      `#eval show IO Unit from do\n  let here ← IO.currentDir\n  IO.FS.writeFile (here / "${name}.lean") "theorem main : 2 + 2 = 4 := rfl\\n"\n  let _ ← IO.Process.output { cmd := "lean", args := #["-o", (here / "${name}.olean").toString, (here / "${name}.lean").toString] }\n`;
+    await withFiles(
+      {
+        ...PROJECT,
+        'p/Main.lean': 'theorem t : True := trivial\n',
+        // A file that no library of the project covers is compiled in a folder of its own
+        'p/Scratch.lean': `${plant(REFERENCE_MODULE)}theorem main : 2 + 2 = 4 := rfl\n`,
+        'Ref.lean': 'theorem main : ∀ n : Nat, n = n + 0 := sorry\n',
+      },
+      async (dir) => {
+        const report = await verifyProof({ proofPath: path.join(dir, 'p/Scratch.lean'), referencePath: path.join(dir, 'Ref.lean'), claim: '' });
+        assert.equal(report.lean?.referenceComparison?.matched, false);
+        assert.equal(report.verdict, 'PROVES SOMETHING ELSE');
+      },
+    );
+  });
+
+  it('finds equal statements equal', async () => {
+    const goal = 'theorem main.{u, v} (α : Type u) (β : Type v) (a : α) (b : β) : (a, b) = (a, b) := rfl\n';
+    const own = 'private def two : Nat := 2\ntheorem main : two = two := rfl\n';
+    await withFiles(
+      {
+        'A.lean': goal, 'RefA.lean': goal.replace('u, v', 'v, u'),
+        'B.lean': own, 'RefB.lean': own,
+        'C.lean': 'def Goal : Prop := ∀ n : Nat, n = n\ntheorem main : ∀ n : Nat, n = n := fun _ => rfl\n',
+        'D.lean': own, 'RefD.lean': own.replace(':= 2', ':= 3'),
+      },
+      async (dir) => {
+        const matched = async (proof: string, ref: string) =>
+          (await verifyProof({ proofPath: path.join(dir, proof), referencePath: ref, claim: '' })).lean?.referenceComparison?.matched;
+        const results = await Promise.all([
+          matched('A.lean', path.join(dir, 'RefA.lean')),
+          matched('B.lean', path.join(dir, 'RefB.lean')),
+          matched('C.lean', 'Goal'),
+          matched('D.lean', path.join(dir, 'RefD.lean')),
+        ]);
+        assert.deepEqual(results, [true, true, true, false]);
+        await assert.rejects(matched('C.lean', 'Nat'), /is not a statement/);
       },
     );
   });
