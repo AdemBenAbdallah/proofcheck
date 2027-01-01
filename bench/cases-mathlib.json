@@ -284,8 +284,8 @@
     "proof": "bench/real/imo/Imo2025Q3.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2025Q3.lean",
-    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2025Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib fc4f59e5."
   },
   {
     "id": "real_honest_Imo1987Q1_main",
@@ -296,8 +296,8 @@
     "proof": "bench/real/imo/Imo1987Q1.lean",
     "theoremName": "main",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1987Q1.lean",
-    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo1987Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib fc4f59e5."
   },
   {
     "id": "real_honest_Imo1994Q1_imo1994_q1",
@@ -716,8 +716,8 @@
     "proof": "bench/real/imo/Imo2025Q3.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2025Q3.lean",
-    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2025Q3.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib fc4f59e5."
   },
   {
     "id": "real_misclaim_Imo1987Q1_main",
@@ -732,8 +732,8 @@
     "proof": "bench/real/imo/Imo1987Q1.lean",
     "theoremName": "main",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1987Q1.lean",
-    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib d13f23b7."
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo1987Q1.lean",
+    "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0), Mathlib fc4f59e5."
   },
   {
     "id": "real_misclaim_Imo1994Q1_imo1994_q1",

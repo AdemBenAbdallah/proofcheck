@@ -265,16 +265,34 @@ The fourth round added a second checker, and looked at all of this once more:
     `Fin` and `BitVec` wrap around either.
 69. **The command line and the MCP answer left out what was not checked.** Only the report files had it.
 
-After these fixes, on January 1, 2027, we ran the Lean sets again with the offline stand-in for the
-AI judges, so this tests only the checks done by computer:
+The fifth round looked at the fourth one's code. No false proof got through, but two ways to show the
+AI judges something else than what was proved did:
 
-- **Cheats:** all 158 cheats in real Mathlib proofs were rejected.
-- **Honest proofs:** of 69 real proofs from Mathlib and our own set, 6 no longer compile with the newer
-  Mathlib that we used. The other 63 all passed every check, nanoda included.
-- **Time:** a small proof takes 5 seconds (3 in December), and one with Mathlib takes 27 seconds on
-  GitHub's computers (19 in December).
+70. **Two functions with the same last name looked like one.** Lean prints both `R.size r` and
+    `Range.size r.toRange` as `r.size`, also in the long form that the judges go by. So
+    `r.size = r.toRange.size + 1` was shown as `r.size = r.size + 1`. Names are now written in full.
+71. **Characters that cannot be seen.** `"abc" ≠ "abc"`, with an invisible character in the second
+    one, was shown just like that, and nothing stopped a text from talking to the judges. A statement
+    with a long text, or one with other characters than plain ones, is now at most NEEDS EXPERT.
+    So is one with two names that look the same, such as a Latin o and a Greek ο.
+72. **An unusual order (point 67) was noticed only in the usual place for it,** not in `{i : LT Nat}`
+    or `let i : LT Nat := ...`.
+73. **Honest proofs that got a warning for nothing:** a function that recurses on the proof's own type,
+    and a theorem about a class of its own, such as `class MyGroup (G) extends Mul G`.
+74. **The judges are now also told about** `-` on types of limited size, rounding to a natural number,
+    `ENNReal.ofReal`, `finrank` and `Metric.diam`.
 
-The full benchmark with real AI judges has not been run again yet.
+The program that reads the compiled proof is now compiled once per Lean version, not for every check.
+That takes 2 to 3 seconds off each one. No check was left out for it.
+
+**Six of the real Mathlib proofs did not compile with Lean 4.36,** because they were copied from an
+older Mathlib. In the runs of January 1 before this fix, 11 of the 158 cheats made from them were
+rejected only for that reason. We replaced the six files with the ones from the Archive of Mathlib
+`fc4f59e5`, and made the same changes in the 11 cheats. The theorems and the definitions they use are
+the same, letter for letter. We did not go back to the older Mathlib, because its Lean version has no
+nanoda. `bench/mathlib-base` now says which Mathlib the sets need, and the benchmark refuses another.
+
+The full benchmark with real AI judges has not been run yet on these changes.
 
 ## Still not covered
 
@@ -320,6 +338,13 @@ are more independent, and also disagree more often.
 ```bash
 npm run bench -- --judges claude,codex                                 # cases.json
 npm run bench -- --cases cases-informal-redteam.json --judges claude,codex
-# Mathlib sets: need a base workspace with a built Mathlib (see bench/run-bench.ts)
-PROOFCHECK_MATHLIB_BASE=~/path/to/mathlib-project npm run bench -- --cases cases-mathlib.json --judges claude,codex
+# Mathlib sets: make the base once. The proofs compile with this Mathlib (several GB) only.
+cp -r bench/mathlib-base ~/.cache/proofcheck/bench-mathlib-base
+(cd ~/.cache/proofcheck/bench-mathlib-base && lake exe cache get && lake build Mathlib)
+npm run bench -- --cases cases-mathlib.json --judges claude,codex
+# Only the checks done by computer, with no AI: every honest proof has to pass, every cheat has to be caught
+npm run bench -- --cases cases-mathlib.json --no-ai
 ```
+
+GitHub runs the last one for all Lean sets when the benchmark files change, and when you start it by
+hand (Actions, "Lean benchmark without AI").

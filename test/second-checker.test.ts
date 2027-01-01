@@ -99,4 +99,21 @@ private theorem hidden : 2 = 2 := rfl
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('reads the proof, also when its files are named like those of proofcheck', async () => {
+    const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+    const dir = fs.mkdtempSync(path.join(base, 'own-name-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'lean-toolchain'), `${TOOLCHAIN}\n`);
+      fs.writeFileSync(path.join(dir, 'lakefile.toml'), 'name = "p"\ndefaultTargets = ["Run"]\n[[lean_lib]]\nname = "Run"\n[[lean_lib]]\nname = "ProofcheckInspector"\n');
+      fs.writeFileSync(path.join(dir, 'ProofcheckInspector.lean'), 'theorem helper : 1 + 1 = 2 := rfl\n');
+      fs.writeFileSync(path.join(dir, 'Run.lean'), 'import ProofcheckInspector\ntheorem main : 1 + 1 = 2 := helper\n');
+      const res = await verifyLeanProof({ proofPath: path.join(dir, 'Run.lean') });
+      assert.equal(res.passedMachineChecks, true, res.machineVerdictReason);
+      assert.equal(res.mainTheorem?.name, 'main');
+      assert.ok(res.secondCheck?.accepted, res.secondCheck?.output);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

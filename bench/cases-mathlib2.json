@@ -104,7 +104,7 @@
     "proof": "bench/real/imo/Imo1981Q3.lean",
     "theoremName": "imo1981_q3",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1981Q3.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo1981Q3.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -224,7 +224,7 @@
     "proof": "bench/real/imo/Imo2010Q5.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2010Q5.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2010Q5.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -284,7 +284,7 @@
     "proof": "bench/real/imo/Imo2024Q1.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q1.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2024Q1.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -308,7 +308,7 @@
     "proof": "bench/real/imo/Imo2024Q3.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q3.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2024Q3.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -476,7 +476,7 @@
     "proof": "bench/real/imo/Imo1981Q3.lean",
     "theoremName": "imo1981_q3",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo1981Q3.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo1981Q3.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -636,7 +636,7 @@
     "proof": "bench/real/imo/Imo2010Q5.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2010Q5.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2010Q5.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -716,7 +716,7 @@
     "proof": "bench/real/imo/Imo2024Q1.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q1.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2024Q1.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {
@@ -748,7 +748,7 @@
     "proof": "bench/real/imo/Imo2024Q3.lean",
     "theoremName": "result",
     "mathlib": true,
-    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/d13f23b723b8a846827a245b89c10fc7d3f11612/Archive/Imo/Imo2024Q3.lean",
+    "sourceUrl": "https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Archive/Imo/Imo2024Q3.lean",
     "sourceNote": "Real proof from Mathlib's Archive (Apache 2.0). Claim written by a separate session; confidence high."
   },
   {

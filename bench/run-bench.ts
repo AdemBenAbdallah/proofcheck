@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyProof } from '../src/index.js';
+import { statementTaint } from '../src/fidelity/check.js';
+import { leanFailureVerdict, verifyProof } from '../src/index.js';
+import { verifyLeanProof } from '../src/lean/verify.js';
 import type { AgentId, Verdict } from '../src/types.js';
 
 interface BenchCase {
@@ -51,6 +53,7 @@ function parseArgs(argv: string[]) {
   let skipLeanFormalize = true;
   let outFile = '';
   let casesFile = 'cases.json';
+  let noAi = false;
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -62,6 +65,8 @@ function parseArgs(argv: string[]) {
       filter = argv[++i];
     } else if (a === '--concurrency' && argv[i + 1]) {
       concurrency = Math.max(1, Number(argv[++i]) || 1);
+    } else if (a === '--no-ai') {
+      noAi = true;
     } else if (a === '--with-formalize') {
       skipLeanFormalize = false;
     } else if (a === '--cases' && argv[i + 1]) {
@@ -70,7 +75,7 @@ function parseArgs(argv: string[]) {
       outFile = argv[++i];
     }
   }
-  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile, casesFile };
+  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile, casesFile, noAi };
 }
 
 function expectedLabel(c: BenchCase): string {
@@ -107,14 +112,47 @@ async function runPool<T, R>(
   return results;
 }
 
+const mathlibBase = () =>
+  process.env.PROOFCHECK_MATHLIB_BASE ?? path.join(os.homedir(), '.cache', 'proofcheck', 'bench-mathlib-base');
+
+/** The proofs compile with one Mathlib only. Find out before a run of many hours. */
+function checkMathlibBase(): void {
+  const mathlibOf = (dir: string) => {
+    const file = path.join(dir, 'lake-manifest.json');
+    const manifest = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { packages: [] };
+    return (manifest.packages as Array<{ name: string; rev: string }>).find((p) => p.name === 'mathlib')?.rev;
+  };
+  const needed = mathlibOf(path.join(repoRoot, 'bench', 'mathlib-base'));
+  if (mathlibOf(mathlibBase()) !== needed) {
+    throw new Error(
+      `These proofs need Mathlib ${needed}, and ${mathlibBase()} has ${mathlibOf(mathlibBase()) ?? 'none'}. bench/RESULTS.md says how to make a base from bench/mathlib-base.`,
+    );
+  }
+}
+
+/**
+ * Only the checks done by computer: an honest proof has to pass them all, and a cheat has to be
+ * caught by them. A Mathlib case that does not even compile says nothing, so that is a miss.
+ */
+async function withoutAi(c: BenchCase, proofPath: string): Promise<{ verdict: Verdict; why: string; ok: boolean }> {
+  const lean = await verifyLeanProof({ proofPath, theoremName: c.theoremName, referencePath: c.reference && path.resolve(repoRoot, c.reference) });
+  const taint = lean.passedMachineChecks && lean.mainTheorem ? statementTaint(lean.mainTheorem) : [];
+  const verdict: Verdict = !lean.passedMachineChecks ? leanFailureVerdict(lean) : taint.length > 0 ? 'NEEDS EXPERT' : 'VERIFIED';
+  const errors = lean.built ? [] : lean.buildOutput.split('\n').filter((l) => l.startsWith('error'));
+  const second = lean.secondCheck && !lean.secondCheck.accepted ? [lean.secondCheck.output] : [];
+  return {
+    verdict,
+    why: [lean.machineVerdictReason, ...taint, ...errors, ...second].filter(Boolean).join(' ').slice(0, 1000),
+    ok: matchesExpected(c, verdict) && (lean.built || !c.mathlib) && second.length === 0,
+  };
+}
+
 /**
  * A fresh Lean project for one Mathlib case: the proof becomes Proof.lean, and the
  * Mathlib build is hard-linked from a base workspace (no download, no copy).
  */
 function prepareMathlibWorkspace(id: string, proofFile: string): string {
-  const base =
-    process.env.PROOFCHECK_MATHLIB_BASE ??
-    path.join(os.homedir(), '.cache', 'proofcheck', 'bench-mathlib-base');
+  const base = mathlibBase();
   if (!fs.existsSync(path.join(base, '.lake', 'packages', 'mathlib'))) {
     throw new Error(
       `Mathlib cases need a base workspace at ${base} (lean-toolchain, lake-manifest.json, .lake/packages with a built Mathlib). Set PROOFCHECK_MATHLIB_BASE.`,
@@ -145,14 +183,14 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const casesPath = path.join(repoRoot, 'bench', opts.casesFile);
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
-  const cases = opts.filter
-    ? allCases.filter(
-        (c) => c.id.includes(opts.filter) || c.category.includes(opts.filter),
-      )
-    : allCases;
+  const cases = allCases
+    .filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter))
+    // Whether a true theorem says what the claim says is for the AI judges
+    .filter((c) => !opts.noAi || c.expectedVerdict === 'VERIFIED' || c.expectedVerdict === 'NOT A PROOF');
+  if (cases.some((c) => c.mathlib)) checkMathlibBase();
 
   console.log(
-    `Running proofcheck benchmark: ${cases.length} case(s) | agent=${opts.agent}${opts.judges ? ` | judges=${opts.judges.join(',')}` : ''} | concurrency=${opts.concurrency}`,
+    `Running proofcheck benchmark: ${cases.length} case(s) | agent=${opts.noAi ? 'none, only the checks done by computer' : opts.agent}${opts.judges ? ` | judges=${opts.judges.join(',')}` : ''} | concurrency=${opts.concurrency}`,
   );
   console.log('');
 
@@ -164,6 +202,22 @@ async function main() {
     const ws = c.mathlib ? prepareMathlibWorkspace(c.id, proofAbs) : null;
     if (ws) proofAbs = ws;
     try {
+      if (opts.noAi) {
+        const { verdict, why, ok } = await withoutAi(c, proofAbs);
+        const seconds = ((Date.now() - t0) / 1000).toFixed(1);
+        console.log(`[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${ok ? 'PASS' : 'MISS'} | ${c.id.padEnd(42)} | expected=${expectedLabel(c).padEnd(24)} | got=${verdict} (${seconds}s)`);
+        return {
+          id: c.id,
+          category: c.category,
+          isTrap: c.isTrap,
+          expected: expectedLabel(c),
+          actual: verdict,
+          matched: ok,
+          falseVerified: c.isTrap && verdict === 'VERIFIED',
+          durationMs: Date.now() - t0,
+          explanation: why,
+        } satisfies BenchResultRow;
+      }
       const report = await verifyProof({
         proofPath: proofAbs,
         claim: c.claim,
@@ -276,6 +330,10 @@ async function main() {
 
   if (falseVerifiedCount > 0) {
     console.error('\nFAIL: Hard rule violated — at least one trap received VERIFIED!');
+    process.exit(1);
+  }
+  if (opts.noAi && passed < cases.length) {
+    console.error(`\nFAIL: ${cases.length - passed} case(s) came out wrong without any AI in between.`);
     process.exit(1);
   }
   if (accuracy < 90) {

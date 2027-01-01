@@ -47,6 +47,8 @@ def runMeta {α} (env : Environment) (x : MetaM α) : IO α := do
 def printAll (o : Options) : Options :=
   let pp (n : String) := Name.mkStr (Name.mkStr .anonymous "pp") n
   ((o.setBool (pp "funBinderTypes") true).setBool (pp "piBinderTypes") true).setBool (pp "deepTerms") true
+    -- "r.size" can be R.size r or Range.size r.toRange: with this notation both look the same
+    |>.setBool (pp "fieldNotation") false |>.setBool (pp "structureInstances") false
     |>.set (pp "maxSteps") (10000000 : Nat)
 
 /-- Notes attached to a term are not part of what is proved, but they steer the printer:
@@ -106,16 +108,25 @@ partial def sizeFrom (e : Expr) (n : Nat) : Nat :=
 
 def tooLong (e : Expr) : Bool := sizeFrom e 0 > maxShown
 
+/-- Line breaks, and characters that cannot be seen -/
+def hidden (c : Nat) : Bool :=
+  c < 32 || [0x7F, 0xAD, 0x115F, 0x1160, 0x3164, 0xFEFF].contains c ||
+    [(0x200B, 0x200F), (0x2028, 0x202E), (0x2060, 0x2069), (0xFE00, 0xFE0F)].any fun (a, b) => a ≤ c && c ≤ b
+
 /-- A name that could pass for something else when it is printed: a quote mark that ends
     the quoted name early, a line break or an invisible character, a whole sentence. -/
 def oddName (n : Name) : Bool :=
   n.components.any fun
-    | .str _ s =>
-      s.any (fun c => c == '«' || c == '»' || c.toNat < 32 || c.toNat == 127 ||
-        (0x200B ≤ c.toNat && c.toNat ≤ 0x200F) || (0x2028 ≤ c.toNat && c.toNat ≤ 0x202E) ||
-        (0x2060 ≤ c.toNat && c.toNat ≤ 0x2069) || c.toNat == 0xFEFF) ||
-      (s.length > 80 && s.any (· == ' '))
+    | .str _ s => s.any (fun c => c == '«' || c == '»' || hidden c.toNat) || (s.length > 80 && s.any (· == ' '))
     | _ => false
+
+/-- A text or a character that looks like another one ("abc" with an invisible sign at its end),
+    or that is long enough to say something to the AI judges. -/
+def hasOddText (e : Expr) : Bool :=
+  (e.find? fun e => match e with
+    | .lit (.strVal s) => s.length > 80 || s.any (fun c : Char => c.toNat < 32 || c.toNat > 126)
+    | .app (.const c _) (.lit (.natVal n)) => c.toString == "Char.ofNat" && (n < 32 || n > 126)
+    | _ => false).isSome
 
 def hasOddName (e : Expr) : Bool :=
   (e.find? fun
@@ -202,7 +213,10 @@ def classifyJunk (n : String) (args : Array Expr) : Option String :=
   let ty0 := (args[0]?.bind (·.getAppFn.constName?)).map (·.toString) |>.getD ""
   let ty1 := (args[1]?.bind (·.constName?)).map (·.toString) |>.getD ""
   match n with
-  | "HSub.hSub" => if ty0 == "Nat" then some "subtraction on natural numbers (truncated: a - b = 0 when a < b)" else none
+  | "HSub.hSub" =>
+    if ty0 == "Nat" then some "subtraction on natural numbers (truncated: a - b = 0 when a < b)"
+    else if limitedTypes.contains ty0 then some "arithmetic on a type of limited size (wraps around)" else none
+  | "Neg.neg" => if limitedTypes.contains ty0 then some "arithmetic on a type of limited size (wraps around)" else none
   | "HDiv.hDiv" =>
     if ty0 == "Nat" then some "division on natural numbers (rounds down; x / 0 = 0)"
     else if ty0 == "Int" then some "division on integers (rounds; x / 0 = 0)"
@@ -228,7 +242,11 @@ def classifyJunk (n : String) (args : Array Expr) : Option String :=
   | "Real.sqrt" => some "Real.sqrt (√x = 0 for x < 0)"
   | "Nat.sqrt" => some "Nat.sqrt (floor of the square root)"
   | "Real.rpow" => some "real power x ^ y (special values for x ≤ 0)"
-  | "HPow.hPow" => if ty0 == "Real" && ty1 == "Real" then some "real power x ^ y (special values for x ≤ 0)" else none
+  | "Nat.floor" | "Nat.ceil" => some "rounding to a natural number (negative numbers become 0)"
+  | "ENNReal.ofReal" => some "ENNReal.ofReal (negative numbers become 0)"
+  | "Module.finrank" => some "finrank (= 0 when the dimension is infinite)"
+  | "Metric.diam" => some "Metric.diam (= 0 for unbounded sets)"
+  | "HPow.hPow" => if limitedTypes.contains ty0 then some "arithmetic on a type of limited size (wraps around)" else if ty0 == "Real" && ty1 == "Real" then some "real power x ^ y (special values for x ≤ 0)" else none
   | "Real.arcsin" => some "Real.arcsin (clamped outside [-1, 1])"
   | "Real.arccos" => some "Real.arccos (clamped outside [-1, 1])"
   | "Real.tan" => some "Real.tan (tan x = 0 where cos x = 0)"
@@ -282,8 +300,13 @@ def unfoldHead (env : Environment) (e : Expr) : Expr := Id.run do
     | _ => return e
   return e
 
-/-- "300 = 44" is true in UInt8, so people have to see the type of the numbers. -/
-def usesLimitedType (e : Expr) : Bool := e.getUsedConstants.any fun c => limitedTypes.contains c.toString
+/-- "300 = 44" is true in UInt8, so people have to see the type of the numbers, unless every
+    number is of a type where it means what it says. -/
+def usesUnusualNumbers (e : Expr) : Bool :=
+  (e.find? fun x => x.isAppOfArity (strToName "OfNat.ofNat") 3 &&
+    match (x.getArg! 0).getAppFn.constName? with
+    | some c => !["Nat", "Int", "Rat", "Real", "Complex"].contains c.toString
+    | none => false).isSome
 
 partial def junkOps (env : Environment) (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :=
   match e with
@@ -395,7 +418,8 @@ where
       for arg in e.getAppArgs do
         type ← if type.isForall then pure type else whnf type
         let .forallE _ dom body bi := type | break
-        if bi.isInstImplicit then check arg dom
+        -- An explicit one can be seen in the text
+        if bi.isInstImplicit || (!bi.isExplicit && isClass dom) then check arg dom
         visit arg
         type := body.instantiate1 arg
     | .lam n t b bi | .forallE n t b bi =>
@@ -403,10 +427,12 @@ where
       withLocalDecl n bi t fun x => visit (b.instantiate1 x)
     | .letE n t v b _ =>
       visit t; visit v
+      if isClass t then check v t
       withLetDecl n t v fun x => visit (b.instantiate1 x)
     | .mdata _ b => visit b
     | .proj _ _ b => visit b
     | _ => return
+  isClass (type : Expr) : Bool := type.getForallBody.getAppFn.constName?.any classes.contains
   check (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
     forallTelescopeReducing dom fun xs dom => do
       let some cls := dom.getAppFn.constName? | return
@@ -692,6 +718,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
       let mut ldefs : Array Json := #[]
+      let mut oddText := hasOddText info.type
+      -- A class of the proof can extend a standard one: [MyGroup G] is fine as a variable, but
+      -- with an instance of MyGroup for the real numbers it says what + means there.
+      let mut fromOwnClass := false
+      let mut ownClassMade := makesInstance env classes (fun _ => false) info.type
       let mut stack : Array Name := info.type.getUsedConstants
       let mut truncated := long
       while !stack.isEmpty do
@@ -721,21 +752,30 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         let safeData := match cls? with
           | some cls => ["Decidable", "Fintype", "DecidableEq", "DecidablePred", "DecidableRel"].contains cls.toString
           | none => false
-        let instStd := isInst && !instIsProof && !safeData && match cls? with
+        let projectsOwnClass := classes.contains c.getPrefix && isLocal c.getPrefix && (env.getProjectionFnInfo? c).isSome
+        -- Lean writes T._sizeOf_inst itself for every recursive type T
+        let isSizeOf := cls?.any (·.toString == "SizeOf") && (match env.find? c.getPrefix with | some (.inductInfo _) => isLocal c.getPrefix | _ => false) &&
+          ci.type.getForallBody.getAppArgs.any (·.getAppFn.constName? == some c.getPrefix)
+        let instStd := isInst && !instIsProof && !safeData && !projectsOwnClass && !isSizeOf && match cls? with
           | some cls => !isLocal cls
           | none => false
+        if projectsOwnClass && cls?.any (fun cls => classes.contains cls && !isLocal cls) then fromOwnClass := true
+        if isInst && !projectsOwnClass && cls?.any isLocal then ownClassMade := true
         let value? : Option Expr := match ci with
           | .defnInfo d => some d.value
           | .opaqueInfo d => some d.value
           | _ => none
         let long := tooLong ci.type || value?.any tooLong
         if long then truncated := true
-        unless instStd || kind == "theorem" do
+        unless instStd || isSizeOf || kind == "theorem" do
           if makesInstance env classes isLocal ci.type || value?.any (makesInstance env classes isLocal) then
             inlineInstance := true
           for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes x)
         junk := junkOps env ci.type junk
         if let some v := value? then junk := junkOps env v junk
+        if kind != "theorem" then
+          oddText := oddText || hasOddText ci.type || value?.any hasOddText
+          ownClassMade := ownClassMade || makesInstance env classes (fun _ => false) ci.type || value?.any (makesInstance env classes (fun _ => false))
         odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
         let valStr ← match value? with
           | some v => pure (some (← if long then pure "(too long to print)" else pp env v))
@@ -755,12 +795,14 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         stack := stack ++ ci.type.getUsedConstants
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
+      if fromOwnClass && ownClassMade then inlineInstance := true
       theorems := theorems.push <| Json.mkObj [
         ("name", toJson userName.toString), ("kernelName", toJson name.toString), ("module", toJson t), ("index", toJson index),
         ("oddNames", toJson odd),
+        ("oddText", toJson oddText),
         ("isPrivate", toJson (userName != name)),
         ("line", toJson (lines.get? name)),
-        ("readableType", toJson (← if long then pure prettyTy else pp forPeople info.type (numericTypes := usesLimitedType info.type))),
+        ("readableType", toJson (← if long then pure prettyTy else pp forPeople info.type (numericTypes := usesUnusualNumbers info.type))),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),
@@ -889,7 +931,8 @@ def compare (env : Environment) (job : Job) : IO Json := do
 def main (args : List String) : IO UInt32 := do
   let [nonce, jobFile] := args | do IO.eprintln "usage: inspector <nonce> <job.json>"; return 2
   let job ← IO.ofExcept <| (Json.parse (← IO.FS.readFile jobFile)) >>= fromJson? (α := Job)
-  initSearchPath (← findSysroot) (job.searchPath.toList.map System.FilePath.mk)
+  -- Not "initSearchPath": that one also looks in LEAN_PATH, where this program itself is
+  searchPathRef.set (job.searchPath.toList.map System.FilePath.mk ++ (← getBuiltinSearchPath (← findSysroot)))
   let imports := job.targets.map fun t => ({ module := strToName t } : Import)
   let env ← importModules imports {} (trustLevel := 0) (loadExts := false)
   let out ← if job.mode == "compare" then compare env job else inspect env job

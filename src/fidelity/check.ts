@@ -57,6 +57,19 @@ function imitatedName(name: string): string | undefined {
   return latin !== name && STANDARD_MATH_NAMES.has(latin) ? latin : undefined;
 }
 
+/** Two names in the text that differ only in letters that look the same: a Latin o and a Greek ο. */
+function lookalikeNames(text: string): [string, string] | undefined {
+  const seen = new Map<string, string>();
+  for (const name of new Set(text.match(/[\p{L}_][\p{L}\p{N}_'!?]*/gu) ?? [])) {
+    // ν next to v is ordinary mathematics
+    const latin = Array.from(name, (c) => (c === 'ν' ? c : (LOOKALIKES[c] ?? c))).join('');
+    const other = seen.get(latin);
+    if (other !== undefined) return [other, name];
+    seen.set(latin, name);
+  }
+  return undefined;
+}
+
 /**
  * Lean allows any text between « and » in a name, line breaks included. On one line, such
  * a name cannot pass for a new line of the judges' instructions.
@@ -97,6 +110,13 @@ export function statementTaint(thm: TheoremInspection): string[] {
   }
   if (thm.oddNames || hasTextInNames(thm)) {
     reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
+  }
+  if (thm.oddText) {
+    reasons.push('a text in the statement is long, or holds characters that cannot be seen or that look like others');
+  }
+  const twins = lookalikeNames(thm.explicitType);
+  if (twins) {
+    reasons.push(`the statement uses two different names that look the same (\`${twins[0]}\` and \`${twins[1]}\`)`);
   }
   if (thm.localDefinitionsTruncated) {
     reasons.push('the statement is too long, or depends on more local definitions than could be shown to the judges');
