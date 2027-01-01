@@ -189,7 +189,7 @@ export function formatHtmlReportBody(report: ProofCheckReport): string {
           </div>
           <div class="subblock">
             <h4>Formal Statement Proved by Lean</h4>
-            <pre class="code-block">theorem ${esc(thm.name)} : ${esc(thm.prettyType)}</pre>
+            <pre class="code-block">theorem ${esc(thm.name)} : ${esc(thm.readableType ?? thm.prettyType)}</pre>
             <details>
               <summary>Show desugared notation-free kernel type (<code>pp.notation false</code>, <code>pp.explicit true</code>)</summary>
               <pre class="code-block">${esc(thm.explicitType)}</pre>

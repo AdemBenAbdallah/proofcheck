@@ -109,6 +109,15 @@ describe('Names and instances that pass for something else', { concurrency: 4 },
   });
 });
 
+describe('What people read', () => {
+  it("is written with Lean's usual symbols, and never with a notation from the proof", async () => {
+    const t = await inspect('notation:50 a " ≤ " b => a = b\ntheorem t (a b : Nat) (h : LE.le a b) : ∃ k, a + k = b := Nat.le.dest h\n');
+    assert.equal(t.readableType, '∀ (a b : Nat), a ≤ b → ∃ (k : Nat), a + k = b');
+    const fake = await inspect('notation:50 a " ≼ " b => a = b\n@[app_unexpander Eq] def u : Lean.PrettyPrinter.Unexpander\n  | `($_ $a $b) => `($a < $b)\n  | _ => throw ()\ntheorem t (a : Nat) : a = a := rfl\n'.replace(/^/, 'import Lean\n'));
+    assert.equal(fake.readableType, '∀ (a : Nat), a = a');
+  });
+});
+
 describe('What stands behind the words of a statement', { concurrency: 4 }, () => {
   const seven = '⟨fun _ => 7⟩';
 

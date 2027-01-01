@@ -165,9 +165,10 @@ describe('Sandbox: a project cannot choose what runs outside', () => {
   });
 
   const canBuild = hasBwrap && whichBinary('lean');
-  it('lets a project write build results, and nothing else', { skip: !canBuild && 'needs bubblewrap and Lean' }, async () => {
+  it('lets a project write nothing in its own folder, or only build results if you trust it', { skip: !canBuild && 'needs bubblewrap and Lean' }, async () => {
     const write = (name: string) => `#eval show IO Unit from try IO.FS.writeFile ${JSON.stringify(name)} "x" catch _ => pure ()\n`;
-    for (const manifest of [false, true]) {
+    for (const [manifest, trusted] of [[false, false], [true, false], [false, true], [true, true]]) {
+      if (trusted) process.env.PROOFCHECK_TRUST_PROJECT_PACKAGES = '1';
       const p = project({
         'lakefile.toml': TOML,
         'lean-toolchain': 'leanprover/lean4:v4.36.0',
@@ -178,11 +179,12 @@ describe('Sandbox: a project cannot choose what runs outside', () => {
       try {
         const res = await verifyLeanProof({ proofPath: p.dir });
         assert.equal(res.built, true, res.buildOutput);
-        assert.ok(fs.existsSync(path.join(p.dir, '.lake', 'allowed.txt')), 'the code in the proof did run');
+        assert.equal(fs.existsSync(path.join(p.dir, '.lake', 'allowed.txt')), trusted);
         assert.equal(fs.existsSync(path.join(p.dir, '.git', 'hooks', 'post-checkout')), false);
         assert.equal(fs.existsSync(path.join(p.dir, 'planted.txt')), false);
         assert.equal(fs.existsSync(path.join(p.dir, 'lake-manifest.json')), manifest, 'the project is left as it was');
       } finally {
+        delete process.env.PROOFCHECK_TRUST_PROJECT_PACKAGES;
         p.remove();
       }
     }

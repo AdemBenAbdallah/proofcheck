@@ -190,7 +190,7 @@ async function main() {
       const t = report.lean.mainTheorem;
       const others = report.lean.allTheorems.filter((o) => o.writtenInSource && o.name !== t.name).length;
       console.log(`Theorem checked: ${oneLine(t.name)}${t.file ? ` (${oneLine(path.relative('.', t.file))}${t.line ? `:${t.line}` : ''})` : ''}`);
-      console.log(`  ${t.prettyType.replace(/\s+/g, ' ')}`);
+      console.log(`  ${(t.readableType ?? t.prettyType).replace(/\s+/g, ' ')}`);
       if (others > 0) console.log(`  ${others} other theorem(s) in the proof. Pick one with --theorem <name>.`);
       console.log('');
     }

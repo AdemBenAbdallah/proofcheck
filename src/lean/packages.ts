@@ -144,7 +144,7 @@ export function importedModules(source: string): string[] {
 }
 
 /** The project's folder for packages. A manifest may not point it outside the project. */
-function packagesDirOf(projectDir: string, packagesDir: string): string {
+export function packagesDirOf(projectDir: string, packagesDir: string): string {
   const root = fs.realpathSync(projectDir);
   const dir = path.resolve(root, packagesDir);
   let existing = dir;
@@ -261,7 +261,7 @@ export async function withLock<T>(
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
     }
-    if (!waited) onProgress?.('lean-packages', 'Waiting for another proofcheck that prepares the same packages...');
+    if (!waited) onProgress?.('lean-packages', 'Waiting for another proofcheck that works on the same files...');
     const age = Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
     if (age > LOCK_STALE_MS) fs.rmSync(lock, { force: true });
     else await sleep(500);
@@ -273,9 +273,16 @@ export async function withLock<T>(
       // gone; nothing to renew
     }
   }, LOCK_BEAT_MS);
+  const onSignal = (signal: NodeJS.Signals) => {
+    fs.rmSync(lock, { force: true });
+    for (const s of ['SIGINT', 'SIGTERM'] as const) process.off(s, onSignal);
+    process.kill(process.pid, signal);
+  };
+  for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, onSignal);
   try {
     return await fn();
   } finally {
+    for (const s of ['SIGINT', 'SIGTERM'] as const) process.off(s, onSignal);
     clearInterval(beat);
     fs.rmSync(lock, { force: true });
   }
@@ -295,6 +302,8 @@ export async function prepareOfficialPackages(
   toolchain: string,
   sources: () => string[],
   onProgress?: (stage: string, detail: string) => void,
+  /** Whether the project has this package itself, asked when it is not the official one */
+  hasPackage?: (name: string) => boolean,
 ): Promise<PackageSet> {
   const manifest = readManifest(projectDir);
   const official = new Map<string, string>();
@@ -317,7 +326,7 @@ export async function prepareOfficialPackages(
     onProgress?.('lean-packages', `Official packages: ${claimed.map((p) => p.name).join(', ')} (downloaded once per version)`);
     for (const pkg of claimed) {
       if (await fetchPackage(pkg, pkgDir(pkg.name))) accepted.push(pkg);
-      else if (!fs.existsSync(path.resolve(projectDir, manifest.packagesDir, pkg.name))) {
+      else if (!(hasPackage ? hasPackage(pkg.name) : fs.existsSync(path.resolve(projectDir, manifest.packagesDir, pkg.name)))) {
         throw new CouldNotCheckError(
           `The project pins ${pkg.name} at commit ${pkg.rev.slice(0, 12)}, which is not part of the main branch or a release of ${pkg.url}, and does not include it. So this proof was not checked.`,
         );

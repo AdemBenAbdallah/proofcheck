@@ -63,6 +63,8 @@ export interface LocalDefinitionInfo {
 export interface TheoremInspection {
   name: string;
   prettyType: string;
+  /** With Lean's usual notation, for people to read. The judges get the other two. */
+  readableType?: string;
   explicitType: string;
   axioms: string[];
   disallowedAxioms: string[];

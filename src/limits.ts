@@ -145,9 +145,9 @@ export function watchUse(child: ChildProcess, writable: string[], onStop: (reaso
           continue;
         }
         if (!full) {
-          return `filled more than ${show(maxDisk())} of the disk (to allow more, set PROOFCHECK_MAX_DISK_GB). Its build results are in ${dir}`;
+          return `filled more than ${show(maxDisk())} of the disk (to allow more, set PROOFCHECK_MAX_DISK_GB)`;
         }
-        return `filled the disk. Its build results are in ${dir}`;
+        return 'filled the disk';
       }
     }
     return undefined;

@@ -31,6 +31,9 @@ async function check(
   }
 }
 
+const lake = (dir: string, ...args: string[]) =>
+  execFileSync(path.join(os.homedir(), '.elan', 'bin', 'lake'), args, { cwd: dir, stdio: 'pipe' });
+
 const GOOD = 'theorem good (n : Nat) : n + 0 = n := rfl\n';
 
 describe('Lake projects as people really lay them out', { concurrency: 4 }, () => {
@@ -91,9 +94,6 @@ describe('Lake projects as people really lay them out', { concurrency: 4 }, () =
     const { res } = await check({ 'lakefile.toml': lakefile('src').replaceAll('"', "'"), 'src/Lib.lean': GOOD }, '.');
     assert.equal(res.passedMachineChecks, true, res.machineVerdictReason);
   });
-
-  const lake = (dir: string, ...args: string[]) =>
-    execFileSync(path.join(os.homedir(), '.elan', 'bin', 'lake'), args, { cwd: dir, stdio: 'pipe' });
 
   it('never reads an old compiled file in place of the source as it is now', async () => {
     const { res, rel } = await check(
@@ -203,31 +203,57 @@ describe('Lake projects as people really lay them out', { concurrency: 4 }, () =
 
   it('never lets files of the proof take the place of the Lean library', async () => {
     const files = { 'lakefile.toml': lakefile(), 'Lib.lean': GOOD };
-    await assert.rejects(
-      check(files, '.', undefined, (dir) => {
-        fs.mkdirSync(path.join(dir, '.lake/build/lib/lean'), { recursive: true });
-        fs.writeFileSync(path.join(dir, '.lake/build/lib/lean/Lean.olean'), 'x');
-      }),
-      /take the place of Lean's own library/,
-    );
+    const brought = await check(files, '.', undefined, (dir) => {
+      fs.mkdirSync(path.join(dir, '.lake/build/lib/lean'), { recursive: true });
+      fs.writeFileSync(path.join(dir, '.lake/build/lib/lean/Lean.olean'), 'x');
+    });
+    assert.equal(brought.res.passedMachineChecks, true, 'files that the project brings are not used');
     const written = '#eval show IO Unit from do\n  IO.FS.createDirAll ".lake/build/lib/lean"\n  IO.FS.writeFile ".lake/build/lib/lean/Init.olean" "x"\n';
     await assert.rejects(check({ 'Alone.lean': written + GOOD }, 'Alone.lean'), /take the place of Lean's own library/);
   });
 });
 
-describe('Stopping a check', () => {
-  it('leaves nothing behind in the project, also when it is stopped', { timeout: 60_000 }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp', 'stop-'));
+describe('The project itself', () => {
+  const inside = (dir: string) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
+
+  it('is compiled from its source, and stays as it was', async () => {
+    let dir = '';
+    let before: string[] = [];
+    const files = { 'lakefile.toml': lakefile(), 'Lib.lean': 'theorem shown (n : Nat) : n + 0 = n := rfl\n' };
+    const { res } = await check(files, '.', undefined, (d) => {
+      dir = d;
+      // Compiled from another source, which Lake believes is this one
+      fs.writeFileSync(path.join(d, 'Lib.lean'), 'theorem other : 1 = 1 := rfl\n');
+      lake(d, 'build');
+      fs.writeFileSync(path.join(d, 'Lib.lean'), files['Lib.lean']);
+      const trace = path.join(d, '.lake/build/lib/lean/Lib.trace');
+      assert.ok(fs.existsSync(trace));
+      before = inside(d);
+    });
+    assert.equal(res.mainTheorem?.name, 'shown');
+    assert.ok(res.mainTheorem?.file?.startsWith(dir), res.mainTheorem?.file);
+    assert.ok(before.length > 0);
+  });
+
+  it('is not changed, also when the check is stopped', { timeout: 60_000 }, async () => {
+    const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+    const dir = fs.mkdtempSync(path.join(base, 'stop-'));
     try {
       fs.writeFileSync(path.join(dir, 'lean-toolchain'), 'leanprover/lean4:v4.36.0\n');
       fs.writeFileSync(path.join(dir, 'lakefile.toml'), lakefile());
       fs.writeFileSync(path.join(dir, 'Lib.lean'), `#eval IO.sleep 20000\n${GOOD}`);
+      const before = inside(dir);
       const child = spawn(process.execPath, [path.resolve('dist/src/cli.js'), dir, '--claim', 'x', '--agent', 'mock', '--no-write']);
-      const manifest = path.join(dir, 'lake-manifest.json');
-      while (!fs.existsSync(manifest)) await new Promise((r) => setTimeout(r, 50));
+      let log = '';
+      child.stderr.on('data', (d) => (log += d));
+      while (!log.includes('[lean-build]')) await new Promise((r) => setTimeout(r, 50));
+      assert.doesNotMatch(log, /proofcheck\/builds/, 'messages name the real folder');
       child.kill('SIGINT');
       await new Promise((r) => child.on('exit', r));
-      assert.equal(fs.existsSync(manifest), false);
+      assert.deepEqual(inside(dir), before);
+      fs.writeFileSync(path.join(dir, 'Lib.lean'), GOOD);
+      assert.equal((await verifyLeanProof({ proofPath: dir })).passedMachineChecks, true);
+      assert.deepEqual(inside(dir), before);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

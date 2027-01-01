@@ -223,15 +223,20 @@ A fresh attempt to get a false proof accepted, against all of this, found more. 
     their universe names in another order, or when the reference is a `def Goal : Prop`. A theorem
     named `eq_1` or `match_1` was not found at all.
 
+59. **Compiled files that came with a proof** could be used in place of compiling its source. They
+    were checked by the kernel, but the source you read might not be what proves the theorem. A
+    project is now always compiled from its source, in a copy of its own. The copy is kept for the
+    next check of the same files (the last five, in `~/.cache/proofcheck/builds`).
+60. **The theorem shown in the answer was hard to read:** `Eq (instHAdd.hAdd a b) c`. It is now
+    `a + b = c`, with Lean's own symbols only. A notation from the proof is never used. The judges
+    still get both exact forms.
+
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
 stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.
 
 ## Still not covered
 
-- **The proof's own compiled files, if it comes with any,** can be used in place of compiling its
-  source again. They are still checked by the kernel, so the theorem is proved, but the source may
-  not be what proves it. Leave a stranger's `.lake` folder behind to be sure.
 - **The limits on memory and disk are checked four times a second,** so a proof can go over them for
   a moment. Outside Linux, memory is not limited.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean

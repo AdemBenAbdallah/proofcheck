@@ -108,7 +108,7 @@ function summarize(report: ProofCheckReport, files: { md: string; json: string; 
   lines.push(oneLine(report.verdictExplanation));
   lines.push('');
   if (report.lean?.mainTheorem) {
-    lines.push(`Theorem checked: ${oneLine(report.lean.mainTheorem.name)} : ${oneLine(report.lean.mainTheorem.prettyType)}`);
+    lines.push(`Theorem checked: ${oneLine(report.lean.mainTheorem.name)} : ${oneLine(report.lean.mainTheorem.readableType ?? report.lean.mainTheorem.prettyType)}`);
     lines.push('');
   }
   const evidence = report.evidence ?? [];

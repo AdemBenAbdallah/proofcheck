@@ -20,6 +20,7 @@ import {
   type LeanProject,
 } from './inspector.js';
 import { fetchOtherPackages, importedModules, otherPackageFiles, pathPackages, prepareOfficialPackages, readManifest, sameRepository } from './packages.js';
+import { inFreshCopy } from './fresh-copy.js';
 import { projectOwnPackages, toolchainPrefix } from './trust.js';
 import { collectProjectLeanFiles, scanLeanSource, stripLeanCommentsAndStrings } from './scanner.js';
 import {
@@ -334,8 +335,42 @@ function getDefaultToolchainString(statusVersion: string | null): string {
   return 'leanprover/lean4:v4.36.0';
 }
 
-export async function verifyLeanProof(
-  options: LeanVerifyOptions,
+/** Every text in a result, changed by `fn`. */
+function mapTexts<T>(value: T, fn: (text: string) => string): T {
+  if (typeof value === 'string') return fn(value) as T;
+  if (Array.isArray(value)) return value.map((v) => mapTexts(v, fn)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapTexts(v, fn)])) as T;
+  }
+  return value;
+}
+
+export async function verifyLeanProof(options: LeanVerifyOptions): Promise<LeanMachineResult> {
+  const proof = path.resolve(options.proofPath);
+  const isDir = fs.existsSync(proof) && fs.statSync(proof).isDirectory();
+  const projectDir = isDir ? (isLeanProjectDir(proof) ? proof : null) : findEnclosingLeanProject(proof);
+  if (!projectDir || process.env.PROOFCHECK_TRUST_PROJECT_PACKAGES === '1') return checkLeanProof(options);
+
+  refuseUnsafeProject(projectDir);
+  const neighbours = [...collectSiblingSrcDirs(projectDir), ...pathPackages(projectDir)];
+  refuseOwnBuildFolder([projectDir, ...pathPackages(projectDir)]);
+  const toolchain =
+    readPinnedToolchain(projectDir) ?? getDefaultToolchainString(detectToolchain(projectDir).leanVersion);
+  return inFreshCopy(projectDir, neighbours, toolchain, options.onProgress, async (copy) =>
+    mapTexts(
+      await checkLeanProof({
+        ...options,
+        proofPath: copy.inCopy(proof),
+        onProgress: (stage, detail) => options.onProgress?.(stage, copy.restore(detail)),
+        hasPackage: copy.addPackage,
+      }),
+      copy.restore,
+    ),
+  );
+}
+
+async function checkLeanProof(
+  options: LeanVerifyOptions & { hasPackage?: (name: string) => boolean },
 ): Promise<LeanMachineResult> {
   const start = Date.now();
   const absPath = path.resolve(options.proofPath);
@@ -476,6 +511,7 @@ export async function verifyLeanProof(
             ...otherPackageFiles(projectDir),
           ].map((f) => fs.readFileSync(f, 'utf8')),
           options.onProgress,
+          options.hasPackage,
         );
     const prefix = await toolchainPrefix(projectDir);
     const project: LeanProject = {
@@ -555,7 +591,7 @@ export async function verifyLeanProof(
 
     if (buildRes.timedOut) {
       throw new CouldNotCheckError(
-        `The Lean build did not finish in ${BUILD_TIMEOUT_MINUTES} minutes, so this proof was not checked.`,
+        `The Lean build did not finish in ${BUILD_TIMEOUT_MINUTES} minutes, so this proof was not checked. proofcheck compiles a project from its source. If this is your own project and it is already built, set PROOFCHECK_TRUST_PROJECT_PACKAGES=1 to use its compiled files.`,
       );
     }
     // The sandbox itself failed to start (for example Ubuntu 24.04 blocks bubblewrap by default)

@@ -70,6 +70,25 @@ def ppExplicit (env : Environment) (e : Expr) : IO String :=
     withOptions (fun o => printAll ((o.setBool (pp "notation") false).setBool (pp "explicit") true)) do
       pure (render (← ppExpr (← dropNotes e)))
 
+unsafe def allowInitUnsafe : IO Unit := enableInitializersExecution
+/-- Lets "importModules (loadExts := true)" run code of the modules it loads. Only for Lean's
+    own Init, and only after the last module of the proof has been read. -/
+@[implemented_by allowInitUnsafe] opaque allowInit : IO Unit
+
+/-- The same environment with Lean's own notation (+, ≤, =, ∃, ...), for a text that people read.
+    It comes from Lean's library alone: a notation from the proof is never used. -/
+def withNotation (env : Environment) : IO Environment := do
+  try
+    allowInit
+    let own ← importModules #[{ module := Name.mkSimple "Init" }] {} (loadExts := true)
+    let ext := PrettyPrinter.Delaborator.appUnexpanderAttribute.ext.ext
+    -- Which structures are classes, so that "a ≤ b" does not show the instance it uses
+    let mut classes := classExtension.getState env
+    for i in [:env.header.moduleNames.size] do
+      for e in classExtension.getModuleEntries env i do classes := classes.addEntry e
+    return classExtension.setState (ext.setState env (ext.getState own)) classes
+  catch _ => return env
+
 /-- More symbols than this is not something a reader (or a judge) can take in. -/
 def maxShown : Nat := 30000
 
@@ -334,6 +353,7 @@ where
 
 def inspect (env : Environment) (job : Job) : IO Json := do
   let (trusted, untrustedMods, externalMods) ← trustedModules env job.trustedRoots
+  let forPeople ← withNotation env
   let insts := instanceNames env
   let classes := classNames env
   let isLocal (c : Name) : Bool :=
@@ -494,6 +514,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         ("oddNames", toJson odd),
         ("isPrivate", toJson (userName != name)),
         ("line", toJson (lines.get? name)),
+        ("readableType", toJson (← if long then pure prettyTy else pp forPeople info.type)),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),
