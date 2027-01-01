@@ -189,7 +189,7 @@ describe('Official packages, end to end', { skip: process.env.PROOFCHECK_TEST_NE
       setSandboxDisabled(true);
       const res = await verifyLeanProof({ proofPath: dir });
       assert.equal(res.passedMachineChecks, true, `${res.machineVerdictReason}\n${res.buildOutput}`);
-      assert.deepEqual(fs.readdirSync(path.join(dir, '.lake', 'packages')), []);
+      assert.equal(fs.existsSync(path.join(dir, '.lake')), false, 'the project itself stays as it was');
     } finally {
       setSandboxDisabled(false);
       fs.rmSync(dir, { recursive: true, force: true });

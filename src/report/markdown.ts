@@ -136,7 +136,7 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
       }
       lines.push('');
       lines.push('**Formal statement (pretty):**');
-      lines.push(...block(`theorem ${oneLine(thm.name)} : ${thm.prettyType}`, 'lean'));
+      lines.push(...block(`theorem ${oneLine(thm.name)} : ${thm.readableType ?? thm.prettyType}`, 'lean'));
       lines.push('**Desugared explicit kernel type (`pp.notation false`, `pp.explicit true`):**');
       lines.push(...block(thm.explicitType, 'lean'));
       if (thm.localDefinitions.length > 0) {

@@ -142,6 +142,7 @@ export async function inspectLeanModules(options: {
       index: number;
       oddNames: boolean;
       inlineInstance: boolean;
+      readableType: string;
       prettyType: string;
       explicitType: string;
       line?: number | null;
@@ -196,6 +197,7 @@ export async function inspectLeanModules(options: {
       index: t.index,
       oddNames: Boolean(t.oddNames),
       inlineInstance: Boolean(t.inlineInstance),
+      readableType: t.readableType,
       prettyType: t.prettyType,
       explicitType: t.explicitType,
       axioms: t.axioms,
