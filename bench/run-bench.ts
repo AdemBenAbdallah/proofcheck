@@ -56,6 +56,7 @@ function parseArgs(argv: string[]) {
   let outFile = '';
   let casesFile = 'cases.json';
   let noAi = false;
+  let part = [1, 1];
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -67,6 +68,9 @@ function parseArgs(argv: string[]) {
       filter = argv[++i];
     } else if (a === '--concurrency' && argv[i + 1]) {
       concurrency = Math.max(1, Number(argv[++i]) || 1);
+    } else if (a === '--part' && /^[1-9]\d*\/[1-9]\d*$/.test(argv[i + 1] ?? '')) {
+      // --part 2/3: the second of three parts that together hold every case
+      part = argv[++i].split('/').map(Number);
     } else if (a === '--no-ai') {
       noAi = true;
     } else if (a === '--with-formalize') {
@@ -77,7 +81,7 @@ function parseArgs(argv: string[]) {
       outFile = argv[++i];
     }
   }
-  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile, casesFile, noAi };
+  return { agent, judges, filter, concurrency, skipLeanFormalize, outFile, casesFile, noAi, part };
 }
 
 function expectedLabel(c: BenchCase): string {
@@ -185,11 +189,12 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const casesPath = path.join(repoRoot, 'bench', opts.casesFile);
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
-  const cases = allCases
+  const wanted = allCases
     .filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter))
     // Whether a true theorem says what the claim says is for the AI judges
     .filter((c) => !opts.noAi || c.flaggedByComputer || c.expectedVerdict === 'VERIFIED' || c.expectedVerdict === 'NOT A PROOF');
-  const left = allCases.filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter)).length - cases.length;
+  const left = allCases.filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter)).length - wanted.length;
+  const cases = wanted.filter((_, i) => i % opts.part[1] === opts.part[0] - 1);
   if (left > 0) console.log(`${left} case(s) left out: whether a true theorem or a written proof says what the claim says is for the AI judges.`);
   if (cases.some((c) => c.mathlib)) checkMathlibBase();
 
