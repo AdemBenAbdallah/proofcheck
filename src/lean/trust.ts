@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { claimedOfficial, readManifest } from './packages.js';
 import { getLeanEnv, neutralDir, pinnedToolchainFor, runProcess, whichBinary } from './toolchain.js';
 
 /**
@@ -10,19 +11,9 @@ import { getLeanEnv, neutralDir, pinnedToolchainFor, runProcess, whichBinary } f
  *
  * Trusted roots:
  *  - the Lean toolchain itself (Init, Std, Lean, Lake)
- *  - Lake packages pinned in lake-manifest.json that are fetched from the official
- *    leanprover / leanprover-community GitHub organisations, checked out at exactly
- *    the pinned commit with no modified tracked files.
+ *  - proofcheck's own copy of the official leanprover / leanprover-community packages
+ *    (see packages.ts). Nothing in the project's own `.lake` is trusted.
  */
-
-const OFFICIAL_URL =
-  /^https:\/\/github\.com\/(leanprover-community|leanprover)\/[A-Za-z0-9_.-]+?(\.git)?\/?$/;
-
-export interface TrustedRoots {
-  roots: string[];
-  /** Human-readable notes on packages that were NOT trusted, and why. */
-  rejectedPackages: string[];
-}
 
 function real(p: string): string {
   try {
@@ -32,7 +23,7 @@ function real(p: string): string {
   }
 }
 
-async function toolchainPrefix(projectDir: string): Promise<string | null> {
+export async function toolchainPrefix(projectDir: string): Promise<string | null> {
   const lean = whichBinary('lean');
   if (!lean) return null;
   // Started away from the project: elan would otherwise run whatever program the
@@ -87,98 +78,21 @@ async function trackedFilesClean(pkgDir: string): Promise<boolean> {
   return res.code === 0 && res.stdout.trim() === '';
 }
 
-export async function computeTrustedRoots(projectDir: string): Promise<TrustedRoots> {
-  const roots: string[] = [];
-  const rejectedPackages: string[] = [];
-
-  const prefix = await toolchainPrefix(projectDir);
-  if (prefix) roots.push(real(prefix));
-
-  const manifestPath = path.join(projectDir, 'lake-manifest.json');
-  if (!fs.existsSync(manifestPath)) return { roots, rejectedPackages };
-
-  let manifest: {
-    packagesDir?: string;
-    packages?: Array<{ name?: string; type?: string; url?: string; rev?: string; dir?: string }>;
-  };
-  try {
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  } catch {
-    rejectedPackages.push('lake-manifest.json could not be parsed; no package is trusted');
-    return { roots, rejectedPackages };
-  }
-
-  const packagesDir = manifest.packagesDir ?? '.lake/packages';
-  for (const pkg of manifest.packages ?? []) {
-    const name = pkg.name ?? '(unnamed)';
-    if (pkg.type !== 'git') {
-      rejectedPackages.push(`${name}: a local "${pkg.type}" dependency, treated as part of the proof`);
-      continue;
-    }
-    if (!pkg.url || !OFFICIAL_URL.test(pkg.url)) {
-      rejectedPackages.push(`${name}: fetched from ${pkg.url ?? 'an unknown URL'}, not an official leanprover(-community) repository`);
-      continue;
-    }
-    const pkgDir = path.resolve(projectDir, packagesDir, name);
-    if (!fs.existsSync(pkgDir)) {
-      rejectedPackages.push(`${name}: not downloaded at ${pkgDir}`);
-      continue;
-    }
-    const head = readGitHead(pkgDir);
-    if (!head || !pkg.rev || head !== pkg.rev) {
-      rejectedPackages.push(`${name}: checked-out commit ${head ?? '?'} differs from the pinned ${pkg.rev ?? '?'}`);
-      continue;
-    }
-    if (!(await trackedFilesClean(pkgDir))) {
-      rejectedPackages.push(`${name}: its source files were modified locally`);
-      continue;
-    }
-    roots.push(real(pkgDir));
-  }
-  return { roots, rejectedPackages };
-}
-
 /**
- * `lake exe cache get` needs the network, and Lake runs every `lakefile.lean` it loads.
- * Returns why this project could run its own code in that step, or null if only
- * official packages take part.
+ * For PROOFCHECK_TRUST_PROJECT_PACKAGES=1 only: the official packages as they lie in the
+ * project, if they are at the pinned commit with unmodified sources. Their compiled files,
+ * and the commit itself, are believed, so this is for your own projects.
  */
-export async function networkStepProblem(projectDir: string): Promise<string | null> {
-  if (fs.existsSync(path.join(projectDir, 'lakefile.lean'))) {
-    return 'its `lakefile.lean` is a program that would run with it';
+export async function projectOwnPackages(projectDir: string): Promise<{ official: Map<string, string>; rejected: string[] }> {
+  const manifest = readManifest(projectDir);
+  const official = new Map<string, string>();
+  const { claimed, rejected } = claimedOfficial(manifest?.packages ?? []);
+  for (const pkg of claimed) {
+    const dir = path.resolve(projectDir, manifest!.packagesDir, pkg.name);
+    if (!fs.existsSync(dir)) rejected.push(`${pkg.name}: not downloaded at ${dir}`);
+    else if (readGitHead(dir) !== pkg.rev) rejected.push(`${pkg.name}: its commit differs from the pinned ${pkg.rev}`);
+    else if (!(await trackedFilesClean(dir))) rejected.push(`${pkg.name}: its source files were modified locally`);
+    else official.set(pkg.name, real(dir));
   }
-  let toml: string;
-  let manifest: {
-    packagesDir?: string;
-    packages?: Array<{ name?: string; type?: string; url?: string; subDir?: string | null; configFile?: string }>;
-  };
-  try {
-    toml = fs.readFileSync(path.join(projectDir, 'lakefile.toml'), 'utf8');
-    manifest = JSON.parse(fs.readFileSync(path.join(projectDir, 'lake-manifest.json'), 'utf8'));
-  } catch {
-    return 'it has no readable `lakefile.toml` and `lake-manifest.json`';
-  }
-  // The project could define its own program called `cache`; a backslash could hide the name
-  if (/cache/i.test(toml) || toml.includes('\\')) {
-    return 'its `lakefile.toml` may define its own `cache` program';
-  }
-  if ((manifest.packagesDir ?? '.lake/packages') !== '.lake/packages') {
-    return 'its packages are kept in an unusual folder';
-  }
-  for (const pkg of manifest.packages ?? []) {
-    const name = pkg.name ?? '(unnamed)';
-    if (
-      pkg.type !== 'git' ||
-      !OFFICIAL_URL.test(pkg.url ?? '') ||
-      pkg.subDir ||
-      !/^[A-Za-z0-9_.-]+$/.test(name) ||
-      !['lakefile.lean', 'lakefile.toml'].includes(pkg.configFile ?? 'lakefile.lean')
-    ) {
-      return `its package \`${name}\` is not an official one`;
-    }
-  }
-  // Official packages that are already here must be unmodified (missing ones are downloaded fresh)
-  const { rejectedPackages } = await computeTrustedRoots(projectDir);
-  const changed = rejectedPackages.find((r) => !r.includes(': not downloaded at '));
-  return changed ? `of this package: ${changed}` : null;
+  return { official, rejected };
 }

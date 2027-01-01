@@ -127,7 +127,7 @@ Run `proofcheck --help` for everything.
 - it scans every file, imported ones included, for cheats (`sorry`, extra axioms, `native_decide`, trusted-code tricks, redefined words, notation tricks)
 - it lists the axioms the theorem uses (only the 3 standard ones are allowed)
 - it re-checks the result with Lean's independent checker
-- it decides what counts as real Mathlib by **where the file comes from**, not by its name. Only the Lean install and official packages (from the `leanprover` and `leanprover-community` GitHub organisations, at the exact pinned commit, unmodified) count. A proof that ships its own folder called `Mathlib` gets no trust: every definition in it is shown to the judges.
+- it uses **its own copy of Mathlib** and the other official packages (from the `leanprover` and `leanprover-community` GitHub organisations), never the one in the project. Only commits of their main branch or releases count. Anything else, like a project's own folder called `Mathlib`, is part of the proof: every definition in it is shown to the judges.
 
 Then it checks that the theorem says what you claimed. An AI translates the theorem back into plain English **without seeing your claim**, and two separate AI judges compare that with your sentence. If they disagree, the answer is NEEDS EXPERT.
 
@@ -137,9 +137,11 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 
 **The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. The proof can only write its own build results.
 
-Only one step uses the network: downloading Mathlib's ready-made files, if your project doesn't have them yet. proofcheck does that only when no code from the project can run in that step. Otherwise it stops and tells you what to do. It also refuses a project that asks for an unofficial version of Lean.
+The network is used only to download packages. proofcheck does that in a folder of its own, where no code from the project runs. It gets the Mathlib files that the proof imports, once per Mathlib version, and keeps them in `~/.cache/proofcheck/packages` (delete that folder whenever you like). It also refuses a project that asks for an unofficial version of Lean.
 
-For a stranger's proof, take only the `.lean` files. Leave their `.lake` folder behind, because proofcheck believes the compiled Mathlib files in it. Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless you pass `--no-sandbox`. Only do that for proofs you trust.
+For your own projects you can skip that copy and use the project's packages as they are: set `PROOFCHECK_TRUST_PROJECT_PACKAGES=1`. The report then says so.
+
+Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless you pass `--no-sandbox`. Only do that for proofs you trust.
 
 ---
 

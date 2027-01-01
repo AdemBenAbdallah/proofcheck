@@ -39,6 +39,9 @@ jobs:
           sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
       - run: npm ci
       - run: npm test
+        env:
+          PROOFCHECK_TEST_NETWORK: 1
+          PROOFCHECK_TEST_MATHLIB: 1
       - name: The README's example
         run: |
           npm install -g .
@@ -71,7 +74,7 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           elan toolchain install "$LEAN"
           proofcheck bench/informal/honest/01_euclid_primes.md --claim "There are infinitely many primes." --agent mock | tee out.txt
-          grep -q "VERDICT: INFORMAL: NO GAP FOUND" out.txt
+          grep -q "VERDICT: NEEDS EXPERT" out.txt
           echo 'theorem t (n : Nat) : n ≤ n + 1 := Nat.le_succ n' > /tmp/t.lean
           if proofcheck /tmp/t.lean --claim "n <= n + 1" --agent mock 2> err.txt; then exit 1; fi
           grep -q "No sandbox is available" err.txt

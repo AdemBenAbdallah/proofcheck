@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import { detectInstalledAgents } from '../agents/detect.js';
+import { checkAgentChoice, detectInstalledAgents } from '../agents/detect.js';
 import { PROOFCHECK_VERSION, verifyProof } from '../index.js';
 import { detectToolchain, getSafeTmpDir } from '../lean/toolchain.js';
 import { formatHtmlReport } from '../report/html.js';
@@ -59,7 +59,7 @@ const TOOLS = [
             'Optional reference formal statement (absolute path to a .lean file, or a Mathlib constant). Makes the statement match fully machine-checked.',
         },
         theorem: { type: 'string', description: 'Optional Lean theorem name to audit (default: the main/last one).' },
-        agent: { type: 'string', enum: [...AGENT_IDS], description: 'Which local AI CLI to use (default: auto).' },
+        agent: { type: 'string', enum: [...AGENT_IDS], description: 'Which local AI CLI to use (default: auto). "mock" is a stand-in for tests and never gives a passing verdict.' },
         judges: {
           type: 'array',
           items: { type: 'string', enum: ['claude', 'codex', 'gemini', 'opencode', 'mock'] },
@@ -106,6 +106,10 @@ function summarize(report: ProofCheckReport, files: { md: string; json: string; 
   lines.push('');
   lines.push(report.verdictExplanation);
   lines.push('');
+  if (report.lean?.mainTheorem) {
+    lines.push(`Theorem checked: ${report.lean.mainTheorem.name} : ${report.lean.mainTheorem.prettyType}`);
+    lines.push('');
+  }
   const evidence = report.evidence ?? [];
   const notable = evidence.filter((e) => e.severity !== 'info');
   const shown = (notable.length > 0 ? notable : evidence).slice(0, 12);
@@ -159,8 +163,14 @@ async function callCheckProof(
   }
 
   const agentArg = typeof args.agent === 'string' ? args.agent : 'auto';
-  const agent = (AGENT_IDS as readonly string[]).includes(agentArg) ? (agentArg as AgentId | 'auto') : 'auto';
+  const agent = agentArg as AgentId | 'auto';
   const judges = Array.isArray(args.judges) ? (args.judges.map(String) as AgentId[]) : undefined;
+  try {
+    checkAgentChoice(agent, judges);
+  } catch (err) {
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+    return textResult((err as Error).message, true);
+  }
   const reference = typeof args.reference === 'string' && args.reference.trim() ? args.reference.trim() : undefined;
   const referencePath = reference && (reference.endsWith('.lean') || reference.includes('/')) ? path.resolve(reference) : reference;
 
@@ -170,7 +180,7 @@ async function callCheckProof(
       proofPath,
       claim,
       referencePath,
-      theoremName: typeof args.theorem === 'string' ? args.theorem : undefined,
+      theoremName: typeof args.theorem === 'string' && args.theorem.trim() ? args.theorem.trim() : undefined,
       agent,
       judges,
       onProgress: (stage, detail) => {
@@ -215,7 +225,7 @@ function callStatus() {
     `proofcheck v${PROOFCHECK_VERSION}`,
     agents.length > 0
       ? `AI CLIs found: ${agents.map((a) => a.id).join(', ')}`
-      : 'No AI CLI found (claude, codex, gemini, opencode). Only agent "mock" will work.',
+      : 'No AI CLI found (claude, codex, gemini, opencode). Lean proofs still get every machine check, but only an AI CLI or a reference statement can compare the theorem with the claim.',
     tc.leanPath ? `Lean 4: installed (${tc.leanPath})` : 'Lean 4: NOT installed. Run `proofcheck setup-lean` for instructions.',
     `Sandbox: ${sandboxStatus().detail}`,
   ];

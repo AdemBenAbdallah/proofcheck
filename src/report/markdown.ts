@@ -222,9 +222,11 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
           `- **${cc.description}:** ${
             cc.counterexampleFound
               ? 'COUNTEREXAMPLE FOUND'
-              : cc.passed
-                ? 'Small cases passed'
-                : 'Did not pass'
+              : !cc.ran
+                ? `Not run. ${cc.stderr}`
+                : cc.passed
+                  ? 'Small cases passed'
+                  : 'Did not pass'
           }`,
         );
         if (cc.stdout) {

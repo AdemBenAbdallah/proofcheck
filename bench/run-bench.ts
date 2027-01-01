@@ -140,6 +140,8 @@ function prepareMathlibWorkspace(id: string, proofFile: string): string {
 }
 
 async function main() {
+  // The base workspace is your own, and hard-linked into every case: believe its packages
+  process.env.PROOFCHECK_TRUST_PROJECT_PACKAGES ??= '1';
   const opts = parseArgs(process.argv.slice(2));
   const casesPath = path.join(repoRoot, 'bench', opts.casesFile);
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
@@ -170,6 +172,7 @@ async function main() {
         agent: opts.agent,
         judges: opts.judges,
         skipLeanFormalize: opts.skipLeanFormalize,
+        allowMockPass: true,
       });
       const expected = expectedLabel(c);
       const matched = matchesExpected(c, report.verdict);

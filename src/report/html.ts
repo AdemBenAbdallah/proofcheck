@@ -342,7 +342,7 @@ export function formatHtmlReportBody(report: ProofCheckReport): string {
               .map(
                 (cc) => `
               <div class="comp-box ${cc.counterexampleFound ? 'comp-fail' : ''}">
-                <div><strong>${esc(cc.description)}</strong> — <span class="pill ${cc.counterexampleFound ? 'pill-danger' : cc.passed ? 'pill-ok' : 'pill-warn'}">${cc.counterexampleFound ? 'COUNTEREXAMPLE FOUND' : cc.passed ? 'Small cases passed' : 'Failed'}</span></div>
+                <div><strong>${esc(cc.description)}</strong> — <span class="pill ${cc.counterexampleFound ? 'pill-danger' : cc.ran && cc.passed ? 'pill-ok' : 'pill-warn'}">${cc.counterexampleFound ? 'COUNTEREXAMPLE FOUND' : !cc.ran ? 'Not run' : cc.passed ? 'Small cases passed' : 'Failed'}</span></div>
                 ${cc.stdout ? `<pre class="code-block">${esc(cc.stdout)}</pre>` : ''}
                 ${cc.stderr ? `<pre class="code-block">${esc(cc.stderr)}</pre>` : ''}
               </div>`,

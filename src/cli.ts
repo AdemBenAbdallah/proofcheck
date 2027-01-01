@@ -28,7 +28,7 @@ INPUTS:
   --theorem <name>         Specific Lean theorem name to audit (default: main/last).
 
 AGENT OPTIONS (uses your local AI CLI subscription — zero API keys):
-  --agent <name>           auto | claude | codex | gemini | opencode | mock (default: auto)
+  --agent <name>           auto | claude | codex | gemini | opencode (default: auto)
   --judges <a,b>           Two independent judge CLIs (default: 2 different installed CLIs)
 
 OUTPUT OPTIONS:
@@ -73,7 +73,7 @@ async function main() {
     const detected = detectInstalledAgents();
     if (detected.length === 0) {
       console.log('No supported AI CLI detected on PATH (checked: claude, codex, gemini, opencode).');
-      console.log('Tip: you can still run Lean machine checks and offline tests with `--agent mock`.');
+      console.log('Lean proofs still get every machine check, but only an AI CLI or --ref can compare the theorem with your claim.');
     } else {
       console.log('Detected local AI CLIs:');
       for (const a of detected) {
@@ -104,37 +104,36 @@ async function main() {
   let skipCodeCheck = false;
   let skipLeanFormalize = false;
 
+  const usageError = (message: string): never => {
+    console.error(`Error: ${message} Run \`proofcheck --help\` for usage.`);
+    process.exit(2);
+  };
+
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--claim' && argv[i + 1] !== undefined) {
-      claim = argv[++i];
-    } else if (a === '--ref' && argv[i + 1] !== undefined) {
-      referencePath = argv[++i];
-    } else if (a === '--theorem' && argv[i + 1] !== undefined) {
-      theoremName = argv[++i];
-    } else if (a === '--agent' && argv[i + 1] !== undefined) {
-      agent = argv[++i] as AgentId | 'auto';
-    } else if (a === '--judges' && argv[i + 1] !== undefined) {
-      judges = argv[++i].split(',').map((s) => s.trim()) as AgentId[];
-    } else if (a === '--out' && argv[i + 1] !== undefined) {
-      outPrefix = argv[++i];
-    } else if (a === '--no-write') {
-      writeFiles = false;
-    } else if (a === '--json') {
-      printJson = true;
-    } else if (a === '--markdown') {
-      printMarkdown = true;
-    } else if (a === '--no-fetch') {
-      allowUrlFetch = false;
-    } else if (a === '--no-code-check') {
-      skipCodeCheck = true;
-    } else if (a === '--no-sandbox') {
-      setSandboxDisabled(true);
-    } else if (a === '--no-formalize') {
-      skipLeanFormalize = true;
-    } else if (!a.startsWith('-') && !proofPath) {
-      proofPath = a;
-    }
+    // A misspelled option must not be skipped: without `--ref`, the check is a weaker one
+    const value = (): string => {
+      const v = argv[i + 1];
+      if (v === undefined) return usageError(`${a} needs a value.`);
+      i++;
+      return v;
+    };
+    if (a === '--claim') claim = value();
+    else if (a === '--ref') referencePath = value();
+    else if (a === '--theorem') theoremName = value();
+    else if (a === '--agent') agent = value() as AgentId | 'auto';
+    else if (a === '--judges') judges = value().split(',').map((s) => s.trim()) as AgentId[];
+    else if (a === '--out') outPrefix = value();
+    else if (a === '--no-write') writeFiles = false;
+    else if (a === '--json') printJson = true;
+    else if (a === '--markdown') printMarkdown = true;
+    else if (a === '--no-fetch') allowUrlFetch = false;
+    else if (a === '--no-code-check') skipCodeCheck = true;
+    else if (a === '--no-sandbox') setSandboxDisabled(true);
+    else if (a === '--no-formalize') skipLeanFormalize = true;
+    else if (a.startsWith('-')) usageError(`unknown option ${a}.`);
+    else if (proofPath) usageError(`unexpected argument "${a}". Put a claim with spaces in quotes.`);
+    else proofPath = a;
   }
 
   if (!proofPath) {
@@ -186,6 +185,14 @@ async function main() {
     console.log('============================================================');
     console.log(report.verdictExplanation);
     console.log('');
+    if (report.lean?.mainTheorem) {
+      const t = report.lean.mainTheorem;
+      const others = report.lean.allTheorems.filter((o) => o.writtenInSource && o.name !== t.name).length;
+      console.log(`Theorem checked: ${t.name}${t.file ? ` (${path.relative('.', t.file)}${t.line ? `:${t.line}` : ''})` : ''}`);
+      console.log(`  ${t.prettyType.replace(/\s+/g, ' ')}`);
+      if (others > 0) console.log(`  ${others} other theorem(s) in the proof. Pick one with --theorem <name>.`);
+      console.log('');
+    }
     console.log('Checked by machine:');
     for (const item of report.trustBoundary.checkedByMachine) {
       console.log(`  [MACHINE] ${item}`);

@@ -1,4 +1,4 @@
-import { selectAgents } from './agents/detect.js';
+import { checkAgentChoice, selectAgents } from './agents/detect.js';
 import { runStatementFidelity } from './fidelity/check.js';
 import { verifyInformalProof } from './informal/verify.js';
 import { loadProofInput } from './input/loader.js';
@@ -122,6 +122,24 @@ function buildLeanEvidence(lean: LeanMachineResult): EvidenceItem[] {
   return items;
 }
 
+const MOCK_NOTE =
+  'the "mock" agent is an offline stand-in for tests, not an AI. Use claude, codex, gemini or opencode.';
+
+/** The verdict for a Lean proof that did not pass every machine check. */
+export function leanFailureVerdict(lean: LeanMachineResult): Verdict {
+  if (lean.incomplete) return 'NEEDS EXPERT';
+  const onlyTheReferenceDiffers =
+    lean.built &&
+    lean.referenceComparison &&
+    !lean.referenceComparison.matched &&
+    lean.mainTheorem &&
+    !lean.mainTheorem.hasSorryAx &&
+    lean.mainTheorem.disallowedAxioms.length === 0 &&
+    lean.staticFlags.every((f) => f.severity !== 'fatal') &&
+    (!lean.kernelReplay.ran || lean.kernelReplay.passed);
+  return onlyTheReferenceDiffers ? 'PROVES SOMETHING ELSE' : 'NOT A PROOF';
+}
+
 export const MAX_CLAIM_CHARS = 2000;
 
 /**
@@ -143,6 +161,10 @@ export async function verifyProof(
 ): Promise<ProofCheckReport> {
   const options = { ...rawOptions, claim: normalizeClaim(rawOptions.claim ?? '') };
   const start = Date.now();
+  if (!options.claim && !options.referencePath) {
+    throw new Error('Nothing to check the proof against: give a claim, a reference statement, or both.');
+  }
+  checkAgentChoice(options.agent, options.judges);
   const input = await loadProofInput(options.proofPath, {
     allowUrlFetch: options.allowUrlFetch,
   });
@@ -171,9 +193,7 @@ export async function verifyProof(
           lean.mainTheorem
             ? `Transitive axiom check on \`${lean.mainTheorem.name}\` (allowed: propext, Classical.choice, Quot.sound)`
             : 'Theorem discovery in compiled environment',
-          lean.kernelReplay.ran
-            ? `Independent kernel replay via ${lean.kernelReplay.tool}`
-            : 'Kernel replay (skipped due to earlier failure)',
+          ...(lean.kernelReplay.ran ? [`Independent kernel replay via ${lean.kernelReplay.tool}`] : []),
           ...(lean.referenceComparison
             ? [
                 `Term-by-term formal statement comparison against reference (${lean.referenceComparison.tool})`,
@@ -181,26 +201,30 @@ export async function verifyProof(
             : []),
         ],
         aiOpinionOnly: [],
-        notChecked: [],
+        notChecked: [
+          ...(lean.unusedFiles?.length
+            ? [
+                `${lean.unusedFiles.length} Lean file(s) in the project that this proof does not use: ${lean.unusedFiles.slice(0, 5).join(', ')}${lean.unusedFiles.length > 5 ? ', ...' : ''}`,
+              ]
+            : []),
+          ...(lean.packagesBelieved?.length
+            ? [
+                `The compiled files of ${lean.packagesBelieved.join(', ')} in the project (PROOFCHECK_TRUST_PROJECT_PACKAGES=1). Use this only for your own projects.`,
+              ]
+            : []),
+          ...(lean.packagesNotTrusted ?? []).map((p) => `Package treated as part of the proof, not as a library. ${p}`),
+        ],
       };
 
       // Machine failure -> immediate NOT A PROOF or PROVES SOMETHING ELSE (zero LLM calls!)
       if (!lean.passedMachineChecks) {
-        const isRefMismatch =
-          lean.built &&
-          lean.referenceComparison &&
-          !lean.referenceComparison.matched &&
-          !lean.mainTheorem?.hasSorryAx &&
-          (lean.mainTheorem?.disallowedAxioms.length ?? 0) === 0 &&
-          lean.staticFlags.every((f) => f.severity !== 'fatal') &&
-          (!lean.kernelReplay.ran || lean.kernelReplay.passed);
-
-        const verdict: Verdict = isRefMismatch
-          ? 'PROVES SOMETHING ELSE'
-          : 'NOT A PROOF';
+        const verdict = leanFailureVerdict(lean);
+        const isRefMismatch = verdict === 'PROVES SOMETHING ELSE';
 
         trustBoundary.notChecked.push(
-          'Natural-language statement fidelity (skipped because machine verification already rejected the proof).',
+          lean.incomplete
+            ? `The compiled proof was not replayed in the kernel: ${lean.incomplete}`
+            : 'Natural-language statement fidelity (skipped because machine verification already rejected the proof).',
         );
 
         return {
@@ -227,6 +251,27 @@ export async function verifyProof(
       // Machine checks passed! If a reference formal statement matched AND no English claim was given,
       // or when an English claim IS given, run controlled blind statement-fidelity check.
       const claimTrimmed = options.claim.trim();
+      const referenceUsesProof = lean.referenceComparison?.proofFilesUsed ?? [];
+      if (!claimTrimmed && lean.referenceComparison?.matched && referenceUsesProof.length > 0) {
+        trustBoundary.notChecked.push(
+          `What the reference statement means: it uses files that come with the proof or from an unofficial package (${referenceUsesProof.join(', ')})`,
+        );
+        return {
+          version: PROOFCHECK_VERSION,
+          timestamp: new Date().toISOString(),
+          verdict: 'NEEDS EXPERT',
+          verdictExplanation: `The proved statement equals the reference, but the reference itself uses files that come with the proof or from an unofficial package (${referenceUsesProof.join(', ')}). Those files can change what the reference says, for example by redefining "prime". Read them, or give the claim in words with --claim.`,
+          claim: options.claim,
+          proofSource: input.originalSource,
+          proofKind: input.kind,
+          referenceSource: options.referencePath,
+          evidence,
+          trustBoundary,
+          lean,
+          agentsUsed,
+          durationMs: Date.now() - start,
+        };
+      }
       if (!claimTrimmed && lean.referenceComparison?.matched) {
         return {
           version: PROOFCHECK_VERSION,
@@ -247,18 +292,48 @@ export async function verifyProof(
       }
 
       // Stage 2: Controlled LLM statement fidelity (blind back-translation + independent judges)
-      const selection = selectAgents(options.agent ?? 'auto', options.judges);
+      let selection: ReturnType<typeof selectAgents> | undefined;
+      let noAgent = '';
+      try {
+        selection = selectAgents(options.agent ?? 'auto', options.judges);
+      } catch (err) {
+        // Keep the machine results: only the comparison with the claim is missing
+        noAgent = err instanceof Error ? err.message : String(err);
+      }
+      if (!selection) {
+        trustBoundary.notChecked.push(`Whether the theorem says what you claimed. ${noAgent}`);
+        return {
+          version: PROOFCHECK_VERSION,
+          timestamp: new Date().toISOString(),
+          verdict: 'NEEDS EXPERT',
+          verdictExplanation: `Lean accepted the proof, but nothing compared the theorem with your claim. ${noAgent} Or read the theorem yourself, or give a reference statement with --ref.`,
+          claim: options.claim,
+          proofSource: input.originalSource,
+          proofKind: input.kind,
+          referenceSource: options.referencePath,
+          evidence,
+          trustBoundary,
+          lean,
+          agentsUsed,
+          durationMs: Date.now() - start,
+        };
+      }
       for (const a of [selection.primary, ...selection.judges]) {
         if (!agentsUsed.includes(a)) agentsUsed.push(a);
       }
 
       const fidelity = await runStatementFidelity({
-        claim: claimTrimmed || `Verify theorem ${lean.mainTheorem?.name ?? ''}`,
+        claim: claimTrimmed,
         leanResult: lean,
         translatorAgent: selection.primary,
         judgeAgents: selection.judges,
         onProgress: options.onProgress,
       });
+      if (referenceUsesProof.length > 0) {
+        trustBoundary.notChecked.push(
+          `What the reference statement means: it uses files that come with the proof or from an unofficial package (${referenceUsesProof.join(', ')})`,
+        );
+      }
 
       trustBoundary.aiOpinionOnly.push(
         `Blind back-translation of the Lean kernel statement into plain English (via ${fidelity.translatorAgent}, without seeing your claim)`,
@@ -268,7 +343,8 @@ export async function verifyProof(
       for (const diff of fidelity.differences) {
         evidence.push({
           category: 'statement_diff',
-          severity: 'error',
+          // Remarks of judges who both said MATCH are not errors
+          severity: fidelity.consensus === 'MATCH' ? 'info' : 'error',
           source: 'ai',
           message: `[${diff.category}] ${diff.explanation}`,
           details: `Claimed: ${diff.claimed}\nProved: ${diff.proved}`,
@@ -278,7 +354,11 @@ export async function verifyProof(
       let verdict: Verdict;
       let verdictExplanation: string;
 
-      if (fidelity.consensus === 'MATCH') {
+      const mockJudge = selection.judges.includes('mock') && !options.allowMockPass;
+      if (fidelity.consensus === 'MATCH' && mockJudge) {
+        verdict = 'NEEDS EXPERT';
+        verdictExplanation = `Lean accepted the proof, but nothing compared the theorem with your claim: ${MOCK_NOTE}`;
+      } else if (fidelity.consensus === 'MATCH') {
         verdict = 'VERIFIED';
         verdictExplanation =
           'The Lean 4 kernel (and leanchecker) verified the proof with only standard foundational axioms, and both independent statement-fidelity judges confirmed the formal theorem matches your claim.';
@@ -286,6 +366,9 @@ export async function verifyProof(
         verdict = 'PROVES SOMETHING ELSE';
         verdictExplanation =
           'The Lean 4 code compiles with valid axioms, BUT the theorem statement that was actually proved differs from what was claimed.';
+      } else if (fidelity.problem) {
+        verdict = 'NEEDS EXPERT';
+        verdictExplanation = `Lean accepted the proof, but the comparison of the theorem with your claim did not finish. ${fidelity.problem}`;
       } else {
         verdict = 'NEEDS EXPERT';
         verdictExplanation =
@@ -313,12 +396,15 @@ export async function verifyProof(
     // =========================================================================
     // PATH B: INFORMAL PROOF (NEVER says VERIFIED)
     // =========================================================================
+    if (!options.claim) {
+      throw new Error('A written proof needs a claim in words (--claim). A reference statement only works for Lean proofs.');
+    }
     const selection = selectAgents(options.agent ?? 'auto', options.judges);
     for (const a of [selection.primary, ...selection.judges]) {
       if (!agentsUsed.includes(a)) agentsUsed.push(a);
     }
 
-    const { verdict, result: informal } = await verifyInformalProof({
+    const review = await verifyInformalProof({
       claim: options.claim,
       proofText: input.textContent ?? '',
       primaryAgent: selection.primary,
@@ -327,6 +413,13 @@ export async function verifyProof(
       skipLeanFormalize: options.skipLeanFormalize,
       onProgress: options.onProgress,
     });
+
+    const { result: informal } = review;
+    let { verdict } = review;
+    if (verdict === 'INFORMAL: NO GAP FOUND' && selection.judges.includes('mock') && !options.allowMockPass) {
+      verdict = 'NEEDS EXPERT';
+      informal.summary = `Nothing really reviewed this proof: ${MOCK_NOTE}`;
+    }
 
     for (const atk of informal.attacks) {
       if (atk.status === 'gap') {
@@ -358,7 +451,9 @@ export async function verifyProof(
         source: 'machine',
         message: comp.counterexampleFound
           ? `Small-case Python test found a COUNTEREXAMPLE: ${comp.stdout}`
-          : `Small-case Python test (${comp.description}): ${comp.passed ? 'passed' : 'did not pass'}`,
+          : comp.ran
+            ? `Small-case Python test (${comp.description}): ${comp.passed ? 'passed' : 'did not pass'}`
+            : `Small-case Python test (${comp.description}): not run. ${comp.stderr}`,
         details: comp.stdout || comp.stderr,
       });
     }
