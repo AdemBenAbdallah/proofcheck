@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/AdemBenAbdallah/proofcheck/security/policy
+    about: Found a way out of the sandbox, or a way to read someone's files? Please tell us privately.

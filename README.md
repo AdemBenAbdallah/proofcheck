@@ -8,47 +8,64 @@ proofcheck runs on your own computer. Give it a proof and one sentence saying wh
 
 It uses the AI you already pay for (Claude Code, Codex, Gemini CLI or OpenCode). No API keys, no account, no server of ours.
 
+**Think you can fool it?** [Send your sneakiest proof](CHALLENGE.md). If it works, it gets published with your name.
+
 ---
 
 ## Quick start
 
-You need **Node.js 20+**, **Lean** (for Lean proofs), **bubblewrap** (`bwrap`, the sandbox, Linux only), and at least one AI CLI that is installed and logged in (`claude`, `codex`, `gemini` or `opencode`).
-
-Install bubblewrap with your package manager, for example `sudo pacman -S bubblewrap` or `sudo apt install bubblewrap`.
-
-**1. Install**
+**1. Install** (needs [Node.js](https://nodejs.org) 20 or newer, and git)
 
 ```bash
-curl https://elan.lean-lang.org/elan-init.sh -sSf | sh   # Lean, if you don't have it
-
-git clone https://github.com/AdemBenAbdallah/proofcheck.git
-cd proofcheck
-npm install
-npm run build
-npm link            # makes the `proofcheck` command work from any folder
+git clone https://github.com/AdemBenAbdallah/proofcheck.git && npm install --prefix proofcheck && npm install -g ./proofcheck
 ```
 
-**2. Check your setup**
+That makes the `proofcheck` command work from any folder. Keep the new `proofcheck` folder, because the command runs from it. To update, run `git pull && npm install` in that folder.
+
+**2. Add the programs it uses**
+
+proofcheck runs these on your computer, and they have their own installers:
+
+| Program | Needed for | How to get it |
+|---|---|---|
+| One AI CLI, installed and logged in: `claude`, `codex`, `gemini` or `opencode` | every check | the one you already pay for |
+| **Lean** | Lean proofs | `curl https://elan.lean-lang.org/elan-init.sh -sSf \| sh` |
+| **bubblewrap**, the sandbox (Linux only) | Lean proofs | `sudo apt install bubblewrap`, or `sudo pacman -S bubblewrap` |
+| `pdftotext` | PDF proofs only | `sudo apt install poppler-utils`, or `sudo pacman -S poppler` |
+
+On **macOS** there is no sandbox yet, so proofcheck checks written proofs there but refuses Lean proofs, unless you pass `--no-sandbox` for a proof you trust. On **Windows**, use it inside WSL.
+
+Then see what it found:
 
 ```bash
-proofcheck setup-lean   # is Lean ready?
-proofcheck agents       # which AI CLIs were found?
+proofcheck agents       # which AI CLIs?
+proofcheck setup-lean   # is Lean ready, and the sandbox?
 ```
 
 **3. Check a proof**
 
+Try one that cheats. It claims `<` but only proves `≤`:
+
 ```bash
-proofcheck my_proof.lean --claim "For every natural number n, n < n + 1."
+echo 'theorem sneaky (n : Nat) : n ≤ n + 1 := Nat.le_succ n' > sneaky.lean
+proofcheck sneaky.lean --claim "For every natural number n, n < n + 1."
+# → PROVES SOMETHING ELSE
 ```
 
 You get the answer in the terminal, plus a full report in three files: `proofcheck-report.html` (easiest to read), `.md` and `.json`.
 
-Try it on one of the included examples. This proof secretly proves something weaker than it claims:
+<details>
+<summary>If Lean proofs fail on Ubuntu 24.04 with a <code>bwrap</code> "Permission denied" error</summary>
+
+Ubuntu 24.04 blocks bubblewrap until you load a profile that Ubuntu ships:
 
 ```bash
-proofcheck bench/lean/traps/12_weakened_le_vs_lt.lean --claim "For every natural number n, n < n + 1."
-# → PROVES SOMETHING ELSE
+sudo apt install apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 ```
+
+</details>
 
 ---
 
@@ -70,7 +87,7 @@ command = "proofcheck"
 args = ["mcp"]
 ```
 
-**Any other app**: the command is `proofcheck` and the argument is `mcp`. If the app can't find `proofcheck`, use full paths: `node /path/to/proofcheck/dist/src/cli.js mcp`.
+**Any other app**: the command is `proofcheck` and the argument is `mcp`. If the app can't find `proofcheck`, give it the full path that `which proofcheck` prints.
 
 The agent gets a `check_proof` tool (give it a claim and a proof file or text) and a `proofcheck_status` tool.
 
@@ -140,6 +157,8 @@ For a stranger's proof, take only the `.lean` files. Leave their `.lake` folder 
 
 ## Tests and benchmark
 
+From the `proofcheck` folder:
+
 ```bash
 npm test                                         # offline, no AI subscription needed
 npm run bench -- --judges claude,codex           # the main benchmark
@@ -148,10 +167,17 @@ npm run bench -- --judges claude,codex           # the main benchmark
 proofcheck was attacked on purpose before release: fake `Mathlib` folders, hidden `sorry`,
 home-made axioms, code that fakes the inspection report, theorems that are only true because of
 Lean's junk values (3 − 5 = 0 on natural numbers), prompt injection, fake PDFs, and real Mathlib
-IMO proofs paired with subtly wrong claims. **512 test cases, 390 of them cheats or traps: no
-cheat or trap ever got VERIFIED or NO GAP FOUND, and 511 of 512 verdicts were exactly right.**
-With zero misses in 390 tries, the chance of missing a cheat of these kinds is below 1%. All 55 IMO
-solutions in Mathlib's Archive get VERIFIED with their true statement, and none with a subtly wrong one.
+IMO proofs paired with subtly wrong claims.
+
+Some of those attacks worked at first. The holes were fixed, and then everything was run again.
+**In that last run (15 December 2026, 512 cases), none of the 390 cheats and traps got VERIFIED or
+NO GAP FOUND, and 511 of 512 verdicts were exactly right.** All 55 IMO solutions in Mathlib's
+Archive got VERIFIED with their true statement, and none with a subtly wrong one.
+
+**What that doesn't tell you:** how often proofcheck misses a cheat it has never seen. We wrote these
+cases ourselves and fixed the tool until it passed them, and 158 of the 390 are the same six simple
+cheats put into 28 proofs. Claude was the only judge in that run, and the Lean checks have changed a
+little since. Cheats from other people are the real test, so they get [their own results](bench/outside/RESULTS.md).
 
 Every hole found, how it was fixed, and what is still not covered: [bench/RESULTS.md](bench/RESULTS.md).
 

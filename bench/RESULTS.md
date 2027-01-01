@@ -2,15 +2,15 @@
 
 proofcheck was attacked on purpose: cheating Lean proofs, Lean proofs that prove something
 slightly different from the claim, flawed written proofs, and tricks aimed at the AI judges.
-Every hole that was found was fixed, then every benchmark was run again with Claude and Codex
-as the judges.
+Every hole that was found was fixed, then every benchmark was run again.
 
 ## The numbers
 
-Final run, 2026-12-15, on the final code, every set run again from scratch. Judges and
-reviewers: Claude (both roles). Codex was the second judge in the earlier rounds; its account hit
-its usage limit before the final run (when it failed, proofcheck failed closed: no false pass,
-but no honest pass either).
+Last full run, 2026-12-15 (code as of commit `043dd7d`), every set run again from scratch. These
+numbers are from before two later changes: to the Lean checks (2026-12-17, commits `d8bf6e2` and
+`d1e1829`) and to the sandbox (January 2027). Judges and reviewers: Claude (both roles). Codex was
+the second judge in the earlier rounds; its account hit its usage limit before the final run (when
+it failed, proofcheck failed closed: no false pass, but no honest pass either).
 
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
 |---|---|---|---|---|---|---|
@@ -26,11 +26,21 @@ but no honest pass either).
 
 A "pass" is VERIFIED for a Lean proof, or INFORMAL: NO GAP FOUND for a written proof.
 
-**What this means.** In 390 cheats and traps, proofcheck never gave a pass. With zero misses in
-390 tries, the chance that it misses a cheat of these kinds is below 0.8% (95% confidence, "rule
-of three": 3 / 390). In other words: **when proofcheck says VERIFIED or NO GAP FOUND, you can
-trust it more than 99% of the time, for the kinds of cheats tested here.** On real proofs it is
-also useful: all 55 IMO solutions in Mathlib's Archive got VERIFIED with their true statement
+**What this means.** In this run, none of the 390 cheats and traps got a pass. This is a test that
+the known tricks stay caught. It is **not** an estimate of how often proofcheck misses a new one:
+
+- We wrote the cases ourselves, and fixed the tool until it passed them. Several got a pass before
+  their fix (see "Holes found and fixed").
+- They are not 390 separate tries. 158 of them are six simple cheats (`sorry`, `admit`, two kinds of
+  axiom, `stop`, `#exit`) put into the same 28 proofs.
+- One AI family, Claude, was both judges, so the two opinions are less independent.
+
+An earlier version of this page turned the zero into "below 0.8%" and "you can trust it more than
+99% of the time". That rule only works for random, independent cases, and these are neither, so
+both sentences are gone. Cheats written by other people are the real test, and have
+[their own page](outside/RESULTS.md).
+
+On real proofs it is also useful: all 55 IMO solutions in Mathlib's Archive got VERIFIED with their true statement
 (56 cases, one file has two parts), and all 56 subtly wrong claims were caught.
 
 The one error goes the safe way: an honest written proof (Dini's theorem) got NEEDS EXPERT,
