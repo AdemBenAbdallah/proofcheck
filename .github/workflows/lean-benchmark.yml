@@ -26,7 +26,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: [cases, cases-mathlib, cases-mathlib2, cases-mathlib-cheats, cases-fidelity, cases-fidelity2]
+        set: [cases, cases-mathlib, cases-mathlib2, cases-fidelity, cases-fidelity2]
+        part: ['1/1']
+        include:
+          - { set: cases-mathlib-cheats, part: 1/4 }
+          - { set: cases-mathlib-cheats, part: 2/4 }
+          - { set: cases-mathlib-cheats, part: 3/4 }
+          - { set: cases-mathlib-cheats, part: 4/4 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,4 +59,4 @@ jobs:
           lake exe cache get > /dev/null
           lake build Mathlib 2>&1 | tail -3
       - run: npm ci
-      - run: npm run bench -- --cases ${{ matrix.set }}.json --no-ai --concurrency 2
+      - run: npm run bench -- --cases ${{ matrix.set }}.json --no-ai --concurrency 2 --part ${{ matrix.part }}
