@@ -84,6 +84,22 @@ def instanceNames (env : Environment) : Std.HashSet Name := Id.run do
       if let some n := entry.globalName? then s := s.insert n
   return s
 
+/-- Names of type classes, read from the compiled files. -/
+def classNames (env : Environment) : Std.HashSet Name := Id.run do
+  let mut s : Std.HashSet Name := {}
+  for i in [:env.header.moduleNames.size] do
+    for e in classExtension.getModuleEntries env i do
+      s := s.insert e.name
+  return s
+
+/-- Source line of each declaration of a module, as Lean recorded it. -/
+def declLines (env : Environment) (modIdx : ModuleIdx) : Std.HashMap Name Nat := Id.run do
+  let mut m : Std.HashMap Name Nat := {}
+  for level in [OLeanLevel.exported, OLeanLevel.server] do
+    for (n, r) in declRangeExt.getModuleEntries env modIdx (level := level) do
+      m := m.insert n r.selectionRange.pos.line
+  return m
+
 /-- Operations whose Lean value on "out of domain" inputs is a convention
     (a junk value) that ordinary mathematics does not share. -/
 def classifyJunk (n : String) (args : Array Expr) : Option String :=
@@ -224,6 +240,7 @@ def collectReachable (env : Environment) (roots : Array Name) : Std.HashSet Name
 def inspect (env : Environment) (job : Job) : IO Json := do
   let (trusted, untrustedMods, externalMods) ← trustedModules env job.trustedRoots
   let insts := instanceNames env
+  let classes := classNames env
   let isLocal (c : Name) : Bool :=
     match env.getModuleIdxFor? c with
     | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
@@ -291,6 +308,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
   for t in job.targets do
     let targetMod := strToName t
     let some modIdx := env.getModuleIdx? targetMod | continue
+    let lines := declLines env modIdx
     for name in env.header.moduleData[modIdx.toNat]!.constNames do
       -- Private theorems (a plain "private theorem", or anything outside the public
       -- section of a module file) have a mangled internal name: report them under
@@ -322,8 +340,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | .thmInfo _ => "theorem" | .defnInfo _ => "def" | .axiomInfo _ => "axiom"
           | .opaqueInfo _ => "opaque" | .inductInfo _ => "inductive" | .ctorInfo _ => "ctor"
           | .recInfo _ => "recursor" | .quotInfo _ => "quot"
-        let isInst := insts.contains c
         let cls? := ci.type.getForallBody.getAppFn.constName?
+        -- "local instance" and "attribute [local instance]" are not recorded in the
+        -- compiled file, so a definition counts as an instance if its type is a class.
+        let isDef := match ci with | .defnInfo _ | .opaqueInfo _ => true | _ => false
+        let isInst := insts.contains c || (isDef && cls?.any classes.contains)
         -- Instances that cannot lie: every instance of these classes must carry a proof
         -- the kernel checks (Prop-valued classes such as Fact or Nonempty, Decidable,
         -- whose answer comes with a proof, and Fintype, whose element list must be
@@ -358,6 +379,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       theorems := theorems.push <| Json.mkObj [
         ("name", toJson userName.toString), ("module", toJson t),
         ("isPrivate", toJson (userName != name)),
+        ("line", toJson (lines.get? name)),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),

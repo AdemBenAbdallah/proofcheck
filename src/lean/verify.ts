@@ -112,7 +112,12 @@ function fileToModuleName(projectDir: string, filePath: string): string {
     .join('.');
 }
 
-function selectMainTheorem(
+/**
+ * Pick the theorem to check. A compiled file lists its theorems in hash order, not in
+ * the order they were written, so "the last one" has to go by source line. Theorems that
+ * Lean generates by itself (`Point.mk.injEq`, ...) are never the main one.
+ */
+export function selectMainTheorem(
   theorems: TheoremInspection[],
   requestedName?: string,
   primaryFile?: string,
@@ -124,17 +129,14 @@ function selectMainTheorem(
     const suffix = theorems.find((t) => t.name.endsWith(`.${requestedName}`));
     if (suffix) return suffix;
   }
-  if (primaryFile) {
-    const resolvedPrimary = path.resolve(primaryFile);
-    const inPrimary = theorems.filter(
-      (t) => t.file && path.resolve(t.file) === resolvedPrimary,
-    );
-    if (inPrimary.length > 0) {
-      // Convention in Lean files: helper lemmas come first, the main theorem is last
-      return inPrimary[inPrimary.length - 1];
-    }
-  }
-  return theorems[theorems.length - 1];
+  const primary = primaryFile ? path.resolve(primaryFile) : undefined;
+  const inPrimary = theorems.filter((t) => t.file && path.resolve(t.file) === primary);
+  const pool = inPrimary.length > 0 ? inPrimary : theorems;
+  const written = pool.filter((t) => t.writtenInSource);
+  // Convention in Lean files: helper lemmas come first, the main theorem is last
+  return (written.length > 0 ? written : pool).reduce((best, t) =>
+    (t.line ?? 0) >= (best.line ?? 0) ? t : best,
+  );
 }
 
 function extractLeanImports(source: string): string[] {
