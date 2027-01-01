@@ -87,11 +87,11 @@ export function statementTaint(thm: TheoremInspection): string[] {
       reasons.push(`the statement uses \`${d.name}\`, defined by the proof itself and written to look like \`${imitatedName(baseName(d.name))}\``);
     }
   }
-  if (hasTextInNames(thm)) {
+  if (thm.oddNames || hasTextInNames(thm)) {
     reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
   }
   if (thm.localDefinitionsTruncated) {
-    reasons.push('the statement depends on more local definitions than could be shown to the judges');
+    reasons.push('the statement is too long, or depends on more local definitions than could be shown to the judges');
   }
   return reasons;
 }

@@ -8,7 +8,7 @@ import {
   type TheoremInspection,
 } from '../types.js';
 import { CouldNotCheckError } from '../errors.js';
-import { runUntrusted } from '../sandbox.js';
+import { runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import { INSPECTOR_PROGRAM } from './inspector-program.js';
 import { findDeclarationLine } from './scanner.js';
 import { getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
@@ -50,16 +50,30 @@ export function toolchainEnvFor(projectDir: string): NodeJS.ProcessEnv {
   return tc ? { ELAN_TOOLCHAIN: tc } : {};
 }
 
-export function leanPathFor(project: LeanProject, extraModuleDirs: string[] = []): string {
+export function moduleDirsFor(project: LeanProject, extraModuleDirs: string[] = []): string[] {
   const manifest = readManifest(project.dir);
   const packagesDir = path.resolve(project.dir, manifest?.packagesDir ?? '.lake/packages');
   const others = (manifest?.packages ?? [])
     .filter((p) => p.name && !project.official.has(p.name))
     .map((p) => (p.type === 'path' && p.dir ? path.resolve(project.dir, p.dir) : path.join(packagesDir, p.name!)));
-  return [
-    ...extraModuleDirs,
-    ...[project.dir, ...project.official.values(), ...others].map((d) => path.join(d, '.lake', 'build', 'lib', 'lean')),
-  ].join(path.delimiter);
+  const lib = (d: string) => path.join(d, '.lake', 'build', 'lib', 'lean');
+  const ofProof = [...extraModuleDirs, ...[project.dir, ...others].map(lib)];
+  // Lean takes the first folder that has a module. The proof's own code runs during the
+  // build and can leave any file there, so its files may never stand in for Lean itself.
+  for (const dir of ofProof) {
+    for (const name of ['Init', 'Std', 'Lean', 'Lake']) {
+      if (fs.existsSync(path.join(dir, name)) || fs.existsSync(path.join(dir, `${name}.olean`))) {
+        throw new UnsafeProjectError(
+          `proofcheck won't check this proof: it holds compiled files named ${name} (in ${dir}), which would take the place of Lean's own library.`,
+        );
+      }
+    }
+  }
+  return [...ofProof, ...Array.from(project.official.values(), lib)];
+}
+
+export function leanPathFor(project: LeanProject, extraModuleDirs: string[] = []): string {
+  return moduleDirsFor(project, extraModuleDirs).join(path.delimiter);
 }
 
 /**
@@ -79,13 +93,13 @@ async function runInspectorProgram(
     const programFile = path.join(jobDir, 'ProofcheckInspector.lean');
     const jobFile = path.join(jobDir, 'job.json');
     fs.writeFileSync(programFile, INSPECTOR_PROGRAM, 'utf8');
-    fs.writeFileSync(jobFile, JSON.stringify(job), 'utf8');
+    fs.writeFileSync(jobFile, JSON.stringify({ ...job, searchPath: moduleDirsFor(project, extraModuleDirs) }), 'utf8');
     const res = await runUntrusted(
       leanPath,
       ['--run', programFile, nonce, jobFile],
       {
         cwd: jobDir,
-        env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: leanPathFor(project, extraModuleDirs) },
+        env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: undefined },
         timeoutMs: 600_000,
         readable: [project.dir, ...project.official.values(), ...extraModuleDirs],
         writable: [jobDir],
@@ -116,14 +130,17 @@ export async function inspectLeanModules(options: {
     trustedRoots: options.project.trustedRoots,
     maxLocalDefs: MAX_LOCAL_DEFS,
     allowedAxioms: [...ALLOWED_AXIOMS],
-    solutionTheorem: '',
+    solutionIndex: null,
     referenceTheorem: '',
     referenceModule: '',
+    referenceIndex: null,
   }, options.extraModuleDirs);
   const parsed = json as {
     theorems: Array<{
       name: string;
       module: string;
+      index: number;
+      oddNames: boolean;
       prettyType: string;
       explicitType: string;
       line?: number | null;
@@ -177,6 +194,8 @@ export async function inspectLeanModules(options: {
     });
     return {
       name: t.name,
+      index: t.index,
+      oddNames: Boolean(t.oddNames),
       prettyType: t.prettyType,
       explicitType: t.explicitType,
       axioms: t.axioms,
@@ -256,13 +275,15 @@ export async function compileReference(project: LeanProject, referenceFile: stri
  */
 export async function compareTypesInLean(options: {
   project: LeanProject;
-  solutionModule: string;
-  solutionTheorem: string;
+  /** The theorem that was inspected */
+  solution: TheoremInspection;
   /** Folder returned by compileReference; leave out when the reference is a constant */
   referenceDir?: string;
   /** Folder of the proof file, when it was compiled on its own */
   proofDir?: string;
   referenceTheorem: string;
+  /** Place of that theorem in the reference file */
+  referenceIndex?: number;
   referenceSourceLabel: string;
 }): Promise<ReferenceComparisonResult> {
   let parsed: {
@@ -279,13 +300,14 @@ export async function compareTypesInLean(options: {
       options.project,
       {
         mode: 'compare',
-        targets: [options.solutionModule],
+        targets: [options.solution.module],
         trustedRoots: options.project.trustedRoots,
         maxLocalDefs: 0,
         allowedAxioms: [],
-        solutionTheorem: options.solutionTheorem,
+        solutionIndex: options.solution.index ?? null,
         referenceTheorem: options.referenceTheorem,
         referenceModule: options.referenceDir ? REFERENCE_MODULE : '',
+        referenceIndex: options.referenceIndex ?? null,
       },
       [options.proofDir, options.referenceDir].filter((d) => d !== undefined),
     );
@@ -304,7 +326,7 @@ export async function compareTypesInLean(options: {
         ? ` But the reference itself uses files that come with the proof or from an unofficial package (${parsed.proofFiles.join(', ')}), and those can change what it says.`
         : '')
     : [
-        `Reference statement (\`${options.referenceTheorem}\`) does NOT match the proved theorem (\`${options.solutionTheorem}\`):`,
+        `Reference statement (\`${options.referenceTheorem}\`) does NOT match the proved theorem (\`${options.solution.name}\`):`,
         `  Reference: ${parsed.referenceType}`,
         `  Proved:    ${parsed.provedType}`,
         ...(parsed.differingDefinitions.length > 0

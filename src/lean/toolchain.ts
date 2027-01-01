@@ -34,6 +34,15 @@ export function whichBinary(name: string, extraDirs: string[] = []): string | nu
   return null;
 }
 
+/** `Foo.Bar-Baz` -> `Foo.«Bar-Baz»`: how Lean writes a module whose file name is not an identifier. */
+export function leanModuleName(mod: string): string {
+  return mod
+    .replace(/[«»]/g, '')
+    .split('.')
+    .map((p) => (/^[\p{L}_][\p{L}\p{N}_'!?]*$/u.test(p) ? p : `«${p}»`))
+    .join('.');
+}
+
 export function getLeanEnv(): NodeJS.ProcessEnv {
   const elanBin = path.join(os.homedir(), '.elan', 'bin');
   const curPath = process.env.PATH ?? '';

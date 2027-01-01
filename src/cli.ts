@@ -114,7 +114,7 @@ async function main() {
     // A misspelled option must not be skipped: without `--ref`, the check is a weaker one
     const value = (): string => {
       const v = argv[i + 1];
-      if (v === undefined) return usageError(`${a} needs a value.`);
+      if (v === undefined || v.trim() === '') return usageError(`${a} needs a value${v === undefined ? '' : ', and this one is empty'}.`);
       i++;
       return v;
     };

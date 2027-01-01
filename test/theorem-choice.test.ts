@@ -40,6 +40,17 @@ describe('Which theorem is checked', () => {
     assert.equal(res.mainTheorem?.line, 4);
   });
 
+  for (const [label, source, name] of [
+    ['with universe names', 'theorem main_thm.{u} (α : Type u) (a : α) : a = a := rfl', 'main_thm'],
+    ['with a dotted name inside a namespace', 'namespace Foo\ntheorem Nat.main_thm (n : Nat) : n * 1 = n := Nat.mul_one n\nend Foo', 'Foo.Nat.main_thm'],
+    ['with its name on the next line', 'theorem\n  main_thm (n : Nat) : n * 1 = n := Nat.mul_one n', 'main_thm'],
+  ]) {
+    it(`finds a main theorem ${label}`, async () => {
+      const res = await check('Main.lean', `theorem helper (n : Nat) : n + 0 = n := rfl\n${source}\n`);
+      assert.equal(res.mainTheorem?.name, name, res.buildOutput);
+    });
+  }
+
   it("does not mistake foo' or foo₁ for foo when it looks up a line", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lines-'));
     try {

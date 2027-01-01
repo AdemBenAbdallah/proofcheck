@@ -160,6 +160,32 @@ Found in January 2027 in a second pass over the whole code, with real Lean 4.36:
 35. Projects with sources in `src/`, or with a scratch file outside the build, stopped with an error.
     Symbols like ∀ could reach the judges garbled. Both are fixed.
 
+A second reviewer then went over these fixes with a fresh eye. It found more, all fixed, each with a
+test:
+
+36. **Files of the proof could take the place of Lean's own library.** The program that reads the
+    compiled proof looked for `Lean` in the proof's folders first. It now only loads the real one,
+    and a proof with compiled files named `Lean`, `Init`, `Std` or `Lake` is refused.
+37. **Part of a statement could be missing from what the judges read.** Lean prints `⋯` for deeply
+    nested or very long parts, and notes inside a term can make it print only one side of an
+    equation. Everything is printed now, and a statement too long to read is never VERIFIED.
+38. **An old compiled file could be checked in place of the source as it is now,** when it was
+    outside the default build targets. Every file is now built by name first.
+39. **`--ref` could compare another theorem** than the one reported, if a private theorem had the
+    name of one in a library.
+40. **Home-made instances behind an abbreviation of a class,** and quote marks inside a name, got
+    past the checks of items 23 to 35. Two files that could be the same module now stop the check.
+41. **Written proofs:** a planted answer was still believed when the real one could not be read, a
+    changed sign in a step went unnoticed, and answers like `"exists": false` for a citation
+    counted as fine. The AI now only says where to cut the text: the steps are always the author's
+    own words. Any answer outside the agreed form is no pass.
+42. **The main theorem was missed** when it was written `name.{u}`, with a dotted name in a
+    namespace, or with its name on the next line. A helper was judged in its place.
+43. **Honest projects that failed:** with `~/.elan` on another disk, with local packages, with
+    package names like `doc-gen4`, or with a package folder shared by several projects. Without a
+    sandbox, proofcheck's own copy of the packages is used too.
+44. **Stopping a check** left files in the project, and two checks at once could damage a download.
+
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
 stand-in for the AI judges. The full benchmark with real AI judges has not been run again yet.

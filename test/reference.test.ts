@@ -108,4 +108,21 @@ describe('Reference statements (--ref)', () => {
       },
     );
   });
+
+  it('compares the theorem it reports, not one of the same name in a library', async () => {
+    await withFiles(
+      {
+        'Main.lean':
+          'import Lean\nopen Lean Elab Command\nrun_cmd liftCoreM do\n  addDecl (.thmDecl { name := mkPrivateName (← getEnv) `Nat.add_comm, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro })\n',
+        'Ref.lean': 'theorem Nat.add_comm\' (n m : Nat) : n + m = m + n := sorry\n',
+      },
+      async (dir) => {
+        for (const referencePath of [path.join(dir, 'Ref.lean'), 'Nat.add_comm']) {
+          const report = await verifyProof({ proofPath: path.join(dir, 'Main.lean'), referencePath, claim: '' });
+          assert.equal(report.lean?.referenceComparison?.matched, false, referencePath);
+          assert.notEqual(report.verdict, 'VERIFIED');
+        }
+      },
+    );
+  });
 });

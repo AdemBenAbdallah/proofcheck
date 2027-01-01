@@ -51,32 +51,35 @@ export function heuristicSplitSteps(proofText: string): InformalStep[] {
   });
 }
 
-function letters(s: string): string {
-  return s.replace(/[^\p{L}\p{N}]/gu, '');
+/** True if the steps hold the whole proof, in order, with nothing changed but white space. */
+export function keepsEveryWord(proofText: string, steps: InformalStep[]): boolean {
+  const plain = (t: string) => t.replace(/\s+/g, '');
+  return plain(steps.map((s) => s.text).join('')) === plain(proofText);
 }
 
-const PIECE = 12;
-
-/** Share of `text` (0..1) that also appears in `other`, compared in short runs of letters. */
-function shareFoundIn(text: string, other: string): number {
-  if (text.length === 0) return 1;
-  if (text.length <= PIECE) return other.includes(text) ? 1 : 0;
-  const pieces = new Set<string>();
-  for (let i = 0; i + PIECE <= other.length; i++) pieces.add(other.slice(i, i + PIECE));
-  let hits = 0;
-  const total = text.length - PIECE + 1;
-  for (let i = 0; i < total; i++) if (pieces.has(text.slice(i, i + PIECE))) hits++;
-  return hits / total;
-}
-
-/** Share of the proof's own words that are in the steps (0..1). Rewritten text does not count. */
-export function stepCoverage(proofText: string, steps: InformalStep[]): number {
-  return shareFoundIn(letters(proofText), letters(steps.map((s) => s.text).join('')));
-}
-
-/** Share of the steps' words that come from the proof (0..1), so that nothing was added. */
-function stepsFromProof(proofText: string, steps: InformalStep[]): number {
-  return shareFoundIn(letters(steps.map((s) => s.text).join('')), letters(proofText));
+/**
+ * Cut the proof where the AI's steps begin. Only the cuts are taken from its answer: a
+ * step it repaired, rewrote or left out stays as the author wrote it, in the step before.
+ */
+export function cutAtSteps(proofText: string, steps: Array<{ title?: string; text?: string }>): InformalStep[] {
+  // The proof without white space, and where each of its characters stands in the original
+  const places: number[] = [];
+  for (let i = 0; i < proofText.length; i++) if (!/\s/.test(proofText[i])) places.push(i);
+  const plain = places.map((i) => proofText[i]).join('');
+  const cuts: Array<{ at: number; title: string }> = [];
+  let from = 0;
+  for (const step of steps) {
+    const text = String(step.text ?? '').replace(/\s+/g, '');
+    const at = text ? plain.indexOf(text, from) : -1;
+    if (at === -1) continue;
+    cuts.push({ at: cuts.length === 0 ? 0 : places[at], title: String(step.title ?? '').trim() });
+    from = at + text.length;
+  }
+  return cuts.map((cut, i) => ({
+    number: i + 1,
+    title: cut.title || `Step ${i + 1}`,
+    text: proofText.slice(cut.at, cuts[i + 1]?.at).trim(),
+  }));
 }
 
 export async function splitInformalSteps(
@@ -112,19 +115,8 @@ export async function splitInformalSteps(
         'You split mathematical proofs into numbered steps without altering or fixing their logic. Output valid JSON only.',
     });
     const parsed = extractJson<RawStepsJson>(raw);
-    if (Array.isArray(parsed.steps) && parsed.steps.length > 0) {
-      const split = parsed.steps.map((s, idx) => ({
-        number: idx + 1,
-        title: String(s.title ?? `Step ${idx + 1}`).trim(),
-        text: String(s.text ?? '').trim(),
-      }));
-      // The AI splitter must not drop text, and must not repair or rewrite it either: the
-      // reviewers only see the steps, so they would judge a proof nobody wrote. If it did,
-      // use the deterministic splitter, which keeps every word.
-      if (stepCoverage(proofText, split) >= 0.85 && stepsFromProof(proofText, split) >= 0.85) return split;
-      if (heuristic.length === 0) return split;
-      return heuristic;
-    }
+    const split = Array.isArray(parsed.steps) ? cutAtSteps(proofText, parsed.steps) : [];
+    if (split.length > 1 || heuristic.length === 0) return split.length > 0 ? split : heuristic;
   } catch {
     // Fall back to deterministic heuristic splitter
   }

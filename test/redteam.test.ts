@@ -132,11 +132,11 @@ describe('Red-team round 2 regressions', () => {
     }
   });
 
-  it('measures how much of a written proof the steps cover', async () => {
-    const { stepCoverage } = await import('../src/informal/steps.js');
+  it('notices when the steps are not the whole written proof', async () => {
+    const { keepsEveryWord } = await import('../src/informal/steps.js');
     const proof = 'Step 1: a b c.\n\nStep 2: d e f.';
-    assert.equal(stepCoverage(proof, [{ number: 1, title: '', text: 'Step 1: a b c.' }]) < 0.8, true);
-    assert.equal(stepCoverage(proof, heuristicSplitSteps(proof)), 1);
+    assert.equal(keepsEveryWord(proof, [{ number: 1, title: '', text: 'Step 1: a b c.' }]), false);
+    assert.equal(keepsEveryWord(proof, heuristicSplitSteps(proof)), true);
   });
 });
 

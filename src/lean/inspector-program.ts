@@ -7,6 +7,9 @@
  * code written by the proof author runs. (An earlier version imported the proof
  * normally, and an `initialize` block could print a fake report.)
  *
+ * The program runs with Lean's own library alone: the folders of the proof are in the job,
+ * not in LEAN_PATH, where a file called Lean.olean would take the place of `import Lean`.
+ *
  * Input (argv): mode, a random nonce, then a JSON file with the job.
  * Output: one line `PROOFCHECK_<nonce>:<json>`.
  */
@@ -19,9 +22,11 @@ structure Job where
   trustedRoots : Array String
   maxLocalDefs : Nat
   allowedAxioms : Array String := #[]
-  solutionTheorem : String := ""
+  solutionIndex : Option Nat := none
   referenceTheorem : String := ""
   referenceModule : String := ""
+  referenceIndex : Option Nat := none
+  searchPath : Array String := #[]
   deriving FromJson
 
 def strToName (s : String) : Name :=
@@ -37,19 +42,70 @@ def runMeta {α} (env : Environment) (x : MetaM α) : IO α := do
   let (a, _) ← (x.run' {} {}).toIO ctx { env }
   pure a
 
-/-- Binder types are always printed (otherwise "exists k" hides whether k is an
-    integer or a natural number). -/
-def withBinderTypes (o : Options) : Options :=
-  (o.setBool (Name.mkStr (Name.mkStr .anonymous "pp") "funBinderTypes") true).setBool
-    (Name.mkStr (Name.mkStr .anonymous "pp") "piBinderTypes") true
+/-- Nothing may be left out of a printed statement. By default Lean prints "⋯" for deeply
+    nested or long terms, and hides whether k in "exists k" is an integer or a natural number. -/
+def printAll (o : Options) : Options :=
+  let pp (n : String) := Name.mkStr (Name.mkStr .anonymous "pp") n
+  ((o.setBool (pp "funBinderTypes") true).setBool (pp "piBinderTypes") true).setBool (pp "deepTerms") true
+    |>.set (pp "maxSteps") (10000000 : Nat)
+
+/-- Notes attached to a term are not part of what is proved, but they steer the printer:
+    one of them prints only the left side of an equation. -/
+def dropNotes (e : Expr) : CoreM Expr :=
+  Core.transform e (pre := fun e => match e with
+    | .mdata _ b => pure (.visit b)
+    | _ => pure .continue)
+
+/-- Indentation would make a deeply nested term many times longer than it is. -/
+def render (f : Format) : String :=
+  let text := f.pretty
+  if text.length > 20000 then f.pretty (width := 100000000) else text
 
 def pp (env : Environment) (e : Expr) : IO String :=
-  runMeta env do withOptions withBinderTypes do pure (← ppExpr e).pretty
+  runMeta env do withOptions printAll do pure (render (← ppExpr (← dropNotes e)))
 
 def ppExplicit (env : Environment) (e : Expr) : IO String :=
+  let pp (n : String) := Name.mkStr (Name.mkStr .anonymous "pp") n
   runMeta env do
-    withOptions (fun o => (o.setBool ` + "`" + String.raw`pp.notation false).setBool ` + "`" + String.raw`pp.explicit true |> withBinderTypes) do
-      pure (← ppExpr e).pretty
+    withOptions (fun o => printAll ((o.setBool (pp "notation") false).setBool (pp "explicit") true)) do
+      pure (render (← ppExpr (← dropNotes e)))
+
+/-- More symbols than this is not something a reader (or a judge) can take in. -/
+def maxShown : Nat := 30000
+
+/-- Counts symbols and stops at the limit: shared parts can unfold without end. -/
+partial def sizeFrom (e : Expr) (n : Nat) : Nat :=
+  if n > maxShown then n else
+  match e with
+  | .app f a => sizeFrom a (sizeFrom f (n + 1))
+  | .lam _ t b _ | .forallE _ t b _ => sizeFrom b (sizeFrom t (n + 1))
+  | .letE _ t v b _ => sizeFrom b (sizeFrom v (sizeFrom t (n + 1)))
+  | .mdata _ b | .proj _ _ b => sizeFrom b (n + 1)
+  | _ => n + 1
+
+def tooLong (e : Expr) : Bool := sizeFrom e 0 > maxShown
+
+/-- A name that could pass for something else when it is printed: a quote mark that ends
+    the quoted name early, a line break or an invisible character, a whole sentence. -/
+def oddName (n : Name) : Bool :=
+  n.components.any fun
+    | .str _ s =>
+      s.any (fun c => c == '«' || c == '»' || c.toNat < 32 || c.toNat == 127 ||
+        (0x200B ≤ c.toNat && c.toNat ≤ 0x200F) || (0x2028 ≤ c.toNat && c.toNat ≤ 0x202E) ||
+        (0x2060 ≤ c.toNat && c.toNat ≤ 0x2069) || c.toNat == 0xFEFF) ||
+      (s.length > 80 && s.any (· == ' '))
+    | _ => false
+
+def hasOddName (e : Expr) : Bool :=
+  (e.find? fun
+    | .lam n .. | .forallE n .. | .letE n .. | .const n _ | .proj n .. => oddName n
+    | _ => false).isSome
+
+/-- The class a declaration is an instance of, looking through abbreviations. -/
+def resultHead (env : Environment) (type : Expr) : IO (Option Name) := do
+  let direct := type.getForallBody.getAppFn.constName?
+  try runMeta env (forallTelescopeReducing type fun _ b => do return (← whnf b).getAppFn.constName?)
+  catch _ => pure direct
 
 /-- Trusted = the module's .olean lives under the toolchain or a verified official package. -/
 def trustedModules (env : Environment) (roots : Array String) :
@@ -310,7 +366,9 @@ def inspect (env : Environment) (job : Job) : IO Json := do
     let targetMod := strToName t
     let some modIdx := env.getModuleIdx? targetMod | continue
     let lines := declLines env modIdx
-    for name in env.header.moduleData[modIdx.toNat]!.constNames do
+    let names := env.header.moduleData[modIdx.toNat]!.constNames
+    for index in [:names.size] do
+      let name := names[index]!
       -- Private theorems (a plain "private theorem", or anything outside the public
       -- section of a module file) have a mangled internal name: report them under
       -- their user-facing name instead of skipping them.
@@ -320,13 +378,15 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       let .thmInfo _ := info | continue
       let (axioms, nextCache) := (collectAxiomsMemo env name).run axCache
       axCache := nextCache
-      let prettyTy ← pp env info.type
-      let explicitTy ← ppExplicit env info.type
+      let long := tooLong info.type
+      let prettyTy ← if long then pure "(too long to print)" else pp env info.type
+      let explicitTy ← if long then pure "(too long to print)" else ppExplicit env info.type
+      let mut odd := oddName userName || hasOddName info.type || info.levelParams.any oddName
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
       let mut ldefs : Array Json := #[]
       let mut stack : Array Name := info.type.getUsedConstants
-      let mut truncated := false
+      let mut truncated := long
       while !stack.isEmpty do
         let c := stack.back!
         stack := stack.pop
@@ -341,7 +401,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | .thmInfo _ => "theorem" | .defnInfo _ => "def" | .axiomInfo _ => "axiom"
           | .opaqueInfo _ => "opaque" | .inductInfo _ => "inductive" | .ctorInfo _ => "ctor"
           | .recInfo _ => "recursor" | .quotInfo _ => "quot"
-        let cls? := ci.type.getForallBody.getAppFn.constName?
+        let cls? ← resultHead env ci.type
         -- "local instance" and "attribute [local instance]" are not recorded in the
         -- compiled file, so a definition counts as an instance if its type is a class.
         let isDef := match ci with | .defnInfo _ | .opaqueInfo _ => true | _ => false
@@ -361,16 +421,19 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | .defnInfo d => some d.value
           | .opaqueInfo d => some d.value
           | _ => none
+        let long := tooLong ci.type || value?.any tooLong
+        if long then truncated := true
+        odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
         let valStr ← match value? with
-          | some v => pure (some (← pp env v))
+          | some v => pure (some (← if long then pure "(too long to print)" else pp env v))
           | none => pure none
         let expValStr ← match value? with
-          | some v => pure (some (← ppExplicit env v))
+          | some v => if long then pure none else pure (some (← ppExplicit env v))
           | none => pure none
         let modName := (env.getModuleIdxFor? c).map (fun idx => env.header.moduleNames[idx.toNat]!.toString) |>.getD ""
         ldefs := ldefs.push <| Json.mkObj [
           ("name", toJson c.toString), ("kind", toJson kind), ("module", toJson modName),
-          ("type", toJson (← pp env ci.type)),
+          ("type", toJson (← if tooLong ci.type then pure "(too long to print)" else pp env ci.type)),
           ("value", match valStr with | some v => toJson v | none => Json.null),
           ("explicitValue", match expValStr with | some v => toJson v | none => Json.null),
           ("isInstance", toJson isInst), ("instanceOfStandardClass", toJson instStd)]
@@ -378,7 +441,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
       theorems := theorems.push <| Json.mkObj [
-        ("name", toJson userName.toString), ("module", toJson t),
+        ("name", toJson userName.toString), ("module", toJson t), ("index", toJson index),
+        ("oddNames", toJson odd),
         ("isPrivate", toJson (userName != name)),
         ("line", toJson (lines.get? name)),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
@@ -391,14 +455,13 @@ def inspect (env : Environment) (job : Job) : IO Json := do
     ("violations", Json.arr violations),
     ("untrustedModules", Json.arr untrustedMods)]
 
-/-- Find a theorem by the name the user sees (private theorems have a mangled one). -/
-def findByUserName (env : Environment) (modName : Name) (name : String) : Option ConstantInfo := Id.run do
-  let n := parseName name
-  if let some ci := env.find? n then return some ci
-  let some idx := env.getModuleIdx? modName | return none
-  for c in env.header.moduleData[idx.toNat]!.constNames do
-    if ((privateToUserName? c).getD c) == n then return env.find? c
-  return none
+/-- The theorem at the place where "inspect" found it. Names are not unique: a file can hold
+    a private theorem that is called like one from the library. -/
+def theoremAt (env : Environment) (modName : Name) (index : Nat) : Option ConstantInfo := do
+  let idx ← env.getModuleIdx? modName
+  match env.find? (← env.header.moduleData[idx.toNat]!.constNames[index]?) with
+  | some (.thmInfo v) => some (.thmInfo v)
+  | _ => none
 
 /-- Same declaration in both environments: same type, and same content. -/
 def sameDecl (a b : ConstantInfo) : Bool :=
@@ -421,15 +484,16 @@ def sameDecl (a b : ConstantInfo) : Bool :=
     reference statement rests on must be the same one on the proof's side. -/
 def compare (env : Environment) (job : Job) : IO Json := do
   let solMod := strToName (job.targets[0]?.getD "")
-  let some solInfo := findByUserName env solMod job.solutionTheorem
-    | throw (IO.userError s!"Solution theorem {job.solutionTheorem} not found")
+  let some solInfo := job.solutionIndex.bind (theoremAt env solMod)
+    | throw (IO.userError "The proved theorem was not found again")
   let (solTrusted, _, _) ← trustedModules env job.trustedRoots
   let refMod := strToName job.referenceModule
   let ownFile := job.referenceModule != ""
   let refEnv ← if ownFile
     then importModules #[{ module := refMod }] {} (trustLevel := 0) (loadExts := false)
     else pure env
-  let some refInfo := findByUserName refEnv refMod job.referenceTheorem
+  let some refInfo := (if ownFile then job.referenceIndex.bind (theoremAt refEnv refMod)
+      else env.find? (parseName job.referenceTheorem))
     | throw (IO.userError s!"Reference theorem {job.referenceTheorem} not found")
   let (refTrusted, _, _) ← if ownFile then trustedModules refEnv job.trustedRoots else pure (solTrusted, #[], {})
   let moduleOf (e : Environment) (c : Name) : Name :=
@@ -467,19 +531,21 @@ def compare (env : Environment) (job : Job) : IO Json := do
   let eq ← if sameLevels && differs.isEmpty
     then runMeta env (withTransparency .reducible (isDefEq solInfo.type refType))
     else pure false
+  let shown (print : Environment → Expr → IO String) (e : Environment) (x : Expr) : IO String :=
+    if tooLong x then pure "(too long to print)" else print e x
   return Json.mkObj [
     ("matched", toJson eq),
     ("proofFiles", toJson (proofFiles.map (·.toString))),
     ("differingDefinitions", toJson differs),
-    ("provedType", toJson (← pp env solInfo.type)),
-    ("referenceType", toJson (← pp refEnv refInfo.type)),
-    ("provedExplicit", toJson (← ppExplicit env solInfo.type)),
-    ("referenceExplicit", toJson (← ppExplicit refEnv refInfo.type))]
+    ("provedType", toJson (← shown pp env solInfo.type)),
+    ("referenceType", toJson (← shown pp refEnv refInfo.type)),
+    ("provedExplicit", toJson (← shown ppExplicit env solInfo.type)),
+    ("referenceExplicit", toJson (← shown ppExplicit refEnv refInfo.type))]
 
 def main (args : List String) : IO UInt32 := do
   let [nonce, jobFile] := args | do IO.eprintln "usage: inspector <nonce> <job.json>"; return 2
   let job ← IO.ofExcept <| (Json.parse (← IO.FS.readFile jobFile)) >>= fromJson? (α := Job)
-  initSearchPath (← findSysroot)
+  initSearchPath (← findSysroot) (job.searchPath.toList.map System.FilePath.mk)
   let imports := job.targets.map fun t => ({ module := strToName t } : Import)
   let env ← importModules imports {} (trustLevel := 0) (loadExts := false)
   let out ← if job.mode == "compare" then compare env job else inspect env job
