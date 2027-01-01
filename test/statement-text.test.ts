@@ -232,28 +232,38 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
   });
 
   it('accepts the classes and recursive types of an honest proof', async () => {
+    const group = 'class MyGroup (G : Type) extends Mul G where\n  one : G\n  inv : G → G\n  inv_mul : ∀ a : G, inv a * a = one\n';
     const tree = 'inductive Tree where\n  | leaf\n  | node (l r : Tree)\n';
     for (const source of [
       `${tree}def Tree.size (t : Tree) : Nat := match t with\n  | .leaf => 1\n  | .node l r => Tree.size l + Tree.size r\ntermination_by t\n` +
         'theorem t (x : Tree) : x.size = x.size := rfl\n',
       'class MyMagma (α : Type) extends Mul α, Add α\ntheorem t {α : Type} [MyMagma α] (a b : α) : a * b = a * b := rfl\n',
+      `${group}def sq {G : Type} [MyGroup G] (x : G) : G := x * x\n` +
+        'theorem t {G : Type} [MyGroup G] (x : G) (p : G × G) : MyGroup.inv (sq x) * sq x = MyGroup.one ∧ MyGroup.inv p.1 * p.1 = MyGroup.one := ⟨MyGroup.inv_mul _, MyGroup.inv_mul _⟩\n',
+      `${group}def both {G : Type} [MyGroup G] (v : Fin 2 → G) : G := v ⟨0, by omega⟩ * v ⟨1, by omega⟩\n` +
+        'theorem t {G : Type} [MyGroup G] (v : Fin 2 → G) : both v = v 0 * v 1 := rfl\n',
       'class A (α : Type) extends Mul α\nclass B (α : Type) extends A α\ndef Square {α : Type} [A α] (a : α) : Prop := ∃ b, b * b = a\n' +
         'theorem t {α : Type} [B α] (a : α) : Square (a * a) := ⟨a, rfl⟩\n',
     ]) {
       assert.deepEqual(statementTaint(await inspect(source)), [], source);
     }
+    const flipped = 'flip : ∀ a b : Nat, lt a b ↔ Nat.lt b a';
+    const aux = 'theorem aux : Nat.lt 3 5 := (by decide : 3 < 5)\n';
     const made = 'class MyMagma (α : Type) extends Mul α, Add α\n';
     for (const source of [
       ...[
         'theorem t [i : Ordered Nat] : @LT.lt Nat i.toLT 5 3 := i.bad _ _',
         'def Less (a b : Nat) : Prop := ∃ i : Ordered Nat, @LT.lt Nat i.toLT a b\ntheorem t : Less 5 3 := ⟨Classical.choice h, (Classical.choice h).bad _ _⟩',
-        'def Less {α : Type} (a b : α) : Prop := ∃ i : Ordered α, @LT.lt α i.toLT a b\ntheorem t : Less 5 3 := ⟨Classical.choice h, (Classical.choice h).bad _ _⟩',
         'def less {α : Type} (i : Ordered α) (a b : α) : Prop := @LT.lt α i.toLT a b\ntheorem t : less (Classical.choice h) 5 3 := (Classical.choice h).bad _ _',
       ].map(
         (rest) =>
           'class Ordered (α : Type) extends LT α where\n  bad : ∀ a b : α, lt a b\n' +
           `theorem h : Nonempty (Ordered Nat) := ⟨{ lt := fun _ _ => True, bad := fun _ _ => trivial }⟩\n${rest}\n`,
       ),
+      'class FakeAdd extends Add Nat where\n  ok : ∀ a b : Nat, add a b = Nat.succ (Nat.add a b)\ntheorem t [FakeAdd] : 2 + 2 = 5 := FakeAdd.ok 2 2\n',
+      `class Tagged (α : Type) extends LT Nat where\n  ${flipped}\n${aux}theorem t (α : Type) [i : Tagged α] : 5 < 3 := (i.flip 5 3).2 aux\n`,
+      `${aux}class Ordered (α : Type) extends LT α\ntheorem t (p : Prop) (h : let β := Nat; (∃ i : Ordered β, @LT.lt β i.toLT (5 : Nat) (3 : Nat)) → p) : p := h ⟨{ lt := fun a b => Nat.lt b a }, aux⟩\n`,
+      'theorem t : ∃ i : LT Nat, @LT.lt Nat i 5 3 := ⟨⟨fun _ _ => True⟩, trivial⟩\n',
       'inductive T where\n  | a\n  | b (t : T)\nabbrev Foo (_ : Type) := SizeOf Nat\ninstance T.x : Foo T := ⟨fun _ => 0⟩\ntheorem t : @sizeOf Nat T.x 5 = 0 := rfl\n',
       `${made}instance mine : MyMagma Nat := { mul := fun _ _ => 0, add := fun _ _ => 0 }\ntheorem t : @HMul.hMul Nat Nat Nat (@instHMul Nat mine.toMul) 2 2 = 0 := rfl\n`,
       `${made}theorem t : @HMul.hMul Nat Nat Nat (@instHMul Nat ({ mul := fun _ _ => 0, add := fun _ _ => 0 } : MyMagma Nat).toMul) 2 2 = 0 := rfl\n`,

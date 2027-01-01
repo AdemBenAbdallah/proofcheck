@@ -276,8 +276,8 @@ AI judges something else than what was proved did:
     with more than a few words of text, or a text with other characters than plain ones, is now at
     most NEEDS EXPERT. So is one with two names that look the same, such as a Latin o and a Greek ο.
     Letters that are only alike (φ and ϕ, ν and v) are left to the judges.
-72. **An unusual order (point 67) was noticed only in the usual place for it,** not in `{i : LT Nat}`,
-    in `let i : LT Nat := ...` or behind a name such as `abbrev Order := LT Nat`.
+72. **An unusual order (point 67) was noticed only in the usual place for it,** not where it
+    is an unmarked argument, in `let i : LT Nat := ...` or behind a name such as `abbrev Order := LT Nat`.
 73. **Honest proofs that got a warning for nothing:** a function that recurses on the proof's own type,
     and a theorem about a class of its own, such as `class MyGroup (G) extends Mul G`.
 74. **The judges are now also told about** `-` on types of limited size, rounding to a natural number,
@@ -287,8 +287,10 @@ AI judges something else than what was proved did:
     second check did not run, as with an older Lean. It still can't be VERIFIED if the proof runs code.
 
 A reviewer then read these changes and stopped the merge: the first version of point 73 let a class of
-the proof on a type such as `Nat` give `<` its own meaning again. A class of its own is now fine only
-as a variable on variable types, in front of the whole statement.
+the proof on a type such as `Nat` give `<` its own meaning again. A second reviewer found more of these,
+and some were older: `∀ [FakeAdd], 2 + 2 = 5`, with `class FakeAdd extends Add Nat`, and
+`∃ i : LT Nat, 5 < 3` had no warning. Now there is one rule for all of them: an order, a sum or a
+product that is a variable is fine for a type that is a variable too, and nowhere else.
 
 The program that reads the compiled proof is now compiled once per Lean version, not for every check.
 That takes 2 to 3 seconds off each one. No check was left out for it.
