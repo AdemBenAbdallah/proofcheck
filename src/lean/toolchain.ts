@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { watchUse } from '../limits.js';
 
 export interface ToolchainStatus {
   elanPath: string | null;
@@ -195,6 +196,8 @@ export interface CommandResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  /** Why it was stopped for using too much of the computer, if it was */
+  stopped?: string;
 }
 
 /** A program that prints more than this is stopped. */
@@ -208,6 +211,8 @@ export function runProcess(
     env?: NodeJS.ProcessEnv;
     stdin?: string;
     timeoutMs?: number;
+    /** Stop it when it uses too much memory, or fills the disk of these folders */
+    limitUse?: string[];
   } = {},
 ): Promise<CommandResult> {
   return new Promise((resolve) => {
@@ -220,6 +225,13 @@ export function runProcess(
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+
+    let stopped: string | undefined;
+    const endWatch = options.limitUse
+      ? watchUse(child, options.limitUse, (reason) => {
+          stopped = reason;
+        })
+      : () => {};
 
     const timer =
       options.timeoutMs && options.timeoutMs > 0
@@ -257,6 +269,7 @@ export function runProcess(
     child.stdin.on('error', () => {});
 
     child.on('error', (err) => {
+      endWatch();
       if (timer) clearTimeout(timer);
       resolve({
         code: 127,
@@ -267,12 +280,14 @@ export function runProcess(
     });
 
     child.on('close', (code) => {
+      endWatch();
       if (timer) clearTimeout(timer);
       resolve({
         code: timedOut ? 124 : (code ?? 1),
         stdout,
         stderr: tooMuch ? `${stderr}\nStopped: it printed more than ${MAX_OUTPUT_CHARS / 1024 / 1024} MB.` : stderr,
         timedOut,
+        stopped,
       });
     });
 

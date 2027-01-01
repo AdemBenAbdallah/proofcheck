@@ -135,7 +135,9 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 
 **When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, the answer is at most NEEDS EXPERT, whatever the AI judges say.
 
-**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. The proof can only write its own build results.
+**The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. Of your files it sees only the proof's own folder, also when they are on another disk. The proof can only write its own build results.
+
+A proof that uses more than 80% of your memory, or fills more than 10 GB of disk, is stopped and gets no verdict. If your own project really needs more, set `PROOFCHECK_MAX_MEMORY_GB` or `PROOFCHECK_MAX_DISK_GB`.
 
 The network is used only to download packages. proofcheck does that in a folder of its own, where no code from the project runs. It gets the Mathlib files that the proof imports, once per Mathlib version, and keeps them in `~/.cache/proofcheck/packages` (delete that folder whenever you like). It also refuses a project that asks for an unofficial version of Lean.
 
@@ -150,7 +152,7 @@ Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless 
 - **Matching your sentence is AI opinion.** Lean proves the proof is valid, but whether the theorem matches your English sentence is judged by AI. Use `--ref` with an official statement if you need certainty.
 - **Written proofs are never proven correct.** "No gap found" means "we tried and couldn't break it".
 - **Citation checks rely on the AI's knowledge.** They catch made-up famous theorems, not every obscure paper.
-- **It trusts Lean itself**, like every Lean tool does, and the compiled files of the official packages in your project's `.lake` folder.
+- **It trusts Lean itself**, like every Lean tool does, and the ready-made files of the official packages, which it downloads from Mathlib's own cache.
 - **The sandbox is Linux only** for now.
 
 **Privacy:** your proof only goes to your own AI CLI. proofcheck has no telemetry and no server. The one exception is when you give it a web link as the proof: then it downloads that page.
@@ -172,14 +174,15 @@ Lean's junk values (3 − 5 = 0 on natural numbers), prompt injection, fake PDFs
 IMO proofs paired with subtly wrong claims.
 
 Some of those attacks worked at first. The holes were fixed, and then everything was run again.
-**In that last run (15 December 2026, 512 cases), none of the 390 cheats and traps got VERIFIED or
-NO GAP FOUND, and 511 of 512 verdicts were exactly right.** All 55 IMO solutions in Mathlib's
+**In the last full run with real AI judges, none of the 390 cheats and traps got VERIFIED or NO GAP
+FOUND, and 511 of 512 verdicts were exactly right.** That run was on 15 December 2026, with the version
+of that day ([commit `043dd7d`](https://github.com/AdemBenAbdallah/proofcheck/tree/043dd7d)). **The version you get today has not been through it yet:** nearly every check was made
+stricter in January 2027. Since then only the tests and part of the benchmark ran, with a stand-in for the AI. In the December run, all 55 IMO solutions in Mathlib's
 Archive got VERIFIED with their true statement, and none with a subtly wrong one.
 
 **What that doesn't tell you:** how often proofcheck misses a cheat it has never seen. We wrote these
 cases ourselves and fixed the tool until it passed them, and 158 of the 390 are the same six simple
-cheats put into 28 proofs. Claude was the only judge in that run, and the Lean checks have changed a
-little since. Cheats from other people are the real test, so they get [their own results](bench/outside/RESULTS.md).
+cheats put into 28 proofs. Claude was the only judge in that run. Cheats from other people are the real test, so they get [their own results](bench/outside/RESULTS.md).
 
 Every hole found, how it was fixed, and what is still not covered: [bench/RESULTS.md](bench/RESULTS.md).
 
