@@ -75,8 +75,34 @@ const STANDARD_TYPECLASSES = new Set([
   'HasSubset',
 ]);
 
+/** Length of the character literal at `i` ('"', '\\n', '\\u{1F600}'), or 0 if it is not one. */
+function charLiteralLength(chars: string[], i: number): number {
+  // In `h'` and `foo'.bar` the quote belongs to the name
+  if (i > 0 && /[\p{L}\p{N}_'!?₀-₉]/u.test(chars[i - 1])) return 0;
+  if (chars[i + 1] === '\\') {
+    for (let j = i + 3; j < Math.min(chars.length, i + 12); j++) if (chars[j] === "'") return j - i + 1;
+    return 0;
+  }
+  return chars[i + 2] === "'" && chars[i + 1] !== '\n' ? 3 : 0;
+}
+
+/** Length of the raw string at `i` (r"...", r#"..."#), or 0 if it is not one. */
+function rawStringLength(chars: string[], i: number): number {
+  if (i > 0 && /[\p{L}\p{N}_'!?.]/u.test(chars[i - 1])) return 0;
+  let hashes = 0;
+  while (chars[i + 1 + hashes] === '#') hashes++;
+  if (chars[i + 1 + hashes] !== '"') return 0;
+  for (let j = i + 2 + hashes; j < chars.length; j++) {
+    if (chars[j] !== '"') continue;
+    let closing = 0;
+    while (closing < hashes && chars[j + 1 + closing] === '#') closing++;
+    if (closing === hashes) return j + hashes - i + 1;
+  }
+  return chars.length - i;
+}
+
 /**
- * Strip Lean comments (`-- ...` and nested `/- ... -/`) and string literals
+ * Strip Lean comments (`-- ...` and nested `/- ... -/`), character and string literals
  * while preserving exact line breaks and character positions so line numbers match 1:1.
  */
 export function stripLeanCommentsAndStrings(source: string): string {
@@ -148,6 +174,16 @@ export function stripLeanCommentsAndStrings(source: string): string {
       blockDepth = 1;
       out.push(' ', ' ');
       i += 2;
+      continue;
+    }
+
+    // A quote inside '"' or r"\" must not open a string: everything after it would be
+    // hidden from the scan, or text inside later strings would be read as code.
+    const literal =
+      ch === "'" ? charLiteralLength(chars, i) : ch === 'r' ? rawStringLength(chars, i) : 0;
+    if (literal > 0) {
+      for (let j = i; j < i + literal; j++) out.push(chars[j] === '\n' ? '\n' : ' ');
+      i += literal;
       continue;
     }
 
