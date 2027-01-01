@@ -273,14 +273,22 @@ AI judges something else than what was proved did:
     `r.size = r.toRange.size + 1` was shown as `r.size = r.size + 1`. Names are now written in full.
 71. **Characters that cannot be seen.** `"abc" ≠ "abc"`, with an invisible character in the second
     one, was shown just like that, and nothing stopped a text from talking to the judges. A statement
-    with a long text, or one with other characters than plain ones, is now at most NEEDS EXPERT.
-    So is one with two names that look the same, such as a Latin o and a Greek ο.
-72. **An unusual order (point 67) was noticed only in the usual place for it,** not in `{i : LT Nat}`
-    or `let i : LT Nat := ...`.
+    with more than a few words of text, or a text with other characters than plain ones, is now at
+    most NEEDS EXPERT. So is one with two names that look the same, such as a Latin o and a Greek ο.
+    Letters that are only alike (φ and ϕ, ν and v) are left to the judges.
+72. **An unusual order (point 67) was noticed only in the usual place for it,** not in `{i : LT Nat}`,
+    in `let i : LT Nat := ...` or behind a name such as `abbrev Order := LT Nat`.
 73. **Honest proofs that got a warning for nothing:** a function that recurses on the proof's own type,
     and a theorem about a class of its own, such as `class MyGroup (G) extends Mul G`.
 74. **The judges are now also told about** `-` on types of limited size, rounding to a natural number,
     `ENNReal.ofReal`, `finrank` and `Metric.diam`.
+75. **A number too large for nanoda.** An honest proof with 2010^(2010^2010) in it (IMO 2010, problem 5)
+    makes nanoda crash, and that was reported as a mistake in the proof. The answer now says that the
+    second check did not run, as with an older Lean. It still can't be VERIFIED if the proof runs code.
+
+A reviewer then read these changes and stopped the merge: the first version of point 73 let a class of
+the proof on a type such as `Nat` give `<` its own meaning again. A class of its own is now fine only
+as a variable on variable types, in front of the whole statement.
 
 The program that reads the compiled proof is now compiled once per Lean version, not for every check.
 That takes 2 to 3 seconds off each one. No check was left out for it.
@@ -342,9 +350,10 @@ npm run bench -- --cases cases-informal-redteam.json --judges claude,codex
 cp -r bench/mathlib-base ~/.cache/proofcheck/bench-mathlib-base
 (cd ~/.cache/proofcheck/bench-mathlib-base && lake exe cache get && lake build Mathlib)
 npm run bench -- --cases cases-mathlib.json --judges claude,codex
-# Only the checks done by computer, with no AI: every honest proof has to pass, every cheat has to be caught
+# Only the checks done by computer, with no AI: every honest proof has to pass, and every fake proof has to be
+# caught. Cases where a true theorem does not say what the claim says are left out, except for planted instances and names
 npm run bench -- --cases cases-mathlib.json --no-ai
 ```
 
-GitHub runs the last one for all Lean sets when the benchmark files change, and when you start it by
+GitHub runs the last one for all Lean sets when the benchmark or the Lean checks change, and when you start it by
 hand (Actions, "Lean benchmark without AI").

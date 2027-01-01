@@ -110,8 +110,8 @@ def tooLong (e : Expr) : Bool := sizeFrom e 0 > maxShown
 
 /-- Line breaks, and characters that cannot be seen -/
 def hidden (c : Nat) : Bool :=
-  c < 32 || [0x7F, 0xAD, 0x115F, 0x1160, 0x3164, 0xFEFF].contains c ||
-    [(0x200B, 0x200F), (0x2028, 0x202E), (0x2060, 0x2069), (0xFE00, 0xFE0F)].any fun (a, b) => a ≤ c && c ≤ b
+  c < 32 || [0x7F, 0xA0, 0xAD, 0x34F, 0x61C, 0x115F, 0x1160, 0x1680, 0x180E, 0x3000, 0x3164, 0xFEFF].contains c ||
+    [(0x2000, 0x200F), (0x2028, 0x202F), (0x205F, 0x206F), (0xFE00, 0xFE0F), (0xE0000, 0xE0FFF)].any fun (a, b) => a ≤ c && c ≤ b
 
 /-- A name that could pass for something else when it is printed: a quote mark that ends
     the quoted name early, a line break or an invisible character, a whole sentence. -/
@@ -120,13 +120,39 @@ def oddName (n : Name) : Bool :=
     | .str _ s => s.any (fun c => c == '«' || c == '»' || hidden c.toNat) || (s.length > 80 && s.any (· == ' '))
     | _ => false
 
-/-- A text or a character that looks like another one ("abc" with an invisible sign at its end),
-    or that is long enough to say something to the AI judges. -/
-def hasOddText (e : Expr) : Bool :=
+/-- A character that can look like another one ("abc" with an invisible sign at its end).
+    Line breaks and the like are fine: Lean prints them as \n. -/
+def hasOddCharacter (e : Expr) : Bool :=
   (e.find? fun e => match e with
-    | .lit (.strVal s) => s.length > 80 || s.any (fun c : Char => c.toNat < 32 || c.toNat > 126)
-    | .app (.const c _) (.lit (.natVal n)) => c.toString == "Char.ofNat" && (n < 32 || n > 126)
+    | .lit (.strVal s) => s.any (fun c : Char => c.toNat > 127)
+    | .app (.const c _) (.lit (.natVal n)) => c.toString == "Char.ofNat" && n > 127
     | _ => false).isSome
+
+/-- All texts in a term -/
+def textsIn (e : Expr) : Array String := Id.run do
+  let isText : Expr → Bool | .lit (.strVal _) => true | _ => false
+  let mut found : Array String := #[]
+  let mut seen : Std.HashSet Expr := {}
+  let mut stack := #[e]
+  while !stack.isEmpty do
+    let e := stack.back!
+    stack := stack.pop
+    if seen.contains e then continue
+    seen := seen.insert e
+    if (e.find? isText).isNone then continue
+    match e with
+    | .lit (.strVal s) => found := found.push s
+    | .app f a => stack := (stack.push a).push f
+    | .lam _ t b _ | .forallE _ t b _ => stack := (stack.push b).push t
+    | .letE _ t v b _ => stack := ((stack.push b).push v).push t
+    | .mdata _ b | .proj _ _ b => stack := stack.push b
+    | _ => pure ()
+  return found
+
+/-- Enough words to say something to the AI judges -/
+def canTalk (texts : Array String) : Bool :=
+  let all := " ".intercalate texts.toList
+  all.length > 80 || (all.toList.filter Char.isWhitespace).length > 5
 
 def hasOddName (e : Expr) : Bool :=
   (e.find? fun
@@ -401,6 +427,25 @@ where
     | some info => info.type.getForallBody == .sort .zero
     | none => false
 
+/-- A class of the proof may extend a standard one. With [MyGroup G] in front of the whole statement,
+    a * b is then the product in any MyGroup, as in every book. But "there is an i : MyOrder Nat
+    with 5 < 3", or [MyOrder Nat], is about < on a type that has its own. -/
+def ownClassInside (classes : Std.HashSet Name) (isLocal : Name → Bool) (e : Expr) : Bool := Id.run do
+  let own (c : Name) := classes.contains c && isLocal c
+  let mut body := e
+  while body.isForall || body.isLambda do body := body.bindingBody!
+  let boundInside := body.find? fun
+    | .lam _ t _ _ | .forallE _ t _ _ | .letE _ t _ _ _ => t.getForallBody.getAppFn.constName?.any own
+    | _ => false
+  if boundInside.isSome then return true
+  -- The types it is used with have to be variables
+  let onFixedType := e.find? fun e => e.isApp && e.getAppFn.constName?.any (fun c => own c || own c.getPrefix) &&
+    e.getAppArgs.any fun a => match a.getAppFn with
+      | .bvar _ => false
+      | .const c _ => !classes.contains c.getPrefix
+      | _ => true
+  return onFixedType.isSome
+
 /-- Instances that Lean would not have chosen by itself, like "5 < 3" with the order of Nat turned
     around by library functions. Printed the usual way they cannot be seen. Each instance has to be
     a registered one (or a variable), for the very type that the symbol is used with. -/
@@ -419,7 +464,7 @@ where
         type ← if type.isForall then pure type else whnf type
         let .forallE _ dom body bi := type | break
         -- An explicit one can be seen in the text
-        if bi.isInstImplicit || (!bi.isExplicit && isClass dom) then check arg dom
+        if bi.isInstImplicit || (!bi.isExplicit && (← isClass dom)) then check arg dom
         visit arg
         type := body.instantiate1 arg
     | .lam n t b bi | .forallE n t b bi =>
@@ -427,14 +472,24 @@ where
       withLocalDecl n bi t fun x => visit (b.instantiate1 x)
     | .letE n t v b _ =>
       visit t; visit v
-      if isClass t then check v t
+      if ← isClass t then check v t
       withLetDecl n t v fun x => visit (b.instantiate1 x)
     | .mdata _ b => visit b
     | .proj _ _ b => visit b
     | _ => return
-  isClass (type : Expr) : Bool := type.getForallBody.getAppFn.constName?.any classes.contains
+  /-- Also behind a name: abbrev Order := LT Nat -/
+  isClass (type : Expr) : MetaM Bool := do
+    match type.getForallBody.getAppFn with
+    | .const c _ =>
+      if classes.contains c then return true
+      match env.find? c with
+      | some (.defnInfo _) =>
+        forallTelescopeReducing type fun _ b => return (← whnf b).getAppFn.constName?.any classes.contains
+      | _ => return false
+    | _ => return false
   check (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
     forallTelescopeReducing dom fun xs dom => do
+      let dom ← if dom.getAppFn.constName?.any classes.contains then pure dom else whnf dom
       let some cls := dom.getAppFn.constName? | return
       -- These carry a proof, so they cannot lie
       if ["Decidable", "Fintype"].contains cls.toString then return
@@ -718,11 +773,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
       let mut ldefs : Array Json := #[]
-      let mut oddText := hasOddText info.type
-      -- A class of the proof can extend a standard one: [MyGroup G] is fine as a variable, but
-      -- with an instance of MyGroup for the real numbers it says what + means there.
+      let mut oddText := hasOddCharacter info.type
+      let mut texts := textsIn info.type
+      -- A class of the proof can extend a standard one, see ownClassInside
       let mut fromOwnClass := false
-      let mut ownClassMade := makesInstance env classes (fun _ => false) info.type
+      let mut ownClassMade := makesInstance env classes (fun _ => false) info.type || ownClassInside classes isLocal info.type
       let mut stack : Array Name := info.type.getUsedConstants
       let mut truncated := long
       while !stack.isEmpty do
@@ -754,8 +809,11 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           | none => false
         let projectsOwnClass := classes.contains c.getPrefix && isLocal c.getPrefix && (env.getProjectionFnInfo? c).isSome
         -- Lean writes T._sizeOf_inst itself for every recursive type T
-        let isSizeOf := cls?.any (·.toString == "SizeOf") && (match env.find? c.getPrefix with | some (.inductInfo _) => isLocal c.getPrefix | _ => false) &&
-          ci.type.getForallBody.getAppArgs.any (·.getAppFn.constName? == some c.getPrefix)
+        let isSizeOf := c == Name.mkStr c.getPrefix "_sizeOf_inst" &&
+          (match env.find? c.getPrefix with | some (.inductInfo _) => isLocal c.getPrefix | _ => false) &&
+          (match ci.type.getForallBody with
+            | .app (.const k _) t => k.toString == "SizeOf" && t.getAppFn.constName? == some c.getPrefix
+            | _ => false)
         let instStd := isInst && !instIsProof && !safeData && !projectsOwnClass && !isSizeOf && match cls? with
           | some cls => !isLocal cls
           | none => false
@@ -773,9 +831,13 @@ def inspect (env : Environment) (job : Job) : IO Json := do
           for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes x)
         junk := junkOps env ci.type junk
         if let some v := value? then junk := junkOps env v junk
-        if kind != "theorem" then
-          oddText := oddText || hasOddText ci.type || value?.any hasOddText
-          ownClassMade := ownClassMade || makesInstance env classes (fun _ => false) ci.type || value?.any (makesInstance env classes (fun _ => false))
+        if kind == "theorem" then
+          -- It can hold an instance that nobody sees: Classical.choice thm
+          ownClassMade := true
+        else
+          oddText := oddText || hasOddCharacter ci.type || value?.any hasOddCharacter
+          for x in #[ci.type] ++ value?.toArray do texts := texts ++ textsIn x
+          ownClassMade := ownClassMade || ownClassInside classes isLocal ci.type || value?.any (ownClassInside classes isLocal) || makesInstance env classes (fun _ => false) ci.type || value?.any (makesInstance env classes (fun _ => false))
         odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
         let valStr ← match value? with
           | some v => pure (some (← if long then pure "(too long to print)" else pp env v))
@@ -796,6 +858,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
       if fromOwnClass && ownClassMade then inlineInstance := true
+      oddText := oddText || canTalk texts
       theorems := theorems.push <| Json.mkObj [
         ("name", toJson userName.toString), ("kernelName", toJson name.toString), ("module", toJson t), ("index", toJson index),
         ("oddNames", toJson odd),

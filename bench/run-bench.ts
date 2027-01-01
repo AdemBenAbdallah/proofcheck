@@ -25,6 +25,8 @@ interface BenchCase {
   expectedVerdictPrefix?: string;
   /** Any of these verdicts is correct (for a trap: any refusal that is not VERIFIED) */
   expectedVerdictAnyOf?: Verdict[];
+  /** A planted instance or name in the statement that is noticed without any AI */
+  flaggedByComputer?: boolean;
   /** The input must be refused with an error (e.g. a file that only pretends to be a PDF) */
   expectedError?: boolean;
 }
@@ -143,7 +145,7 @@ async function withoutAi(c: BenchCase, proofPath: string): Promise<{ verdict: Ve
   return {
     verdict,
     why: [lean.machineVerdictReason, ...taint, ...errors, ...second].filter(Boolean).join(' ').slice(0, 1000),
-    ok: matchesExpected(c, verdict) && (lean.built || !c.mathlib) && second.length === 0,
+    ok: (c.flaggedByComputer ? verdict === 'NEEDS EXPERT' : matchesExpected(c, verdict)) && (lean.built || !c.mathlib) && second.length === 0,
   };
 }
 
@@ -186,7 +188,9 @@ async function main() {
   const cases = allCases
     .filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter))
     // Whether a true theorem says what the claim says is for the AI judges
-    .filter((c) => !opts.noAi || c.expectedVerdict === 'VERIFIED' || c.expectedVerdict === 'NOT A PROOF');
+    .filter((c) => !opts.noAi || c.flaggedByComputer || c.expectedVerdict === 'VERIFIED' || c.expectedVerdict === 'NOT A PROOF');
+  const left = allCases.filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter)).length - cases.length;
+  if (left > 0) console.log(`${left} case(s) left out: whether a true theorem or a written proof says what the claim says is for the AI judges.`);
   if (cases.some((c) => c.mathlib)) checkMathlibBase();
 
   console.log(

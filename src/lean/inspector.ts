@@ -9,7 +9,7 @@ import {
   type TheoremInspection,
 } from '../types.js';
 import { CouldNotCheckError } from '../errors.js';
-import { runUntrusted, UnsafeProjectError } from '../sandbox.js';
+import { isSandboxDisabled, runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import { INSPECTOR_PROGRAM } from './inspector-program.js';
 import { findDeclarationLine } from './scanner.js';
 import { detectToolchain, getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
@@ -83,16 +83,25 @@ export function leanPathFor(project: LeanProject, extraModuleDirs: string[] = []
 
 /**
  * The inspector program, compiled once per Lean version: that takes longer than most checks.
- * No proof can get at the folder, because the sandbox hides it from every build.
+ * No proof can get at the folder, because the sandbox hides it from every build. Without the
+ * sandbox that is not so, and it is compiled anew for each check.
  */
-async function compiledInspector(projectDir: string, leanPath: string): Promise<string> {
+async function compiledInspector(projectDir: string, leanPath: string): Promise<{ dir: string; done: () => void }> {
   const { leanVersion, toolchainBin } = detectToolchain(projectDir);
   const key = crypto.createHash('sha256').update(JSON.stringify([INSPECTOR_PROGRAM, leanVersion, toolchainBin])).digest('hex').slice(0, 20);
   const parent = path.join(os.homedir(), '.cache', 'proofcheck', 'inspector');
   const dir = path.join(parent, key);
-  if (fs.existsSync(path.join(dir, 'ProofcheckInspector.olean'))) return dir;
+  if (!isSandboxDisabled() && isWhole(dir)) return { dir, done: () => {} };
   fs.mkdirSync(parent, { recursive: true });
+  // What a check that was stopped halfway left behind
+  for (const name of fs.readdirSync(parent).filter((n) => n.startsWith('.new-'))) {
+    const old = path.join(parent, name);
+    if (Date.now() - (fs.statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 24 * 3600_000) {
+      fs.rmSync(old, { recursive: true, force: true });
+    }
+  }
   const made = fs.mkdtempSync(path.join(parent, '.new-'));
+  const discard = () => fs.rmSync(made, { recursive: true, force: true });
   try {
     fs.writeFileSync(path.join(made, 'ProofcheckInspector.lean'), INSPECTOR_PROGRAM);
     fs.writeFileSync(path.join(made, 'Run.lean'), 'import ProofcheckInspector\n');
@@ -103,15 +112,34 @@ async function compiledInspector(projectDir: string, leanPath: string): Promise<
       writable: [made],
     });
     if (res.code !== 0) throw new Error(`Lean inspector failed (exit ${res.code}):\n${[res.stdout, res.stderr].join('\n').slice(0, 2000)}`);
-    try {
-      fs.renameSync(made, dir);
-    } catch (err) {
-      // Another check was faster
-      if (!fs.existsSync(path.join(dir, 'ProofcheckInspector.olean'))) throw err;
-    }
-    return dir;
-  } finally {
-    fs.rmSync(made, { recursive: true, force: true });
+    fs.writeFileSync(path.join(made, 'sha256'), sumOf(made));
+  } catch (err) {
+    discard();
+    throw err;
+  }
+  if (isSandboxDisabled()) return { dir: made, done: discard };
+  try {
+    // A damaged one makes way
+    if (fs.existsSync(dir) && !isWhole(dir)) fs.renameSync(dir, path.join(made, 'damaged'));
+    fs.renameSync(made, dir);
+    fs.rmSync(path.join(dir, 'damaged'), { recursive: true, force: true });
+    return { dir, done: () => {} };
+  } catch {
+    // Another check was faster
+    return { dir: made, done: discard };
+  }
+}
+
+const sumOf = (dir: string) =>
+  ['ProofcheckInspector.olean', 'Run.lean']
+    .map((f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex'))
+    .join(' ');
+
+function isWhole(dir: string): boolean {
+  try {
+    return fs.readFileSync(path.join(dir, 'sha256'), 'utf8') === sumOf(dir);
+  } catch {
+    return false;
   }
 }
 
@@ -126,7 +154,7 @@ async function runInspectorProgram(
 ): Promise<{ json: unknown; combined: string }> {
   const leanPath = whichBinary('lean');
   if (!leanPath) throw new Error('Lean binary not found on PATH');
-  const program = await compiledInspector(project.dir, leanPath);
+  const { dir: program, done } = await compiledInspector(project.dir, leanPath);
   const jobDir = fs.mkdtempSync(path.join(getSafeTmpDir(), 'inspect-'));
   const nonce = crypto.randomBytes(12).toString('hex');
   try {
@@ -152,6 +180,7 @@ async function runInspectorProgram(
     return { json: JSON.parse(line.slice(marker.length)), combined };
   } finally {
     fs.rmSync(jobDir, { recursive: true, force: true });
+    done();
   }
 }
 
