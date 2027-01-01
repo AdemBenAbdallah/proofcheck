@@ -121,6 +121,10 @@ export function formatMarkdownReport(report: ProofCheckReport): string {
           : 'Not run'
       }`,
     );
+    if (lean.secondCheck) {
+      const { ran, accepted } = lean.secondCheck;
+      lines.push(`- **Second checker (\`nanoda\`):** ${ran ? (accepted ? 'PASSED' : 'FAILED') : 'Not run'}`);
+    }
     if (lean.mainTheorem) {
       const thm = lean.mainTheorem;
       lines.push(

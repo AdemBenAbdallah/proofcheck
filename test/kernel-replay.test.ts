@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { verifyLeanProof } from '../src/lean/verify.js';
+import { LYING_TERM } from './lying-term.js';
 
 async function check(files: Record<string, string>) {
   const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
@@ -63,38 +64,9 @@ describe('Everything a theorem rests on goes through the kernel again', { concur
   }
 
   it('rejects a term that lies about itself', async () => {
-    // Every term stores facts that the kernel believes, such as "no loose variables". Here a
-    // variable says that it is a constant, so "fun x => x" seems to give 5 for 6.
-    const code = [
-      'def nat := mkConst ``Nat',
-      'def good : Expr := .lam (.mkSimple "x") nat (.bvar 0) .default',
-      'unsafe def bad : Expr := .lam (.mkSimple "x") nat (unsafeCast (Expr.bvar._impl (Expr.mkData (by first | exact mixHash 7 (hash 0) | exact (mixHash 7 (hash 0) : UInt64).toUInt32) 0) 0)) .default',
-      'def eqN (a b : Expr) := mkApp3 (mkConst ``Eq [1]) nat a b',
-      'def add (s : String) (t v : Expr) : CommandElabM Unit := liftCoreM <| addDecl <| .thmDecl { name := .mkSimple s, levelParams := [], type := t, value := v }',
-      `unsafe def go : CommandElabM Unit := do
-  add "step1" (eqN (mkApp good (mkNatLit 5)) (mkApp bad (mkNatLit 6))) (mkApp2 (mkConst \`\`Eq.refl [1]) nat (mkApp bad (mkNatLit 5)))
-  add "step2" (eqN (mkApp good (mkNatLit 5)) (mkApp good (mkNatLit 6))) (mkConst (.mkSimple "step1"))
-  add "falseLemma" (eqN (mkNatLit 5) (mkNatLit 6)) (mkConst (.mkSimple "step2"))`,
-      'run_cmd unsafe go',
-    ];
     const res = await check({
       'lakefile.toml': lakefile('Lib'),
-      // "unsafe" is in two parts: the scan of the source would reject the whole word
-      'Lib.lean': `import Lean
-open Lean Elab Command
-def text := [${code.map((c) => JSON.stringify(c).replace(/unsafe (?=def|go)/g, 'uns" ++ "afe ')).join(',\n')}]
-run_cmd
-  let old ← getEnv
-  for t in text do
-    match Parser.runParserCategory (← getEnv) (.mkSimple "command") t with
-    | .ok stx => elabCommand stx
-    | .error e => throwError e
-  let new ← getEnv
-  setEnv old
-  for s in ["step1", "step2", "falseLemma"] do
-    if let some (.thmInfo i) := new.find? (.mkSimple s) then liftCoreM <| addDecl (.thmDecl i)
-theorem wrong : (5 : Nat) = 6 := by exact falseLemma
-`,
+      'Lib.lean': LYING_TERM,
     });
     assert.equal(res.passedMachineChecks, false);
     // Lean 4.37 already refuses to compile it
@@ -154,5 +126,9 @@ theorem main (p : Pt) : p.x + 0 = p.x ∧ Ev 2 ∧ half (Quot.mk _ 3) = 1 := ⟨
 `,
     });
     assert.equal(res.passedMachineChecks, true, `${res.machineVerdictReason} ${res.kernelReplay.output}`);
+    // Older Lean versions have no second checker, and the result has to say so
+    const has = !/v4\.(2\d|3[0-5])\./.test(process.env.PROOFCHECK_TEST_LEAN ?? 'v4.36.0');
+    assert.equal(res.secondCheck?.accepted, has, res.secondCheck?.output);
+    if (!has) assert.match(res.secondCheck?.output ?? '', /does not come with one/);
   });
 });

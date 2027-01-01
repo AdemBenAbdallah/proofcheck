@@ -178,6 +178,7 @@ export function formatHtmlReportBody(report: ProofCheckReport): string {
           <div><span class="meta-label">Toolchain</span><code>${esc(lean.toolchain)}</code></div>
           <div><span class="meta-label">Build</span><span class="pill ${lean.built ? 'pill-ok' : 'pill-danger'}">${lean.built ? 'Compiled' : 'Failed'}</span></div>
           <div><span class="meta-label">Kernel Replay</span><span class="pill ${lean.kernelReplay.passed ? 'pill-ok' : lean.kernelReplay.ran ? 'pill-danger' : 'pill-muted'}">${esc(lean.kernelReplay.tool)}: ${lean.kernelReplay.ran ? (lean.kernelReplay.passed ? 'Accepted' : 'Rejected') : 'Skipped'}</span></div>
+          ${lean.secondCheck ? `<div><span class="meta-label">Second Checker</span><span class="pill ${lean.secondCheck.accepted ? 'pill-ok' : lean.secondCheck.ran ? 'pill-danger' : 'pill-muted'}">nanoda: ${lean.secondCheck.ran ? (lean.secondCheck.accepted ? 'Accepted' : 'Rejected') : 'Skipped'}</span></div>` : ''}
           ${thm ? `<div><span class="meta-label">Main Theorem</span><code>${esc(thm.name)}</code></div>` : ''}
         </div>
         ${

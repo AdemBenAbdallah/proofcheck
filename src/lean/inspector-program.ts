@@ -61,8 +61,10 @@ def render (f : Format) : String :=
   let text := f.pretty
   if text.length > 20000 then f.pretty (width := 100000000) else text
 
-def pp (env : Environment) (e : Expr) : IO String :=
-  runMeta env do withOptions printAll do pure (render (← ppExpr (← dropNotes e)))
+def pp (env : Environment) (e : Expr) (numericTypes := false) : IO String :=
+  runMeta env do
+    withOptions (fun o => (printAll o).setBool (Name.mkStr (Name.mkStr .anonymous "pp") "numericTypes") numericTypes) do
+      pure (render (← ppExpr (← dropNotes e)))
 
 def ppExplicit (env : Environment) (e : Expr) : IO String :=
   let pp (n : String) := Name.mkStr (Name.mkStr .anonymous "pp") n
@@ -178,8 +180,26 @@ def declLines (env : Environment) (modIdx : ModuleIdx) : Std.HashMap Name Nat :=
 
 /-- Operations whose Lean value on "out of domain" inputs is a convention
     (a junk value) that ordinary mathematics does not share. -/
+def limitedTypes : List String :=
+  ["Fin", "BitVec", "ZMod", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Int8", "Int16", "Int32", "Int64", "ISize"]
+
+def natLit? (e : Expr) : Option Nat :=
+  match (if e.isAppOfArity (strToName "OfNat.ofNat") 3 then e.getArg! 1 else e) with
+  | .lit (.natVal n) => some n
+  | _ => none
+
+/-- The first number that does not fit in a type of limited size, where that is easy to see. -/
+def firstTooBig (type : Expr) : Nat :=
+  let size := type.getAppArgs[0]?.bind natLit?
+  match type.getAppFn.constName?.map (·.toString) with
+  | some "Fin" | some "ZMod" => size.getD 0
+  | some "BitVec" => if size.getD 0 < 1000 then 2 ^ size.getD 0 else 2 ^ 1000
+  | some "UInt8" => 2 ^ 8 | some "UInt16" => 2 ^ 16 | some "UInt32" | some "USize" => 2 ^ 32 | some "UInt64" => 2 ^ 64
+  | some "Int8" => 2 ^ 7 | some "Int16" => 2 ^ 15 | some "Int32" | some "ISize" => 2 ^ 31 | some "Int64" => 2 ^ 63
+  | _ => 0
+
 def classifyJunk (n : String) (args : Array Expr) : Option String :=
-  let ty0 := (args[0]?.bind (·.constName?)).map (·.toString) |>.getD ""
+  let ty0 := (args[0]?.bind (·.getAppFn.constName?)).map (·.toString) |>.getD ""
   let ty1 := (args[1]?.bind (·.constName?)).map (·.toString) |>.getD ""
   match n with
   | "HSub.hSub" => if ty0 == "Nat" then some "subtraction on natural numbers (truncated: a - b = 0 when a < b)" else none
@@ -192,8 +212,12 @@ def classifyJunk (n : String) (args : Array Expr) : Option String :=
   | "Div.div" | "Nat.div" | "Int.div" | "Int.ediv" | "Int.tdiv" | "Int.fdiv" => some "division (rounds on whole numbers; x / 0 = 0)"
   | "Mod.mod" | "Nat.mod" | "Int.emod" | "Int.tmod" | "Int.fmod" => some "remainder (x % 0 = x)"
   | "HAdd.hAdd" | "HMul.hMul" =>
-    if ["Fin", "BitVec", "UInt8", "UInt16", "UInt32", "UInt64", "USize", "Int8", "Int16", "Int32", "Int64", "ISize"].contains ty0
-      then some "arithmetic on a type of limited size (wraps around)" else none
+    if limitedTypes.contains ty0 then some "arithmetic on a type of limited size (wraps around)" else none
+  | "OfNat.ofNat" =>
+    match args[0]?, args[1]?.bind natLit? with
+    | some type, some n =>
+      if limitedTypes.contains ty0 && n ≥ firstTooBig type then some "a number that may not fit in its type of limited size (wraps around: 300 is 44 in UInt8)" else none
+    | _, _ => none
   | "getElem!" | "GetElem?.getElem!" | "List.head!" | "List.getLast!" | "List.get!" | "Option.get!" | "Array.get!" | "Array.back!" =>
     some "element access with ! (a default value when there is no such element)"
   | "List.getD" | "Array.getD" | "Option.getD" | "List.headD" => some "element access with a default value when there is no such element"
@@ -257,6 +281,9 @@ def unfoldHead (env : Environment) (e : Expr) : Expr := Id.run do
       | _ => return e
     | _ => return e
   return e
+
+/-- "300 = 44" is true in UInt8, so people have to see the type of the numbers. -/
+def usesLimitedType (e : Expr) : Bool := e.getUsedConstants.any fun c => limitedTypes.contains c.toString
 
 partial def junkOps (env : Environment) (e : Expr) (acc : Std.HashSet String) : Std.HashSet String :=
   match e with
@@ -350,6 +377,52 @@ where
     match env.find? c with
     | some info => info.type.getForallBody == .sort .zero
     | none => false
+
+/-- Instances that Lean would not have chosen by itself, like "5 < 3" with the order of Nat turned
+    around by library functions. Printed the usual way they cannot be seen. Each instance has to be
+    a registered one (or a variable), for the very type that the symbol is used with. -/
+partial def unusualInstances (env : Environment) (insts classes : Std.HashSet Name) (e : Expr) : IO (Array String) := do
+  if tooLong e then return #[]
+  try return (← runMeta env ((visit e).run #[])).2
+  catch _ => return #["(something that proofcheck could not read)"]
+where
+  visit (e : Expr) : StateRefT (Array String) MetaM Unit := do
+    match e with
+    | .app .. =>
+      let fn := e.getAppFn
+      visit fn
+      let mut type ← inferType fn
+      for arg in e.getAppArgs do
+        type ← if type.isForall then pure type else whnf type
+        let .forallE _ dom body bi := type | break
+        if bi.isInstImplicit then check arg dom
+        visit arg
+        type := body.instantiate1 arg
+    | .lam n t b bi | .forallE n t b bi =>
+      visit t
+      withLocalDecl n bi t fun x => visit (b.instantiate1 x)
+    | .letE n t v b _ =>
+      visit t; visit v
+      withLetDecl n t v fun x => visit (b.instantiate1 x)
+    | .mdata _ b => visit b
+    | .proj _ _ b => visit b
+    | _ => return
+  check (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
+    forallTelescopeReducing dom fun xs dom => do
+      let some cls := dom.getAppFn.constName? | return
+      -- These carry a proof, so they cannot lie
+      if ["Decidable", "Fintype"].contains cls.toString then return
+      if ← isProp dom then return
+      let arg := (arg.beta xs).consumeMData
+      let usual := match arg.getAppFn with
+        | .fvar _ => true
+        | .const c _ => insts.contains c || ["inferInstance", "inferInstanceAs"].contains c.toString ||
+            (classes.contains c.getPrefix && (env.getProjectionFnInfo? c).isSome)
+        | _ => false
+      let own ← inferType arg
+      if usual && (← withReducibleAndInstances (isDefEq own dom)) then return
+      let shown := toString (← ppExpr arg)
+      modify fun s => if s.contains shown then s else s.push shown
 
 /-- "fun k c => { k with constants := c }". The constructor of a kernel environment is private. -/
 elab "withConstants%" : term => do
@@ -614,6 +687,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       let explicitTy ← if long then pure "(too long to print)" else ppExplicit env info.type
       let mut inlineInstance := makesInstance env classes isLocal info.type
       let mut junk := junkOps env info.type {}
+      let mut unusual ← unusualInstances env insts classes info.type
       let mut odd := oddName userName || hasOddName info.type || info.levelParams.any oddName
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
@@ -659,6 +733,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         unless instStd || kind == "theorem" do
           if makesInstance env classes isLocal ci.type || value?.any (makesInstance env classes isLocal) then
             inlineInstance := true
+          for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes x)
         junk := junkOps env ci.type junk
         if let some v := value? then junk := junkOps env v junk
         odd := odd || oddName c || hasOddName ci.type || value?.any hasOddName
@@ -681,16 +756,17 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         if let some v := value? then stack := stack ++ v.getUsedConstants
         if let .inductInfo d := ci then stack := stack ++ d.ctors.toArray
       theorems := theorems.push <| Json.mkObj [
-        ("name", toJson userName.toString), ("module", toJson t), ("index", toJson index),
+        ("name", toJson userName.toString), ("kernelName", toJson name.toString), ("module", toJson t), ("index", toJson index),
         ("oddNames", toJson odd),
         ("isPrivate", toJson (userName != name)),
         ("line", toJson (lines.get? name)),
-        ("readableType", toJson (← if long then pure prettyTy else pp forPeople info.type)),
+        ("readableType", toJson (← if long then pure prettyTy else pp forPeople info.type (numericTypes := usesLimitedType info.type))),
         ("prettyType", toJson prettyTy), ("explicitType", toJson explicitTy),
         ("axioms", toJson (axioms.map (·.toString))),
         ("localDefinitions", Json.arr ldefs),
         ("localDefinitionsTruncated", toJson truncated),
         ("inlineInstance", toJson inlineInstance),
+        ("unusualInstances", toJson unusual),
         ("junkValueOperations", toJson junk.toArray)]
   return Json.mkObj [
     ("theorems", Json.arr theorems),

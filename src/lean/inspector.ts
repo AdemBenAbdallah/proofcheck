@@ -146,6 +146,8 @@ export async function inspectLeanModules(options: {
       index: number;
       oddNames: boolean;
       inlineInstance: boolean;
+      unusualInstances: string[];
+      kernelName: string;
       readableType: string;
       prettyType: string;
       explicitType: string;
@@ -203,6 +205,8 @@ export async function inspectLeanModules(options: {
       index: t.index,
       oddNames: Boolean(t.oddNames),
       inlineInstance: Boolean(t.inlineInstance),
+      unusualInstances: Array.from(new Set(t.unusualInstances)),
+      kernelName: t.kernelName,
       readableType: t.readableType,
       prettyType: t.prettyType,
       explicitType: t.explicitType,

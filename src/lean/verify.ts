@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
+  SecondCheckResult,
   KernelReplayResult,
   LeanMachineResult,
   ReferenceComparisonResult,
@@ -9,6 +10,7 @@ import type {
   TheoremInspection,
 } from '../types.js';
 import { runLakeComparator, runLeanChecker } from './comparator.js';
+import { runSecondChecker } from './second-checker.js';
 import { CouldNotCheckError } from '../errors.js';
 import { isSandboxDisabled, runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import {
@@ -841,8 +843,21 @@ async function checkLeanProof(
 
     if (passedMachineChecks && referenceError) throw referenceError;
     // Without the replay, a declaration could have skipped the kernel. Never a pass.
-    const incomplete =
-      passedMachineChecks && !kernelReplay.ran ? kernelReplay.output : undefined;
+    let incomplete = passedMachineChecks && !kernelReplay.ran ? kernelReplay.output : undefined;
+
+    // 8. A second opinion from a checker that is not Lean's own
+    let secondCheck: SecondCheckResult | undefined;
+    if (passedMachineChecks && !incomplete && mainTheorem) {
+      options.onProgress?.('lean-second-check', 'Checking the theorem again with nanoda, which shares no code with Lean...');
+      secondCheck = await runSecondChecker(project, mainTheorem, proofDir ? [proofDir] : []);
+      if (secondCheck.ran && !secondCheck.accepted) {
+        incomplete =
+          "Lean's own kernel accepted the proof, but the second checker (nanoda) did not. One of the two is wrong, so a person has to look at this proof.";
+      } else if (secondCheck.failed === 'stopped' || (secondCheck.failed && staticFlags.some((f) => f.kind === 'runs_code'))) {
+        // A proof could do this on purpose, so that only Lean's own kernel looks at it
+        incomplete = `Lean's own kernel accepted the proof, but the second checker (nanoda) could not check it: ${secondCheck.output}`;
+      }
+    }
 
     if (!passedMachineChecks && packages.rejected.length > 0) {
       machineVerdictReason = `${machineVerdictReason ?? 'Machine checks failed.'} These packages were not trusted as library code, so their contents were checked like the proof's own files: ${packages.rejected.join('; ')}.`;
@@ -856,6 +871,7 @@ async function checkLeanProof(
       allTheorems: inspection.theorems,
       staticFlags,
       kernelReplay,
+      secondCheck,
       referenceComparison,
       passedMachineChecks: passedMachineChecks && !incomplete,
       incomplete,

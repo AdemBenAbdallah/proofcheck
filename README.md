@@ -128,14 +128,14 @@ In a script, read the verdict from `--json`: the command also ends with exit cod
 - it builds the proof with Lean, inside a sandbox (building a Lean file runs the code in it, see below)
 - it scans every file, imported ones included, for cheats (`sorry`, extra axioms, `native_decide`, trusted-code tricks, redefined words, notation tricks)
 - it lists the axioms the theorem uses (only the 3 standard ones are allowed)
-- it re-checks the result with Lean's independent checker
+- it checks the compiled proof again with Lean's kernel, and then a third time with [nanoda](https://github.com/ammkrn/nanoda_lib), a checker that shares no code with Lean. nanoda comes with Lean 4.36 and newer. With an older version, the answer says under "Not checked" that this check didn't run.
 - it uses **its own copy of Mathlib** and the other official packages (from the `leanprover` and `leanprover-community` GitHub organisations), never the one in the project. Only commits of their main branch or releases count. Anything else, like a project's own folder called `Mathlib`, is part of the proof: every definition in it is shown to the judges.
 
 Then it checks that the theorem says what you claimed. An AI translates the theorem back into plain English **without seeing your claim**, and two separate AI judges compare that with your sentence. If they disagree, the answer is NEEDS EXPERT.
 
 **Written proofs.** The reviewers get the text that a reader sees: no comments, and the files that a LaTeX document includes. The proof is split into numbered steps. Two AI reviewers try to break each step, cited theorems are checked, and small cases are tested by running Python. A written proof never gets VERIFIED.
 
-**When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, the answer is at most NEEDS EXPERT, whatever the AI judges say.
+**When in doubt, it says no.** An AI can stop a proof from being VERIFIED, but it can never overrule a failed computer check. And if the theorem uses a definition the proof wrote itself under a standard math name (like `Prime` or `Even`), or its own version of `<`, `≤`, `+` and the like, or one that Lean doesn't normally use for those numbers, the answer is at most NEEDS EXPERT, whatever the AI judges say.
 
 **The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. Of your files it sees only the proof's own folder (and, in a git repository, a neighbouring folder that its lakefile names). A project is compiled from its source, in a copy that proofcheck makes: compiled files that came with it are never used, and nothing is written in the project itself.
 
@@ -154,7 +154,7 @@ Without bubblewrap (macOS, Windows), proofcheck refuses to build a proof unless 
 - **Matching your sentence is AI opinion.** Lean proves the proof is valid, but whether the theorem matches your English sentence is judged by AI. Use `--ref` with an official statement if you need certainty.
 - **Written proofs are never proven correct.** "No gap found" means "we tried and couldn't break it".
 - **Citation checks rely on the AI's knowledge.** They catch made-up famous theorems, not every obscure paper.
-- **It trusts Lean itself**, like every Lean tool does, and the ready-made files of the official packages, which it downloads from Mathlib's own cache.
+- **It trusts Lean itself** to turn your file into the right theorem, and the ready-made files of the official packages, which it downloads from Mathlib's own cache.
 - **The sandbox is Linux only** for now.
 
 **Privacy:** your proof only goes to your own AI CLI. proofcheck has no telemetry and no server. The one exception is when you give it a web link as the proof: then it downloads that page.
