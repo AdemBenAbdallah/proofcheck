@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   ALLOWED_AXIOMS,
@@ -11,7 +12,7 @@ import { CouldNotCheckError } from '../errors.js';
 import { runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import { INSPECTOR_PROGRAM } from './inspector-program.js';
 import { findDeclarationLine } from './scanner.js';
-import { getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
+import { detectToolchain, getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
 import { readManifest } from './packages.js';
 
 export interface KernelInspectionOutput {
@@ -81,6 +82,40 @@ export function leanPathFor(project: LeanProject, extraModuleDirs: string[] = []
 }
 
 /**
+ * The inspector program, compiled once per Lean version: that takes longer than most checks.
+ * No proof can get at the folder, because the sandbox hides it from every build.
+ */
+async function compiledInspector(projectDir: string, leanPath: string): Promise<string> {
+  const { leanVersion, toolchainBin } = detectToolchain(projectDir);
+  const key = crypto.createHash('sha256').update(JSON.stringify([INSPECTOR_PROGRAM, leanVersion, toolchainBin])).digest('hex').slice(0, 20);
+  const parent = path.join(os.homedir(), '.cache', 'proofcheck', 'inspector');
+  const dir = path.join(parent, key);
+  if (fs.existsSync(path.join(dir, 'ProofcheckInspector.olean'))) return dir;
+  fs.mkdirSync(parent, { recursive: true });
+  const made = fs.mkdtempSync(path.join(parent, '.new-'));
+  try {
+    fs.writeFileSync(path.join(made, 'ProofcheckInspector.lean'), INSPECTOR_PROGRAM);
+    fs.writeFileSync(path.join(made, 'Run.lean'), 'import ProofcheckInspector\n');
+    const res = await runUntrusted(leanPath, ['-o', 'ProofcheckInspector.olean', 'ProofcheckInspector.lean'], {
+      cwd: made,
+      env: { ...getLeanEnv(), ...toolchainEnvFor(projectDir), LEAN_PATH: undefined },
+      timeoutMs: 600_000,
+      writable: [made],
+    });
+    if (res.code !== 0) throw new Error(`Lean inspector failed (exit ${res.code}):\n${[res.stdout, res.stderr].join('\n').slice(0, 2000)}`);
+    try {
+      fs.renameSync(made, dir);
+    } catch (err) {
+      // Another check was faster
+      if (!fs.existsSync(path.join(dir, 'ProofcheckInspector.olean'))) throw err;
+    }
+    return dir;
+  } finally {
+    fs.rmSync(made, { recursive: true, force: true });
+  }
+}
+
+/**
  * Run the safe inspector program (see inspector-program.ts). The proof's code is
  * never executed: modules are read with `importModules (loadExts := false)`.
  */
@@ -91,21 +126,20 @@ async function runInspectorProgram(
 ): Promise<{ json: unknown; combined: string }> {
   const leanPath = whichBinary('lean');
   if (!leanPath) throw new Error('Lean binary not found on PATH');
+  const program = await compiledInspector(project.dir, leanPath);
   const jobDir = fs.mkdtempSync(path.join(getSafeTmpDir(), 'inspect-'));
   const nonce = crypto.randomBytes(12).toString('hex');
   try {
-    const programFile = path.join(jobDir, 'ProofcheckInspector.lean');
     const jobFile = path.join(jobDir, 'job.json');
-    fs.writeFileSync(programFile, INSPECTOR_PROGRAM, 'utf8');
     fs.writeFileSync(jobFile, JSON.stringify({ ...job, searchPath: moduleDirsFor(project, extraModuleDirs) }), 'utf8');
     const res = await runUntrusted(
       leanPath,
-      ['--run', programFile, nonce, jobFile],
+      ['--run', path.join(program, 'Run.lean'), nonce, jobFile],
       {
         cwd: jobDir,
-        env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: undefined },
+        env: { ...getLeanEnv(), ...toolchainEnvFor(project.dir), LEAN_PATH: program },
         timeoutMs: 600_000,
-        readable: [project.dir, ...project.official.values(), ...extraModuleDirs],
+        readable: [program, project.dir, ...project.official.values(), ...extraModuleDirs],
         writable: [jobDir],
       },
     );
@@ -145,6 +179,7 @@ export async function inspectLeanModules(options: {
       module: string;
       index: number;
       oddNames: boolean;
+      oddText: boolean;
       inlineInstance: boolean;
       unusualInstances: string[];
       kernelName: string;
@@ -204,6 +239,7 @@ export async function inspectLeanModules(options: {
       name: t.name,
       index: t.index,
       oddNames: Boolean(t.oddNames),
+      oddText: Boolean(t.oddText),
       inlineInstance: Boolean(t.inlineInstance),
       unusualInstances: Array.from(new Set(t.unusualInstances)),
       kernelName: t.kernelName,

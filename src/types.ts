@@ -80,6 +80,8 @@ export interface TheoremInspection {
   index?: number;
   /** A name in the statement holds a line break, a quote mark or a whole sentence */
   oddNames?: boolean;
+  /** The statement or a definition behind it holds a text with unusual or invisible characters, or a long one */
+  oddText?: boolean;
   /** The statement or a definition behind it holds a home-made instance of a standard class */
   inlineInstance?: boolean;
   /** Instances in the statement that Lean would not have chosen for that type */
