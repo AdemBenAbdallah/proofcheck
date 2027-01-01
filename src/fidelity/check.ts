@@ -112,9 +112,11 @@ export function statementTaint(thm: TheoremInspection): string[] {
     reasons.push('a name in the statement holds a line break or a whole sentence, which can be aimed at the AI judges');
   }
   if (thm.oddText) {
-    reasons.push('a text in the statement is long, or holds characters that cannot be seen or that look like others');
+    reasons.push('the texts in the statement are long, or hold characters that cannot be seen or that look like others');
   }
-  const twins = lookalikeNames(thm.explicitType);
+  const twins = lookalikeNames(
+    [thm.explicitType, ...thm.localDefinitions.flatMap((d) => [d.name, d.explicitType ?? d.type, d.explicitValue ?? d.value ?? ''])].join('\n'),
+  );
   if (twins) {
     reasons.push(`the statement uses two different names that look the same (\`${twins[0]}\` and \`${twins[1]}\`)`);
   }

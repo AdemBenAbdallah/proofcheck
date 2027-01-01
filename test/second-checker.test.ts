@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { runSecondChecker } from '../src/lean/second-checker.js';
+import { gaveUpOnPower, runSecondChecker } from '../src/lean/second-checker.js';
 import { getLeanEnv, whichBinary } from '../src/lean/toolchain.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 import { LYING_TERM } from './lying-term.js';
@@ -115,5 +115,44 @@ private theorem hidden : 2 = 2 := rfl
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('makes its own program again when the saved one is damaged', () => {
+    const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+    const home = fs.mkdtempSync(path.join(base, 'home-'));
+    try {
+      const proof = path.join(home, 'p.lean');
+      fs.writeFileSync(proof, 'theorem main : 1 + 1 = 2 := rfl\n');
+      const saved = path.join(home, '.cache', 'proofcheck', 'inspector');
+      const check = () => {
+        const env = { ...process.env, HOME: home, ELAN_HOME: process.env.ELAN_HOME ?? path.join(os.homedir(), '.elan') };
+        const res = spawnSync(process.execPath, [path.resolve('dist/src/cli.js'), proof, '--claim', '1 + 1 = 2', '--agent', 'mock', '--no-write'], { env, encoding: 'utf8' });
+        assert.match(res.stdout, /1 \+ 1 = 2/, res.stderr);
+        assert.doesNotMatch(res.stdout + res.stderr, /inspector failed|rror:/);
+        assert.equal(fs.readdirSync(saved).length, 1);
+        return path.join(saved, fs.readdirSync(saved)[0]);
+      };
+      const dir = check();
+      fs.truncateSync(path.join(dir, 'ProofcheckInspector.olean'), 1000);
+      const stopped = path.join(saved, '.new-stopped');
+      fs.mkdirSync(stopped);
+      fs.utimesSync(stopped, 0, 0);
+      assert.equal(check(), dir);
+      fs.rmSync(path.join(dir, 'Run.lean'));
+      assert.equal(check(), dir);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('knows a number that is too large for nanoda from a mistake in the proof', () => {
+    const tooLarge = "thread 'thread_0' (3) panicked at /home/x/index.crates.io-1949cf8c/num-bigint-0.4.4/src/biguint/power.rs:25:13:\nmemory overflow\n";
+    const joined = "thread 'main' (2) panicked at src/tc.rs:173:26:\nA thread in `check_all_declars` panicked while being joined: Any { .. }\n";
+    const mistake = "thread 'thread_1' (4) panicked at src/tc.rs:410:9:\nassertion failed\n";
+    assert.equal(gaveUpOnPower(`${tooLarge}\n${joined}`), true);
+    assert.equal(gaveUpOnPower(`${tooLarge}\n${mistake}\n${joined}`), false);
+    assert.equal(gaveUpOnPower(`${mistake}\n${joined}`), false);
+    assert.equal(gaveUpOnPower(joined), false);
+    assert.equal(gaveUpOnPower(''), false);
   });
 });

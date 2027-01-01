@@ -8,6 +8,8 @@ on:
       - 'bench/**.lean'
       - 'bench/run-bench.ts'
       - 'bench/mathlib-base/**'
+      - 'src/lean/**'
+      - 'src/fidelity/check.ts'
       - '.github/workflows/lean-benchmark.yml'
 
 permissions:

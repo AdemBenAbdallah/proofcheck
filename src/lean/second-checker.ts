@@ -72,6 +72,7 @@ export async function runSecondChecker(
     if (res.code === 0 && checked) {
       return { ran: true, accepted: true, output: `nanoda accepted the theorem and everything it uses (${checked[1]} declarations).` };
     }
+    if (res.code === 101 && gaveUpOnPower(output)) return notRun('a power in the proof is too large for it to compute.', 'limit');
     // 101: it found a mistake and gave up. Anything else says nothing about the proof.
     if (res.code === 101 || /unpermitted axiom/.test(output)) {
       return { ran: true, accepted: false, output: output.slice(0, 2000) };
@@ -83,4 +84,15 @@ export async function runSecondChecker(
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * nanoda tries to compute a number like 2010^2010^2010, which Lean leaves alone, and then its
+ * library for large numbers gives up. That says nothing about the proof. Every thread that stopped
+ * has to have stopped there: one that stopped for another reason may have found a mistake.
+ */
+export function gaveUpOnPower(output: string): boolean {
+  const lines = output.split('\n');
+  const stops = lines.filter((l, i) => l.startsWith('thread ') && !lines[i + 1]?.startsWith('A thread in `check_all_declars` panicked while being joined'));
+  return stops.length > 0 && stops.every((l) => /^thread '[^']*' \(\d+\) panicked at \S*\/num-bigint-[\d.]+\/src\/biguint\/power\.rs:[\d:]+$/.test(l));
 }
