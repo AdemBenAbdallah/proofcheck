@@ -42,6 +42,12 @@ jobs:
         env:
           PROOFCHECK_TEST_NETWORK: 1
           PROOFCHECK_TEST_MATHLIB: 1
+      - name: The kernel check also works with an older and a newer Lean
+        run: |
+          for v in v4.28.0 v4.37.1; do
+            elan toolchain install "leanprover/lean4:$v"
+            PROOFCHECK_TEST_LEAN=$v node --test dist/test/kernel-replay.test.js
+          done
       - name: The README's example
         run: |
           npm install -g .

@@ -230,6 +230,23 @@ A fresh attempt to get a false proof accepted, against all of this, found more. 
 60. **The theorem shown in the answer was hard to read:** `Eq (instHAdd.hAdd a b) c`. It is now
     `a + b = c`, with Lean's own symbols only. A notation from the proof is never used. The judges
     still get both exact forms.
+61. **A false lemma could be stored as a part of Lean's quotient types.** leanchecker skips those, so
+    `2 = 200` got VERIFIED, with `--ref` even without asking an AI. leanchecker also reads the
+    compiled files by itself, and a proof can leave files that it reads in another way. Now
+    proofcheck sends every declaration that it reports on to the kernel itself, and compares what
+    the kernel accepted with what it shows. leanchecker still runs after that.
+62. **leanchecker crashes on several files that each import all of Lean.** That was taken for a
+    rejection: an honest project was NOT A PROOF. A crash now says nothing about the proof.
+63. **A file without Lean's own basic library could change what the kernel computes with.** The
+    kernel computes `Nat.gcd 4 6` by that name alone. A file that starts with `prelude` could
+    define `Nat.gcd` in its own way, and `0 = 2` got VERIFIED. Now a proof that does not load all
+    of `Init` gets no pass.
+64. **A term could lie about itself.** Lean stores facts inside every term, such as "no loose
+    variables", and its kernel believes them. Code in a proof could forge them: `5 = 6` got
+    VERIFIED, and leanchecker accepted it too. Now proofcheck works out these facts again for every
+    term of the proof. Lean 4.37 refuses this one by itself.
+65. **A definition could hide behind a name that only the compiler uses.** The proof's own `+` under
+    such a name was taken for library code, so the judges did not see what it does.
 
 After these fixes, all 45 cheats in the seven real Mathlib proofs we could rebuild here were still
 rejected, and all 67 cases of `cases.json` gave the same verdicts as before with the offline
@@ -237,6 +254,10 @@ stand-in for the AI judges. The full benchmark with real AI judges has not been 
 
 ## Still not covered
 
+- **The compiled files of a proof are read as Lean wrote them.** Code in a proof runs while it is
+  compiled, and could write a broken file that attacks the program that reads it. That program
+  runs in the sandbox too, and we know of no such attack. A second checker that reads the proof as
+  text, such as the nanoda that comes with Lean 4.37, would close this.
 - **The limits on memory and disk are checked four times a second,** so a proof can go over them for
   a moment. Outside Linux, memory is not limited.
 - **The red team is not finished.** Two of the automated red-team sessions aimed at the Lean

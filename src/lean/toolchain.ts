@@ -281,11 +281,11 @@ export function runProcess(
       });
     });
 
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       endWatch();
       if (timer) clearTimeout(timer);
       resolve({
-        code: timedOut ? 124 : (code ?? 1),
+        code: timedOut ? 124 : (code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1)),
         stdout,
         stderr: tooMuch ? `${stderr}\nStopped: it printed more than ${MAX_OUTPUT_CHARS / 1024 / 1024} MB.` : stderr,
         timedOut,

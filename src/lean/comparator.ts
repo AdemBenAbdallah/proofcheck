@@ -31,7 +31,7 @@ export async function runLeanChecker(
   const status = detectToolchain(project.dir);
   const checker = whichBinary('leanchecker') ?? status.leancheckerPath;
   if (!status.leancheckerPath || !checker) {
-    return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed.');
+    return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed. Use a newer Lean version for this proof.');
   }
 
   // Call leanchecker directly with our own search path (no `lake env`, which would
@@ -44,8 +44,9 @@ export async function runLeanChecker(
   };
 
   const outputs: string[] = [];
-  for (let i = 0; i < moduleNames.length; i += REPLAY_BATCH) {
-    const batch = moduleNames.slice(i, i + REPLAY_BATCH);
+  const batches: string[][] = [];
+  for (let i = 0; i < moduleNames.length; i += REPLAY_BATCH) batches.push(moduleNames.slice(i, i + REPLAY_BATCH));
+  for (let batch = batches.shift(); batch; batch = batches.shift()) {
     const res = await runUntrusted(checker, batch.map(leanModuleName), {
       cwd: project.dir,
       env,
@@ -57,7 +58,14 @@ export async function runLeanChecker(
     if (res.code === 0) continue;
     if (res.timedOut) return notRun(`leanchecker did not finish in 30 minutes (${batch.length} modules).`);
     if (/does not have the binary/.test(combined)) {
-      return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed.');
+      return notRun('This Lean version has no leanchecker, so the compiled proof was not replayed. Use a newer Lean version for this proof.');
+    }
+    // Ended by a signal: it crashed, which says nothing about the proof. It does that with
+    // several modules that import all of Lean, so try them one by one.
+    if (res.code >= 128) {
+      if (batch.length === 1) return notRun(`leanchecker crashed on ${batch[0]} (exit ${res.code}).`);
+      batches.unshift(...batch.map((m) => [m]));
+      continue;
     }
     return {
       tool: 'leanchecker',

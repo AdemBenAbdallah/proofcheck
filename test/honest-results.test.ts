@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { withoutAi } from './no-ai.js';
 import { verifyProof } from '../src/index.js';
 
 const CLI = path.resolve('dist/src/cli.js');
@@ -14,19 +15,7 @@ const CLAIM = 'Addition of natural numbers is commutative.';
 const cli = (...args: string[]) =>
   spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 
-/** Runs fn with a PATH whose `claude` is the given shell script (or with no AI CLI at all). */
-async function withClaude<T>(script: string | null, fn: () => Promise<T>): Promise<T> {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-'));
-  const old = process.env.PATH;
-  if (script !== null) fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\ncat > /dev/null\n${script}\n`, { mode: 0o755 });
-  process.env.PATH = `${bin}:/usr/bin:/bin`;
-  try {
-    return await fn();
-  } finally {
-    process.env.PATH = old;
-    fs.rmSync(bin, { recursive: true, force: true });
-  }
-}
+const withClaude = <T>(script: string | null, fn: () => Promise<T>): Promise<T> => withoutAi(fn, script ?? undefined);
 
 describe('A pass always means that something checked the claim', () => {
   it('never lets the mock agent give a passing verdict', async () => {

@@ -351,15 +351,186 @@ where
     | some info => info.type.getForallBody == .sort .zero
     | none => false
 
+/-- "fun k c => { k with constants := c }". The constructor of a kernel environment is private. -/
+elab "withConstants%" : term => do
+  let env ← getEnv
+  let S := strToName "Lean.Kernel.Environment"
+  withLocalDeclD (Name.mkSimple "k") (mkConst S) fun k =>
+  withLocalDeclD (Name.mkSimple "c") (mkConst (strToName "Lean.ConstMap")) fun c => do
+    let fields ← (getStructureFields env S).mapM fun f => do
+      if f == Name.mkSimple "constants" then return c
+      let some info := getFieldInfo? env S f | throwError "no field {f}"
+      return mkApp (mkConst info.projFn) k
+    mkLambdaFVars #[k, c] (mkAppN (mkConst (getStructureCtor env S).name) fields)
+
+/-- Every Name, Level and Expr carries cached facts about itself ("no loose variables", its hash)
+    that the kernel believes. Code in the proof can forge them, and compiled files keep them.
+    Compute each one again. By address: a forged term is equal to the honest one. -/
+unsafe def honestTerms (ci : ConstantInfo) (seen : Std.HashSet USize) : Bool × Std.HashSet USize := Id.run do
+  let mut seen := seen
+  let mut names : Array Name := #[ci.name] ++ ci.levelParams ++ ci.all
+  let mut levels : Array Level := #[]
+  let mut terms : Array Expr := #[ci.type]
+  if let some v := ci.value? (allowOpaque := true) then terms := terms.push v
+  match ci with
+  | .inductInfo v => names := names ++ v.ctors
+  | .ctorInfo v => names := names.push v.induct
+  | .recInfo v => for r in v.rules do names := names.push r.ctor; terms := terms.push r.rhs
+  | _ => pure ()
+  while h : terms.size > 0 do
+    let e := terms.back
+    terms := terms.pop
+    if seen.contains (ptrAddrUnsafe e) then continue
+    seen := seen.insert (ptrAddrUnsafe e)
+    let mut fresh := e.data
+    match e with
+    | .bvar i => unless i + 0 == i do return (false, seen)
+                 fresh := (mkBVar i).data
+    | .fvar _ | .mvar _ => return (false, seen)
+    | .sort l => levels := levels.push l; fresh := (mkSort l).data
+    | .const n ls => names := names.push n; levels := levels ++ ls; fresh := (mkConst n ls).data
+    | .app f a => terms := (terms.push f).push a; fresh := (mkApp f a).data
+    | .lam n t b i => terms := (terms.push t).push b; fresh := (mkLambda n i t b).data
+    | .forallE n t b i => terms := (terms.push t).push b; fresh := (mkForall n i t b).data
+    | .letE n t v b nd => terms := ((terms.push t).push v).push b; fresh := (mkLet n t v b nd).data
+    | .lit l => let same := match l with
+                  | .natVal i => i + 0 == i
+                  | .strVal s => honestString s
+                unless same do return (false, seen)
+                fresh := (mkLit l).data
+    | .mdata m b => terms := terms.push b; fresh := (mkMData m b).data
+    | .proj n i b => names := names.push n; terms := terms.push b; fresh := (mkProj n i b).data
+    unless fresh == e.data do return (false, seen)
+  while h : levels.size > 0 do
+    let l := levels.back
+    levels := levels.pop
+    if seen.contains (ptrAddrUnsafe l) then continue
+    seen := seen.insert (ptrAddrUnsafe l)
+    let mut fresh := l.data
+    match l with
+    | .zero => fresh := Level.zero.data
+    | .succ a => levels := levels.push a; fresh := (mkLevelSucc a).data
+    | .max a b => levels := (levels.push a).push b; fresh := (mkLevelMax a b).data
+    | .imax a b => levels := (levels.push a).push b; fresh := (mkLevelIMax a b).data
+    | .param n => names := names.push n; fresh := (mkLevelParam n).data
+    | .mvar _ => return (false, seen)
+    unless fresh == l.data do return (false, seen)
+  while h : names.size > 0 do
+    let n := names.back
+    names := names.pop
+    if seen.contains (ptrAddrUnsafe n) then continue
+    seen := seen.insert (ptrAddrUnsafe n)
+    match n with
+    | .anonymous => pure ()
+    | .str p s => names := names.push p
+                  unless honestString s && (Name.mkStr p s).hash == n.hash do return (false, seen)
+    | .num p i => names := names.push p
+                  unless i + 0 == i && (Name.mkNum p i).hash == n.hash do return (false, seen)
+  return (true, seen)
+where
+  /-- A string also carries its own length. -/
+  honestString (s : String) : Bool :=
+    let again := String.ofList s.toList
+    again == s && again.length == s.length
+
+@[implemented_by honestTerms] opaque isHonest (ci : ConstantInfo) (seen : Std.HashSet USize) : Bool × Std.HashSet USize
+
+structure Sent where
+  env : Kernel.Environment
+  todo : NameSet
+
+/-- Send one declaration to the kernel, after everything that it uses. Our own version of what
+    Lean.Replay does, because that one is not the same in every Lean version. -/
+partial def sendToKernel (proof : Std.HashMap Name ConstantInfo) (name : Name) : StateRefT Sent IO Unit := do
+  unless (← get).todo.contains name do return
+  modify fun s => { s with todo := s.todo.erase name }
+  let some ci := proof[name]? | return
+  -- An inductive type names its constructors, and is sent together with them below
+  unless ci matches .inductInfo _ do for n in ci.getUsedConstantsAsSet do sendToKernel proof n
+  let add (d : Declaration) : StateRefT Sent IO Unit := do
+    match (← get).env.addDecl (maxHeartbeats.set (maxRecDepth.set {} 0) 0) d with -- no limits
+    | .ok env => modify fun s => { s with env := env }
+    | .error e => throw <| .userError s!"{name}: {← (e.toMessageData {}).toString}"
+  match ci with
+  | .defnInfo i => add (.defnDecl i)
+  | .thmInfo i => add (.thmDecl i)
+  | .axiomInfo i => add (.axiomDecl i)
+  | .opaqueInfo i => add (.opaqueDecl i)
+  | .inductInfo i =>
+    for t in i.all do modify fun s => { s with todo := s.todo.erase t }
+    let types ← i.all.mapM fun t => do
+      let some (ConstantInfo.inductInfo v) := proof[t]? | throw <| .userError s!"{t} is not an inductive type"
+      for n in v.type.getUsedConstantsAsSet do sendToKernel proof n
+      let ctors ← v.ctors.mapM fun c => do
+        let some k := proof[c]? | throw <| .userError s!"{t} has no constructor {c}"
+        for n in k.type.getUsedConstantsAsSet do sendToKernel proof n
+        return ({ name := c, type := k.type } : Constructor)
+      return ({ name := t, type := v.type, ctors } : InductiveType)
+    add (.inductDecl i.levelParams i.numParams types false)
+  -- The kernel makes these two itself, from the type. They are compared with its own afterwards.
+  | .ctorInfo i => sendToKernel proof i.induct
+  | .recInfo i => for t in i.all do sendToKernel proof t
+  | .quotInfo _ => throw <| .userError s!"{name} claims to be a part of Lean's quotient types"
+
+/-- Send every declaration of the proof's modules to the kernel again, on top of the trusted
+    modules alone. leanchecker does this too, but it reads the files by itself, and the proof
+    can leave files that it reads differently. This checks exactly what we report on.
+    Returns what is wrong, if anything. -/
+def replayProof (env : Environment) (trusted : Std.HashSet Name) : IO (Option String) := do
+  let mut fresh : Std.HashMap Name ConstantInfo := {}
+  let mut seen : Std.HashSet USize := {}
+  for i in [:env.header.moduleNames.size] do
+    let m := env.header.moduleNames[i]!
+    if trusted.contains m then
+      for used in env.header.moduleData[i]!.imports do
+        unless trusted.contains used.module do return some s!"the library module {m} would use {used.module} from the proof"
+      continue
+    for name in env.header.moduleData[i]!.constNames do
+      let some ci := env.find? name | return some s!"{name} is listed but missing"
+      if ci.name != name then return some s!"{name} is stored under another name"
+      if let .quotInfo _ := ci then return some s!"{name} claims to be a part of Lean's quotient types"
+      let (honest, seen') := isHonest ci seen
+      seen := seen'
+      unless honest do return some s!"{name} holds a term with forged internal data"
+      fresh := fresh.insert name ci
+  -- Built with "insert", because how Lean stores the constants is not the same in every version
+  let proof := fresh
+  let library : ConstMap := env.constants.fold (fun m n c => if proof.contains n then m else m.insert n c) {}
+  let todo : NameSet := fresh.fold (fun s n ci => if ci.isUnsafe || ci.isPartial then s else s.insert n) {}
+  let send : StateRefT Sent IO Unit := do for n in todo do sendToKernel proof n
+  let checked ← match (← (send.run { env := withConstants% env.toKernelEnv library, todo }).toBaseIO) with
+    | .ok (_, s) => pure s.env
+    | .error e => return some (toString e)
+  -- What we report on must be there afterwards, and be the same
+  for (name, ci) in fresh.toList do
+    if ci.isUnsafe || ci.isPartial then continue
+    let some c := checked.find? name | return some s!"the kernel never saw {name}"
+    let same := c.type == ci.type && c.levelParams == ci.levelParams && match c, ci with
+      | .thmInfo _, .thmInfo _ | .axiomInfo _, .axiomInfo _ => true
+      | .recInfo a, .recInfo b => a == b
+      | .defnInfo a, .defnInfo b => a.value == b.value
+      | .opaqueInfo a, .opaqueInfo b => a.value == b.value
+      | .inductInfo a, .inductInfo b => a.ctors == b.ctors && a.all == b.all && a.numParams == b.numParams && a.numIndices == b.numIndices
+      | .ctorInfo a, .ctorInfo b => a == b
+      | _, _ => false
+    unless same do return some s!"{name} is not what the kernel checked"
+  return none
+
 def inspect (env : Environment) (job : Job) : IO Json := do
   let (trusted, untrustedMods, externalMods) ← trustedModules env job.trustedRoots
+  -- The kernel computes with Nat.add, Nat.gcd, Quot.lift and others by their names alone. With
+  -- all of Init loaded from Lean itself, no file of the proof can define them in another way.
+  let withoutInit := !trusted.contains (Name.mkSimple "Init")
+  let rejected ← if withoutInit then pure none else replayProof env trusted
   let forPeople ← withNotation env
   let insts := instanceNames env
   let classes := classNames env
-  let isLocal (c : Name) : Bool :=
-    match env.getModuleIdxFor? c with
-    | some idx => !trusted.contains env.header.moduleNames[idx.toNat]!
-    | none => true
+  let mut ofProof : Std.HashSet Name := {}
+  for i in [:env.header.moduleNames.size] do
+    unless trusted.contains env.header.moduleNames[i]! do
+      for n in env.header.moduleData[i]!.constNames do ofProof := ofProof.insert n
+  let proofNames := ofProof
+  let isLocal (c : Name) : Bool := proofNames.contains c || (env.getModuleIdxFor? c).isNone
 
   -- Constants transitively referenced by theorems in target modules
   let mut targetThms : Array Name := #[]
@@ -523,6 +694,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         ("junkValueOperations", toJson junk.toArray)]
   return Json.mkObj [
     ("theorems", Json.arr theorems),
+    ("withoutInit", toJson withoutInit),
+    ("replayError", match rejected with | some e => toJson e | none => Json.null),
     ("violations", Json.arr violations),
     ("untrustedModules", Json.arr untrustedMods)]
 

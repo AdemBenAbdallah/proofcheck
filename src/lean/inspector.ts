@@ -22,6 +22,10 @@ export interface KernelInspectionOutput {
     detail: string;
   }>;
   rawOutput: string;
+  /** Why the kernel did not accept the proof's declarations when they were sent to it again */
+  replayError?: string;
+  /** The proof does not load Lean's own basic library, so it can redefine what the kernel computes with. */
+  withoutInit: boolean;
   /** Modules that are NOT trusted library code (the proof's own files, unverified packages). */
   untrustedModules: string[];
   /** Those of them that belong to a downloaded package, not to the proof's own files */
@@ -166,6 +170,8 @@ export async function inspectLeanModules(options: {
       kind: 'implemented_by' | 'extern' | 'unsafe' | 'axiom' | 'unproved';
       detail: string;
     }>;
+    replayError?: string | null;
+    withoutInit?: boolean;
     untrustedModules?: Array<{ module: string; package: boolean }>;
   };
 
@@ -221,6 +227,8 @@ export async function inspectLeanModules(options: {
     theorems,
     trustedCodeViolations: parsed.violations,
     rawOutput: combined,
+    replayError: parsed.replayError ?? undefined,
+    withoutInit: parsed.withoutInit !== false,
     untrustedModules: untrusted.map((m) => m.name),
     packageModules: untrusted.filter((m) => m.package).map((m) => m.name),
   };

@@ -98,7 +98,7 @@ The agent gets a `check_proof` tool (give it a claim and a proof file or text) a
 | Option | What it does |
 |---|---|
 | `--agent claude` | Choose the AI: `claude`, `codex`, `gemini`, `opencode` (default: whichever is installed) |
-| `--judges claude,codex` | Use two different AIs as judges. Most reliable. |
+| `--judges claude,codex` | Use two different AIs as judges. Most reliable. Always give two: `claude,claude` asks the same one twice. |
 | `--no-sandbox` | Run the proof's code without the sandbox. Only for proofs you trust (see below). |
 | `--ref official.lean` | Compare against an official statement, for example from Mathlib. The match is then checked fully by computer. |
 | `--out myreport` | Name of the report files |
