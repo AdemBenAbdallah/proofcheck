@@ -55,12 +55,28 @@ function letters(s: string): string {
   return s.replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-/** Share of the proof's letters and digits that appear in the steps (0..1). */
+const PIECE = 12;
+
+/** Share of `text` (0..1) that also appears in `other`, compared in short runs of letters. */
+function shareFoundIn(text: string, other: string): number {
+  if (text.length === 0) return 1;
+  if (text.length <= PIECE) return other.includes(text) ? 1 : 0;
+  const pieces = new Set<string>();
+  for (let i = 0; i + PIECE <= other.length; i++) pieces.add(other.slice(i, i + PIECE));
+  let hits = 0;
+  const total = text.length - PIECE + 1;
+  for (let i = 0; i < total; i++) if (pieces.has(text.slice(i, i + PIECE))) hits++;
+  return hits / total;
+}
+
+/** Share of the proof's own words that are in the steps (0..1). Rewritten text does not count. */
 export function stepCoverage(proofText: string, steps: InformalStep[]): number {
-  const total = letters(proofText).length;
-  if (total === 0) return 1;
-  const covered = letters(steps.map((s) => s.text).join('')).length;
-  return Math.min(1, covered / total);
+  return shareFoundIn(letters(proofText), letters(steps.map((s) => s.text).join('')));
+}
+
+/** Share of the steps' words that come from the proof (0..1), so that nothing was added. */
+function stepsFromProof(proofText: string, steps: InformalStep[]): number {
+  return shareFoundIn(letters(steps.map((s) => s.text).join('')), letters(proofText));
 }
 
 export async function splitInformalSteps(
@@ -102,9 +118,11 @@ export async function splitInformalSteps(
         title: String(s.title ?? `Step ${idx + 1}`).trim(),
         text: String(s.text ?? '').trim(),
       }));
-      // The AI splitter must not drop text (a long proof, or a proof that asks it to
-      // skip a part). If it did, use the deterministic splitter, which keeps everything.
-      if (stepCoverage(proofText, split) >= 0.85 || heuristic.length === 0) return split;
+      // The AI splitter must not drop text, and must not repair or rewrite it either: the
+      // reviewers only see the steps, so they would judge a proof nobody wrote. If it did,
+      // use the deterministic splitter, which keeps every word.
+      if (stepCoverage(proofText, split) >= 0.85 && stepsFromProof(proofText, split) >= 0.85) return split;
+      if (heuristic.length === 0) return split;
       return heuristic;
     }
   } catch {

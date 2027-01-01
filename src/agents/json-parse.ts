@@ -1,77 +1,58 @@
+/** The end of the JSON value that starts at `start`, or -1 if it never closes. */
+function balancedEnd(text: string, start: number): number {
+  let depth = 0;
+  let inStr = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') inStr = true;
+    else if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
 /**
- * Robustly extracts a JSON object or array from an LLM response that may
- * include Markdown code fences or leading/trailing prose.
+ * The one JSON object in an AI answer, which may sit in a code fence or between prose.
+ *
+ * If the answer holds several different objects we refuse to guess. A reviewer that
+ * quotes the proof can quote a fake answer planted in it ("gap_found": false), and
+ * taking the first object would read the planted one as the review.
  */
 export function extractJson<T = unknown>(raw: string): T {
-  const trimmed = raw.trim();
-
-  // 1. Direct parse
+  const text = raw.trim();
   try {
-    return JSON.parse(trimmed) as T;
+    return JSON.parse(text) as T;
   } catch {
-    // continue
+    // not plain JSON: look inside
   }
 
-  // 2. Markdown ```json ... ``` or ``` ... ``` block
-  const fenceMatches = Array.from(
-    trimmed.matchAll(/```(?:json)?\s*\n?([\s\S]*?)```/gi),
-  );
-  for (const m of fenceMatches) {
-    try {
-      return JSON.parse(m[1].trim()) as T;
-    } catch {
-      // try next fence
-    }
-  }
-
-  // 3. Balanced brace/bracket extraction
-  const firstObj = trimmed.indexOf('{');
-  const firstArr = trimmed.indexOf('[');
-  let start = -1;
-  let openChar = '{';
-  let closeChar = '}';
-
-  if (firstObj !== -1 && (firstArr === -1 || firstObj < firstArr)) {
-    start = firstObj;
-    openChar = '{';
-    closeChar = '}';
-  } else if (firstArr !== -1) {
-    start = firstArr;
-    openChar = '[';
-    closeChar = ']';
-  }
-
-  if (start !== -1) {
-    let depth = 0;
-    let inStr = false;
-    let escape = false;
-    for (let i = start; i < trimmed.length; i++) {
-      const ch = trimmed[i];
-      if (inStr) {
-        if (escape) {
-          escape = false;
-        } else if (ch === '\\') {
-          escape = true;
-        } else if (ch === '"') {
-          inStr = false;
-        }
+  const found = new Map<string, unknown>();
+  for (let i = text.indexOf('{'); i !== -1; i = text.indexOf('{', i)) {
+    const end = balancedEnd(text, i);
+    if (end !== -1) {
+      try {
+        const value: unknown = JSON.parse(text.slice(i, end));
+        found.set(JSON.stringify(value), value);
+        i = end;
         continue;
-      }
-      if (ch === '"') {
-        inStr = true;
-      } else if (ch === openChar) {
-        depth++;
-      } else if (ch === closeChar) {
-        depth--;
-        if (depth === 0) {
-          const candidate = trimmed.slice(start, i + 1);
-          return JSON.parse(candidate) as T;
-        }
+      } catch {
+        // a brace in prose or LaTeX; go on with the next one
       }
     }
+    i++;
   }
+  // `{}` in prose is not an answer
+  found.delete('{}');
 
-  throw new Error(
-    `Could not parse JSON from agent response:\n${trimmed.slice(0, 600)}`,
-  );
+  if (found.size === 1) return found.values().next().value as T;
+  if (found.size > 1) {
+    throw new Error(`The answer holds ${found.size} different JSON objects, so it is unclear which one is meant.`);
+  }
+  throw new Error(`Could not parse JSON from agent response:\n${text.slice(0, 600)}`);
 }

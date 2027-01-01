@@ -55,6 +55,7 @@ function buildAdversarialReviewPrompt(
     'CRITICAL GUIDELINES:',
     '- Be rigorous and skeptical, NOT nitpicky about harmless standard omissions in textbook-level proofs (e.g., standard algebra like expanding (a+b)^2 or basic parity arithmetic in an honest proof is fine).',
     '- DO flag real mathematical errors: false claims, broken logic, hidden division by zero, sign/inequality reversals, induction failures (like n=1→2), confusing converse/implication, illegal domain operations (e.g. √(-1)·√(-1) = √((-1)(-1))), generalizing from small cases without proof, missing essential cases where the argument actually breaks, circular reasoning, or fabricated/misquoted theorem citations.',
+    '- step_reviews must hold one entry for EVERY step, in order, also when its status is "ok".',
     '- NEVER say a proof is "formally verified" or "100% correct". Only report whether you found a genuine mathematical gap or not.',
     '',
     'Return ONLY a single valid JSON object with this exact schema:',
@@ -90,23 +91,54 @@ function buildAdversarialReviewPrompt(
   ].join('\n');
 }
 
-function normalizeReview(raw: string, agent: AgentId): SingleReviewerResult {
+/** "no", "No (it does not exist)" -> no; "not sure" -> uncertain */
+function yesNo(s: string): 'yes' | 'no' | 'uncertain' {
+  const word = s.trim().match(/^(yes|no)\b/)?.[1];
+  return word === 'yes' || word === 'no' ? word : 'uncertain';
+}
+
+/** Why a review without a reported gap is still not a clean pass, if there is a reason. */
+function whyIncomplete(
+  agent: AgentId,
+  steps: InformalStep[],
+  attacks: StepAttack[],
+  gapStep: number | null | undefined,
+): string | undefined {
+  // A gap the reviewer rated "minor" is still a gap: it may not turn into a clean pass.
+  const gap = attacks.find((a) => a.status === 'gap');
+  if (gap) return `${agent} flagged a gap at step ${gap.stepNumber} but rated it minor`;
+  if (typeof gapStep === 'number' && gapStep >= 1) {
+    return `${agent} named step ${gapStep} as the gap but also answered that there is none`;
+  }
+  if (attacks.length === 0) return `${agent} did not review any step`;
+  const unsure = attacks.find((a) => a.status === 'uncertain' && a.severity !== 'minor');
+  if (unsure) return `${agent} was not sure about step ${unsure.stepNumber} (${unsure.severity})`;
+  const reviewed = new Set(attacks.map((a) => a.stepNumber));
+  // Step 0 is the title and claim before "Step 1"
+  const missed = steps.filter((s) => s.number > 0 && !reviewed.has(s.number)).map((s) => s.number);
+  if (missed.length > 0) return `${agent} did not review step(s) ${Array.from(new Set(missed)).join(', ')}`;
+  return undefined;
+}
+
+function normalizeReview(raw: string, agent: AgentId, steps: InformalStep[]): SingleReviewerResult {
   try {
     const parsed = extractJson<RawReviewJson>(raw);
     const attacks: StepAttack[] = Array.isArray(parsed.step_reviews)
       ? parsed.step_reviews.map((r) => {
-          const st = String(r.status ?? 'ok').toLowerCase();
-          const status: StepAttack['status'] =
-            st === 'gap' ? 'gap' : st === 'uncertain' ? 'uncertain' : 'ok';
+          const st = String(r.status ?? '').trim().toLowerCase();
+          // Only a plain "ok" is ok. A word outside the schema ("invalid", "flawed") or a
+          // missing status is never read as approval.
+          const status: StepAttack['status'] = st === 'gap' ? 'gap' : st === 'ok' ? 'ok' : 'uncertain';
           const sev = String(r.severity ?? 'minor').toLowerCase();
+          const offSchema = !['ok', 'gap', 'uncertain'].includes(st);
           const severity: StepAttack['severity'] =
-            sev === 'critical' ? 'critical' : sev === 'major' ? 'major' : 'minor';
+            sev === 'critical' ? 'critical' : sev === 'major' || offSchema ? 'major' : 'minor';
           return {
-            stepNumber: Number(r.stepNumber ?? 1),
+            stepNumber: Number(r.stepNumber ?? NaN),
             agent,
             status,
             severity,
-            issue: String(r.issue ?? '').trim() || undefined,
+            issue: String(r.issue ?? '').trim() || (offSchema ? `Unexpected answer "${st || 'none'}" for this step.` : undefined),
             quote: String(r.quote ?? '').trim() || undefined,
           };
         })
@@ -118,8 +150,8 @@ function normalizeReview(raw: string, agent: AgentId): SingleReviewerResult {
           const mc = String(c.matchesClaim ?? 'uncertain').toLowerCase();
           return {
             citation: String(c.citation ?? ''),
-            exists: ex === 'yes' ? 'yes' : ex === 'no' ? 'no' : 'uncertain',
-            matchesClaim: mc === 'yes' ? 'yes' : mc === 'no' ? 'no' : 'uncertain',
+            exists: yesNo(ex),
+            matchesClaim: yesNo(mc),
             notes: String(c.notes ?? ''),
           };
         })
@@ -133,9 +165,6 @@ function normalizeReview(raw: string, agent: AgentId): SingleReviewerResult {
     );
     const gapFound =
       Boolean(parsed.gap_found) || Boolean(seriousAttack) || Boolean(badCitation);
-    // A gap the reviewer rated "minor" is still a gap: it may not turn into a clean pass.
-    const minorGap = attacks.find((a) => a.status === 'gap');
-    const reviewedSteps = attacks.length;
     const gapStep = gapFound
       ? (typeof parsed.gap_step === 'number' && parsed.gap_step >= 1
           ? parsed.gap_step
@@ -149,12 +178,7 @@ function normalizeReview(raw: string, agent: AgentId): SingleReviewerResult {
       attacks,
       citations,
       summary: String(parsed.summary ?? '').trim() || 'Review completed.',
-      incomplete:
-        !gapFound && minorGap
-          ? `${agent} flagged a gap at step ${minorGap.stepNumber} but rated it minor`
-          : !gapFound && reviewedSteps === 0
-            ? `${agent} did not review any step`
-            : undefined,
+      incomplete: gapFound ? undefined : whyIncomplete(agent, steps, attacks, parsed.gap_step),
     };
   } catch (err) {
     return {
@@ -190,9 +214,9 @@ export async function runAdversarialReviewers(options: {
   const p1 = buildAdversarialReviewPrompt(options.claim, options.steps, 1);
   const p2 = buildAdversarialReviewPrompt(options.claim, options.steps, 2);
 
-  // One retry when an answer cannot be read (empty output, prose, a CLI hiccup).
-  // If it still cannot be read, normalizeReview marks the review incomplete, which
-  // can never become a clean pass.
+  // One retry when an answer cannot be read (empty output, prose, a CLI hiccup) or skips
+  // steps. If that does not help, the review stays incomplete, which can never become a
+  // clean pass.
   const reviewOnce = async (
     backend: ReturnType<typeof createAgentBackend>,
     agent: AgentId,
@@ -206,14 +230,18 @@ export async function runAdversarialReviewers(options: {
     } catch (err) {
       raw = `CLI error: ${err instanceof Error ? err.message : String(err)}`;
     }
-    let review = normalizeReview(raw, agent);
-    if (review.incomplete?.includes('could not be read')) {
+    let review = normalizeReview(raw, agent, options.steps);
+    const problem = review.incomplete?.includes('could not be read')
+      ? 'Your previous answer was not one valid JSON object. Answer again with ONLY the JSON object.'
+      : review.incomplete?.includes('did not review')
+        ? 'Your previous answer left out some steps. Answer again with one step_reviews entry for EVERY step.'
+        : undefined;
+    if (problem) {
       try {
-        raw = await backend.invoke(
-          `${prompt}\n\nYour previous answer was not valid JSON. Answer again with ONLY the JSON object.`,
-          { roleTag: `${roleTag}-retry`, systemPrompt },
-        );
-        review = normalizeReview(raw, agent);
+        raw = await backend.invoke(`${prompt}\n\n${problem}`, { roleTag: `${roleTag}-retry`, systemPrompt });
+        const second = normalizeReview(raw, agent, options.steps);
+        // A second answer that cannot be read does not replace a readable one
+        if (!second.incomplete?.includes('could not be read')) review = second;
       } catch {
         // keep the incomplete review
       }
