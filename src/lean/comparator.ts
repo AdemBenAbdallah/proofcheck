@@ -10,9 +10,11 @@ import {
   getLeanEnv,
   getSafeTmpDir,
   leanModuleName,
+  mustNotBeKilled,
   whichBinary,
 } from './toolchain.js';
 import type { LeanProject } from './inspector.js';
+import { CouldNotCheckError } from '../errors.js';
 import { runUntrusted } from '../sandbox.js';
 
 const REPLAY_BATCH = 40;
@@ -166,6 +168,8 @@ export async function runLakeComparator(options: {
       ['build', 'Challenge', 'Solution'],
       { cwd: workDir, env, timeoutMs: 120_000, writable: [workDir] },
     );
+    mustNotBeKilled(preBuild);
+    if (preBuild.timedOut) throw new CouldNotCheckError('Building the reference for `lake comparator` took more than 2 minutes, so the proof was not compared with it.');
     if (preBuild.code !== 0) {
       return {
         available: true,
@@ -185,6 +189,8 @@ export async function runLakeComparator(options: {
       ['comparator', '--inadvisably-no-sandbox'],
       { cwd: workDir, env, timeoutMs: 120_000, writable: [workDir] },
     );
+    mustNotBeKilled(cmpRes);
+    if (cmpRes.timedOut) throw new CouldNotCheckError('`lake comparator` did not finish in 2 minutes, so the proof was not compared with the reference.');
     const combined = [cmpRes.stdout, cmpRes.stderr]
       .filter(Boolean)
       .join('\n')

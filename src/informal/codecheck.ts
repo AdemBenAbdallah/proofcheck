@@ -129,6 +129,9 @@ export async function runSmallCaseCodeCheck(options: {
   if (res.code === 126 || res.code === 127) {
     return [{ description, code, ran: false, passed: true, counterexampleFound: false, stdout: '', stderr: 'Skipped: Python did not start inside the sandbox.' }];
   }
+  if (res.killed) {
+    return [{ description, code, ran: false, passed: true, counterexampleFound: false, stdout: '', stderr: 'Skipped: Python was killed before it was done. Mostly this means that the computer ran out of memory.' }];
+  }
   // A script can print one and still end without an error
   const counterexampleFound =
     (res.code !== 0 && /COUNTEREXAMPLE/i.test(stdout + '\n' + stderr)) ||

@@ -12,7 +12,7 @@ import { CouldNotCheckError } from '../errors.js';
 import { isSandboxDisabled, runUntrusted, UnsafeProjectError } from '../sandbox.js';
 import { INSPECTOR_PROGRAM } from './inspector-program.js';
 import { findDeclarationLine } from './scanner.js';
-import { detectToolchain, getLeanEnv, getSafeTmpDir, readPinnedToolchain, whichBinary } from './toolchain.js';
+import { detectToolchain, getLeanEnv, getSafeTmpDir, mustNotBeKilled, readPinnedToolchain, whichBinary } from './toolchain.js';
 import { readManifest } from './packages.js';
 
 export interface KernelInspectionOutput {
@@ -111,6 +111,7 @@ async function compiledInspector(projectDir: string, leanPath: string): Promise<
       timeoutMs: 600_000,
       writable: [made],
     });
+    mustNotBeKilled(res);
     if (res.code !== 0) throw new Error(`Lean inspector failed (exit ${res.code}):\n${[res.stdout, res.stderr].join('\n').slice(0, 2000)}`);
     fs.writeFileSync(path.join(made, 'sha256'), sumOf(made));
   } catch (err) {
@@ -171,6 +172,7 @@ async function runInspectorProgram(
         writable: [jobDir],
       },
     );
+    mustNotBeKilled(res);
     const combined = [res.stdout, res.stderr].filter(Boolean).join('\n');
     const marker = `PROOFCHECK_${nonce}:`;
     const line = res.stdout.split(/\r?\n/).find((l) => l.startsWith(marker));
@@ -333,6 +335,12 @@ export async function compileAlone(
       writable: [dir],
     },
   );
+  try {
+    mustNotBeKilled(res);
+  } catch (err) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
   const output = [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
   // The code in the file could write in this folder too. Keep only what Lean made.
   const kept = fs.mkdtempSync(path.join(getSafeTmpDir(), 'alone-'));

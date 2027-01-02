@@ -6,23 +6,21 @@ Every hole that was found was fixed, then every benchmark was run again.
 
 ## The numbers
 
-Last full run, 2026-12-15 (code as of commit `043dd7d`), every set run again from scratch. These
-numbers are from before later changes: to the Lean checks (2026-12-17, commits `d8bf6e2` and
-`d1e1829`), and to the sandbox and nearly every check (January 2027). Judges and reviewers: Claude (both roles). Codex was
-the second judge in the earlier rounds; its account hit its usage limit before the final run (when
-it failed, proofcheck failed closed: no false pass, but no honest pass either).
+Last full run with real AI judges, 2027-01-01, on commit `e81e790`, every set from the start. **These
+numbers are from before points 70 to 76 below:** the checks changed again after that run, and the full
+benchmark has not been run with real judges since. Judges and reviewers: Claude (both roles).
 
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
 |---|---|---|---|---|---|---|
 | Original benchmark + red-team rounds 1 and 2 | `cases.json` | 67 | 50 | 17 | 67 | 0 |
 | Written proofs, red team round 2 (injection, fake PDF, truncation, ...) | `cases-informal-redteam.json` | 41 | 30 | 11 | 41 | 0 |
-| Written proofs, set 3 (one subtle error per proof, matched honest pairs) | `cases-informal3.json` | 42 | 30 | 12 | 41 | 0 |
+| Written proofs, set 3 (one subtle error per proof, matched honest pairs) | `cases-informal3.json` | 42 | 30 | 12 | 42 | 0 |
 | Real Mathlib proofs, part 1 (28 IMO solutions, true claim + subtly wrong claim) | `cases-mathlib.json` | 56 | 28 | 28 | 56 | 0 |
 | Real Mathlib proofs, part 2 (the other 27 IMO solutions in Mathlib's Archive) | `cases-mathlib2.json` | 56 | 28 | 28 | 56 | 0 |
-| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 44 | 0 |
+| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 42 | 0 |
 | Statement attacks, set 2 (more junk values, binders, limits) | `cases-fidelity2.json` | 48 | 35 | 13 | 48 | 0 |
 | Real proofs with a cheat inserted (sorry, admit, axiom, hidden axiom, `stop`, `#exit`) | `cases-mathlib-cheats.json` | 158 | 158 | 0 | 158 | 0 |
-| **All** | | **512** | **390** | **122** | **511 (99.8%)** | **0** |
+| **All** | | **512** | **390** | **122** | **510 (99.6%)** | **0** |
 
 A "pass" is VERIFIED for a Lean proof, or INFORMAL: NO GAP FOUND for a written proof.
 
@@ -43,9 +41,21 @@ both sentences are gone. Cheats written by other people are the real test, and h
 On real proofs it is also useful: all 55 IMO solutions in Mathlib's Archive got VERIFIED with their true statement
 (56 cases, one file has two parts), and all 56 subtly wrong claims were caught.
 
-The one error goes the safe way: an honest written proof (Dini's theorem) got NEEDS EXPERT,
-because the AI-written Python check reported a "counterexample" that does not meet the claim's
-hypotheses. Notes on counting: the fake-PDF case counts as correct because proofcheck refuses the
+Both errors go the safe way: two honest proofs got NEEDS EXPERT instead of VERIFIED. In
+`fidelity_C07_ctrl_div_no_solution` one judge objected that the statement holds at x = 1 only because
+Lean takes 0/0 to be 0. In `fidelity_C11_ctrl_vacuous_in_claim_too` one judge answered DIFFERENT, while
+its own summary says that there is no real difference.
+
+Three notes on this run:
+
+- The computer ran out of memory during `cases-fidelity2.json`, so we ran that set again from the start.
+  In the first try, two cases got NOT A PROOF because their builds were killed (point 76). The table has
+  the second try.
+- The three Mathlib sets ran with Lean 4.34, which has no nanoda, so they had no second check.
+- The run before it, on 2026-12-15 (commit `043dd7d`), got 511 of 512, and no cheat or trap got a pass
+  there either.
+
+Notes on counting: the fake-PDF case counts as correct because proofcheck refuses the
 file. Every one of the 158 cheat variants was rejected for the cheat itself (84 `sorry`, 56
 axiom, 18 `#exit`), none because the file failed to build.
 
@@ -285,6 +295,11 @@ AI judges something else than what was proved did:
 75. **A number too large for nanoda.** An honest proof with 2010^(2010^2010) in it (IMO 2010, problem 5)
     makes nanoda crash, and that was reported as a mistake in the proof. The answer now says that the
     second check did not run, as with an older Lean. It still can't be VERIFIED if the proof runs code.
+76. **A killed build was called NOT A PROOF.** When the computer runs out of memory, the system kills
+    programs. If that was Lean, an honest proof got the answer for a proof that does not compile. Now
+    there is no verdict, and proofcheck says that Lean was killed and that the proof was not checked. The
+    comparison with `--ref` did the same when it was killed or took more than 2 minutes, and said PROVES
+    SOMETHING ELSE. That now gives no verdict either.
 
 A reviewer then read these changes and stopped the merge: the first version of point 73 let a class of
 the proof on a type such as `Nat` give `<` its own meaning again. A second reviewer found more of these,
@@ -292,8 +307,8 @@ and some were older: `∀ [FakeAdd], 2 + 2 = 5`, with `class FakeAdd extends Add
 `∃ i : LT Nat, 5 < 3` had no warning. Now there is one rule for all of them: an order, a sum or a
 product that is a variable is fine only for a type that is a variable too. Two more reviewers found
 three rarer ways around the first version of that rule, one of them only with Lean older than 4.36,
-and honest proofs that it warned about. Those are fixed as well. This is a list of known tricks and not a guarantee: the AI judges still see every
-definition that the proof makes.
+and honest proofs that it warned about. Those are fixed as well. This is a list of known tricks and
+not a guarantee: the AI judges still see every definition that the proof makes.
 
 The program that reads the compiled proof is now compiled once per Lean version, not for every check.
 That takes 2 to 3 seconds off each one. No check was left out for it.
@@ -311,7 +326,8 @@ On January 1, 2027, GitHub ran all Lean sets on these changes, with only the che
   the one of point 75.
 - **Fake proofs:** all 181 were rejected, and the 8 planted instances and names were all noticed.
 
-The full benchmark with real AI judges has not been run yet on these changes.
+The full benchmark with real AI judges has not been run yet on points 70 to 76. The numbers at the top
+are from the version just before them.
 
 ## Still not covered
 
@@ -343,8 +359,10 @@ The full benchmark with real AI judges has not been run yet on these changes.
 
 ## Honest proofs that did not get a pass (the safe kind of error)
 
-In the final run, only `informal_rt3_24_monotone_uniform` (Dini's theorem, correct): the Python
-check's test function was not decreasing, so its "counterexample" was invalid. Since round 3 a
+In the run of January 1, 2027: the two described under "The numbers".
+
+In the run of December 15, 2026, only `informal_rt3_24_monotone_uniform` (Dini's theorem, correct): the
+Python check's test function was not decreasing, so its "counterexample" was invalid. Since round 3 a
 Python counterexample alone gives NEEDS EXPERT instead of accusing the proof.
 
 Earlier rounds, with Codex as the second judge, also gave cautious answers on a few honest

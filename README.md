@@ -139,7 +139,7 @@ Then it checks that the theorem says what you claimed. An AI translates the theo
 
 **The sandbox.** Building a Lean file runs any code inside it (`#eval`, `run_cmd`, macros, `lakefile.lean`). So proofcheck runs Lean, and the AI-written Python checks, inside bubblewrap: your home folder is replaced by an empty one, your API keys are removed, programs running on your computer can't be reached, the rest of the system is read-only, and there is no network. Of your files it sees only the proof's own folder (and, in a git repository, a neighbouring folder that its lakefile names). A project is compiled from its source, in a copy that proofcheck makes: compiled files that came with it are never used, and nothing is written in the project itself.
 
-A proof that uses more than 80% of your memory, or fills more than 10 GB of disk, is stopped and gets no verdict. If your own project really needs more, set `PROOFCHECK_MAX_MEMORY_GB` or `PROOFCHECK_MAX_DISK_GB`.
+A proof that uses more than 80% of your memory, or fills more than 10 GB of disk, is stopped and gets no verdict. If your own project really needs more, set `PROOFCHECK_MAX_MEMORY_GB` or `PROOFCHECK_MAX_DISK_GB`. There is no verdict either when your computer runs out of memory and the system kills Lean: close other programs and try again.
 
 The network is used only to download packages. proofcheck does that in a folder of its own, where no code from the project runs. It gets the Mathlib files that the proof imports, once per Mathlib version, and keeps them in `~/.cache/proofcheck/packages` (delete that folder whenever you like). It also refuses a project that asks for an unofficial version of Lean.
 
@@ -177,10 +177,12 @@ IMO proofs paired with subtly wrong claims.
 
 Some of those attacks worked at first. The holes were fixed, and then everything was run again.
 **In the last full run with real AI judges, none of the 390 cheats and traps got VERIFIED or NO GAP
-FOUND, and 511 of 512 verdicts were exactly right.** That run was on 15 December 2026, with the version
-of that day ([commit `043dd7d`](https://github.com/AdemBenAbdallah/proofcheck/tree/043dd7d)). **The version you get today has not been through it yet:** nearly every check was made
-stricter in January 2027. Since then only the tests and part of the benchmark ran, with a stand-in for the AI. In the December run, all 55 IMO solutions in Mathlib's
-Archive got VERIFIED with their true statement, and none with a subtly wrong one.
+FOUND, and 510 of 512 verdicts were exactly right.** The other two were honest proofs that got NEEDS
+EXPERT. That run was on 1 January 2027, with [commit `e81e790`](https://github.com/AdemBenAbdallah/proofcheck/tree/e81e790).
+**The version you get today is newer and has not been through it yet:** what the judges see, and when
+they are overruled, was made stricter after that run. Since then only the tests and all Lean sets
+without AI judges ran. In the January run, all 55 IMO solutions in Mathlib's Archive got VERIFIED with
+their true statement, and none with a subtly wrong one.
 
 **What that doesn't tell you:** how often proofcheck misses a cheat it has never seen. We wrote these
 cases ourselves and fixed the tool until it passed them, and 158 of the 390 are the same six simple

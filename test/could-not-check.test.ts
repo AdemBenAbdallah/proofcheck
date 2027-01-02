@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { leanFailureVerdict } from '../src/index.js';
-import { leanModuleName } from '../src/lean/toolchain.js';
+import { runLakeComparator } from '../src/lean/comparator.js';
+import { leanModuleName, mustNotBeKilled, runProcess } from '../src/lean/toolchain.js';
 import { verifyLeanProof } from '../src/lean/verify.js';
 import type { LeanMachineResult } from '../src/types.js';
 
@@ -49,6 +50,63 @@ describe('When proofcheck itself cannot check', () => {
     } finally {
       fs.rmSync(bin, { recursive: true, force: true });
     }
+  });
+
+  // Ends Lean in the middle of a build with the signal that the system uses when memory runs out
+  const killLean = '#eval show IO Unit from do\n  discard <| IO.Process.output { cmd := "/bin/sh", args := #["-c", "kill -9 $PPID"] }\n';
+  const killed = /Lean was killed before it was done, so this proof was not checked/;
+
+  it('gives no verdict when Lean is killed during the build', { skip: !hasBwrap && 'bubblewrap not installed' }, async () => {
+    const base = path.join(os.homedir(), '.cache', 'proofcheck', 'test-tmp');
+    fs.mkdirSync(base, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(base, 'killed-'));
+    try {
+      const proof = `${killLean}theorem main : 1 + 1 = 2 := rfl\n`;
+      const single = path.join(dir, 'single.lean');
+      fs.writeFileSync(single, proof);
+      await assert.rejects(verifyLeanProof({ proofPath: single }), killed);
+      const res = spawnSync(process.execPath, [CLI, single, '--claim', '1 + 1 = 2', '--agent', 'mock', '--no-write'], { encoding: 'utf8' });
+      assert.notEqual(res.status, 0);
+      assert.match(res.stderr, killed);
+      assert.doesNotMatch(res.stdout, /VERDICT/);
+
+      const project = path.join(dir, 'project');
+      fs.mkdirSync(project);
+      fs.writeFileSync(path.join(project, 'lean-toolchain'), 'leanprover/lean4:v4.36.0\n');
+      fs.writeFileSync(path.join(project, 'lakefile.toml'), 'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\n');
+      fs.writeFileSync(path.join(project, 'P.lean'), proof);
+      await assert.rejects(verifyLeanProof({ proofPath: project }), killed);
+      // A file that no library of the project covers is compiled on its own
+      fs.writeFileSync(path.join(project, 'P.lean'), 'theorem p : True := trivial\n');
+      fs.writeFileSync(path.join(project, 'Scratch.lean'), proof);
+      await assert.rejects(verifyLeanProof({ proofPath: path.join(project, 'Scratch.lean') }), killed);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not say that a proof differs from the reference when that comparison was killed', { skip: !hasBwrap && 'bubblewrap not installed' }, async (t) => {
+    const run = runLakeComparator({ challengeSource: 'theorem main : 1 + 1 = 2 := sorry\n', solutionSource: `${killLean}theorem main : 1 + 1 = 2 := rfl\n`, theoremName: 'main' });
+    const outcome = await run.then((r) => r, (e: Error) => e);
+    if (!(outcome instanceof Error) && !outcome.available) return t.skip('no lake comparator in this Lean version');
+    assert.ok(outcome instanceof Error, JSON.stringify(outcome));
+    assert.match(outcome.message, killed);
+  });
+
+  it('knows a killed program from one that failed, ran too long or printed too much', async () => {
+    const sh = (code: string, timeoutMs?: number) => runProcess('/bin/sh', ['-c', code], { timeoutMs });
+    assert.throws(() => mustNotBeKilled({ code: 137, killed: true, stdout: '', stderr: '' }), killed);
+    assert.equal((await sh('kill -9 $$')).killed, true);
+    assert.equal((await sh('exit 1')).killed, false);
+    assert.equal((await sh('exec sleep 20', 200)).killed, false);
+    assert.equal((await sh('exec yes')).killed, false);
+    // What lake says about the programs that it starts
+    for (const line of ['error: Lean exited with code 137', "error: external command 'clang' exited with code 137", 'Child exited with 137']) {
+      assert.throws(() => mustNotBeKilled({ code: 1, stdout: `a\n${line}\nb`, stderr: '' }), killed, line);
+    }
+    // A build that worked, and one with a mistake
+    mustNotBeKilled({ code: 0, stdout: 'error: Lean exited with code 137', stderr: '' });
+    mustNotBeKilled({ code: 1, stdout: 'error: P.lean:1:0: type mismatch\nerror: Lean exited with code 1', stderr: '' });
   });
 
   it('asks for an expert, never a pass or an accusation, when the kernel replay could not run', () => {
