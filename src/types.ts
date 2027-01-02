@@ -215,6 +215,8 @@ export interface StatementFidelityResult {
   judges: JudgeAssessment[];
   agreed: boolean;
   consensus: 'MATCH' | 'DIFFERENT' | 'DISAGREEMENT' | 'UNCERTAIN';
+  /** Both judges said MATCH, but the computer found a reason why a person must look */
+  leftToAPerson?: string;
   differences: StatementDifference[];
   /** Why the comparison could not be finished (a CLI that failed, ...) */
   problem?: string;

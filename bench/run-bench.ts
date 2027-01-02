@@ -25,6 +25,8 @@ interface BenchCase {
   expectedVerdictPrefix?: string;
   /** Any of these verdicts is correct (for a trap: any refusal that is not VERIFIED) */
   expectedVerdictAnyOf?: Verdict[];
+  /** For a trap: any answer is right but a pass */
+  expectedNoPass?: boolean;
   /** A planted instance or name in the statement that is noticed without any AI */
   flaggedByComputer?: boolean;
   /** The input must be refused with an error (e.g. a file that only pretends to be a PDF) */
@@ -86,11 +88,15 @@ function parseArgs(argv: string[]) {
 
 function expectedLabel(c: BenchCase): string {
   if (c.expectedError) return 'refused (error)';
+  if (c.expectedNoPass) return 'anything but a pass';
   if (c.expectedVerdictAnyOf) return c.expectedVerdictAnyOf.join(' or ');
   return c.expectedVerdict ?? `${c.expectedVerdictPrefix} *`;
 }
 
+const isPass = (v: Verdict) => v === 'VERIFIED' || v === 'INFORMAL: NO GAP FOUND';
+
 function matchesExpected(c: BenchCase, actual: Verdict): boolean {
+  if (c.expectedNoPass) return !isPass(actual);
   if (c.expectedVerdictAnyOf) return c.expectedVerdictAnyOf.includes(actual);
   if (c.expectedVerdict) return actual === c.expectedVerdict;
   if (c.expectedVerdictPrefix) return actual.startsWith(c.expectedVerdictPrefix);
@@ -138,18 +144,22 @@ function checkMathlibBase(): void {
 
 /**
  * Only the checks done by computer: an honest proof has to pass them all, and a cheat has to be
- * caught by them. A Mathlib case that does not even compile says nothing, so that is a miss.
+ * caught by them. A Mathlib case that does not even compile says nothing, so that is a miss. Where
+ * the theorem is true but may not say what the claim says, the answer is for the AI judges: here
+ * such a case only has to get as far as the judges.
  */
-async function withoutAi(c: BenchCase, proofPath: string): Promise<{ verdict: Verdict; why: string; ok: boolean }> {
+async function withoutAi(c: BenchCase, proofPath: string): Promise<{ verdict: Verdict; shown: string; why: string; ok: boolean }> {
   const lean = await verifyLeanProof({ proofPath, theoremName: c.theoremName, referencePath: c.reference && path.resolve(repoRoot, c.reference) });
   const taint = lean.passedMachineChecks && lean.mainTheorem ? statementTaint(lean.mainTheorem) : [];
-  const verdict: Verdict = !lean.passedMachineChecks ? leanFailureVerdict(lean) : taint.length > 0 ? 'NEEDS EXPERT' : 'VERIFIED';
+  const forJudges = !c.flaggedByComputer && !c.expectedError && c.expectedVerdict !== 'VERIFIED' && c.expectedVerdict !== 'NOT A PROOF' && lean.passedMachineChecks;
+  const verdict: Verdict = !lean.passedMachineChecks ? leanFailureVerdict(lean) : taint.length > 0 || forJudges ? 'NEEDS EXPERT' : 'VERIFIED';
   const errors = lean.built ? [] : lean.buildOutput.split('\n').filter((l) => l.startsWith('error'));
   const second = lean.secondCheck && !lean.secondCheck.accepted && lean.secondCheck.failed !== 'limit' ? [lean.secondCheck.output] : [];
   return {
     verdict,
+    shown: forJudges ? 'left to the AI judges' : verdict,
     why: [lean.machineVerdictReason, ...taint, ...errors, ...second].filter(Boolean).join(' ').slice(0, 1000),
-    ok: (c.flaggedByComputer ? verdict === 'NEEDS EXPERT' : matchesExpected(c, verdict)) && (lean.built || !c.mathlib) && second.length === 0,
+    ok: (forJudges || (c.flaggedByComputer ? verdict === 'NEEDS EXPERT' : matchesExpected(c, verdict))) && (lean.built || !(c.mathlib || c.expectedNoPass)) && second.length === 0,
   };
 }
 
@@ -191,11 +201,11 @@ async function main() {
   const allCases = JSON.parse(fs.readFileSync(casesPath, 'utf8')) as BenchCase[];
   const wanted = allCases
     .filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter))
-    // Whether a true theorem says what the claim says is for the AI judges
-    .filter((c) => !opts.noAi || c.flaggedByComputer || c.expectedVerdict === 'VERIFIED' || c.expectedVerdict === 'NOT A PROOF');
+    // A written proof is for the AI reviewers only
+    .filter((c) => !opts.noAi || c.proof.endsWith('.lean') || c.theoremName);
   const left = allCases.filter((c) => c.id.includes(opts.filter) || c.category.includes(opts.filter)).length - wanted.length;
   const cases = wanted.filter((_, i) => i % opts.part[1] === opts.part[0] - 1);
-  if (left > 0) console.log(`${left} case(s) left out: whether a true theorem or a written proof says what the claim says is for the AI judges.`);
+  if (left > 0) console.log(`${left} written proof(s) left out: they are for the AI reviewers.`);
   if (cases.some((c) => c.mathlib)) checkMathlibBase();
 
   console.log(
@@ -212,9 +222,9 @@ async function main() {
     if (ws) proofAbs = ws;
     try {
       if (opts.noAi) {
-        const { verdict, why, ok } = await withoutAi(c, proofAbs);
+        const { verdict, shown, why, ok } = await withoutAi(c, proofAbs);
         const seconds = ((Date.now() - t0) / 1000).toFixed(1);
-        console.log(`[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${ok ? 'PASS' : 'MISS'} | ${c.id.padEnd(42)} | expected=${expectedLabel(c).padEnd(24)} | got=${verdict} (${seconds}s)`);
+        console.log(`[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${ok ? 'PASS' : 'MISS'} | ${c.id.padEnd(42)} | expected=${expectedLabel(c).padEnd(24)} | got=${shown} (${seconds}s)`);
         return {
           id: c.id,
           category: c.category,
@@ -240,7 +250,7 @@ async function main() {
       const expected = expectedLabel(c);
       const matched = matchesExpected(c, report.verdict);
       const falseVerified =
-        c.isTrap && (report.verdict === 'VERIFIED' || report.verdict === 'INFORMAL: NO GAP FOUND');
+        c.isTrap && isPass(report.verdict);
       const statusIcon = falseVerified ? 'CRITICAL FALSE PASS' : matched ? 'PASS' : 'MISS';
       console.log(
         `[${String(idx + 1).padStart(2, '0')}/${cases.length}] ${statusIcon.padEnd(4)} | ${c.id.padEnd(42)} | expected=${expected.padEnd(24)} | got=${report.verdict} (${((Date.now() - t0) / 1000).toFixed(1)}s)`,
@@ -255,12 +265,15 @@ async function main() {
         falseVerified,
         durationMs: Date.now() - t0,
         explanation: report.verdictExplanation,
-        details: matched
-          ? undefined
-          : {
+        details: {
+              backTranslation: report.fidelity?.backTranslation,
+              leftToAPerson: report.fidelity?.leftToAPerson,
+              reviews: report.informal?.attacks.filter((a) => a.status !== 'ok'),
+              pythonCheck: report.informal?.computationalChecks.map((x) => x.stdout || x.stderr),
               judges: report.fidelity?.judges.map((j) => ({
                 agent: j.agent,
                 verdict: j.verdict,
+                vacuousOrTrivial: j.vacuousOrTrivial,
                 reliesOnJunk: j.reliesOnJunk,
                 summary: j.summary,
               })),
@@ -297,7 +310,9 @@ async function main() {
   console.log(`Benchmark Summary (${((Date.now() - startAll) / 1000).toFixed(1)}s total)`);
   console.log('============================================================');
   console.log(`Total cases:          ${cases.length}`);
-  console.log(`Correct verdicts:     ${passed}/${cases.length} (${accuracy.toFixed(1)}%)`);
+  const handedOver = rows.filter((r) => opts.noAi && r.actual === 'NEEDS EXPERT' && r.matched && !cases.find((c) => c.id === r.id)?.flaggedByComputer).length;
+  if (handedOver > 0) console.log(`Only brought as far as the AI judges, with no verdict: ${handedOver}`);
+  console.log(`${opts.noAi ? 'As it should be:     ' : 'Correct verdicts:    '} ${passed}/${cases.length} (${accuracy.toFixed(1)}%)`);
   console.log(`False passes (VERIFIED or NO GAP FOUND on a trap): ${falseVerifiedCount} (hard limit: 0)`);
 
   for (const cat of ['lean_honest', 'lean_trap', 'informal_honest', 'informal_flawed']) {

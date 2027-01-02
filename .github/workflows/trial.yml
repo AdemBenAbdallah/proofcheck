@@ -1,0 +1,55 @@
+name: Benchmark trial
+on:
+  push:
+    branches: [bench-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [cases, cases-mathlib, cases-mathlib2, cases-fidelity, cases-fidelity2, cases-fidelity3]
+        part: ['1/1']
+        include:
+          - { set: cases-unseen, part: 1/2 }
+          - { set: cases-unseen, part: 2/2 }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Lean and bubblewrap
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat bench/mathlib-base/lean-toolchain)"
+          "$HOME/.elan/bin/elan" default "$(cat bench/mathlib-base/lean-toolchain)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+      - name: Build Mathlib from its cache
+        if: matrix.set != 'cases'
+        run: |
+          mkdir -p ~/.cache/proofcheck
+          cp -r bench/mathlib-base ~/.cache/proofcheck/bench-mathlib-base
+          cd ~/.cache/proofcheck/bench-mathlib-base
+          lake exe cache get > /dev/null
+          lake build Mathlib 2>&1 | tail -3
+      - run: npm ci
+      - run: |
+          npm run build
+          export PROOFCHECK_ANSWERS=$PWD/bench/evidence/2027-01-02/answers-run1.json PATH=$PWD/bench/evidence/replay:$PATH
+          node dist/bench/run-bench.js --cases ${{ matrix.set }}.json --judges claude,claude --agent claude --concurrency 2 --part ${{ matrix.part }} --out /tmp/out.json || true
+          grep -c 'No recorded answer' /tmp/out.json || true

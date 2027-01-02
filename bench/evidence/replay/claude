@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// Stands in for the `claude` program and gives the recorded answer to exactly the prompt it gets,
+// so that a run of the benchmark can be repeated without any AI. bench/evidence/README.md says how.
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+
+const answers = JSON.parse(fs.readFileSync(process.env.PROOFCHECK_ANSWERS, 'utf8'));
+const at = process.argv.indexOf('--append-system-prompt');
+const system = at === -1 ? '' : process.argv[at + 1];
+const prompt = `${system}\n\n---\n\n${fs.readFileSync(0, 'utf8')}`;
+const key = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
+if (answers[key] === undefined) {
+  process.stderr.write(`No recorded answer for this prompt (${key}): proofcheck or the proof has changed since that run.`);
+  process.exit(1);
+}
+process.stdout.write(answers[key]);

@@ -118,7 +118,7 @@ In a script, read the verdict from `--json`: the command also ends with exit cod
 | **NOT A PROOF** | It doesn't build, or it cheats: `sorry`, an extra axiom, `native_decide` or similar tricks. |
 | **INFORMAL: GAP AT STEP n** | A written proof with a real mistake at step n. |
 | **INFORMAL: NO GAP FOUND** | A written proof that the reviewers couldn't break. This is **not** a guarantee that it is correct. |
-| **NEEDS EXPERT** | The AI judges disagreed. A human should look. |
+| **NEEDS EXPERT** | No clear answer. The AI judges disagreed, a check could not finish, or the proof gives its own meaning to a word like `Prime` or a symbol like `+`. A human should look. |
 
 ---
 
