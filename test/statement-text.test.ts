@@ -246,6 +246,10 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
         'theorem t {C : Type} [PreAdd C] {X Y : C} (f g : PreAdd.Hom X Y) : f + g = g + f := PreAdd.comm f g\n',
       'class Graph (V : Type) where\n  adj : V → V → Prop\n  dec : ∀ a b, Decidable (adj a b)\ntheorem t [Graph (Fin 3)] (a b : Fin 3) (h : Graph.adj a b) : Graph.adj a b := h\n',
       'theorem t {ι : Type} (i : ι) : i = i := rfl\n',
+      `theorem t (s : Setoid (List Nat)) (a b : List Nat) (h : a ≈ b) : Quotient.mk s a = Quotient.mk s b := Quotient.sound h\n`,
+      'theorem t : [1, 2] ≈ [2, 1] := List.Perm.swap ..\n',
+      'structure Respects {α β : Type} (s : Setoid (List α)) (f : List α → β) : Prop where\n  resp : ∀ a b, a ≈ b → f a = f b\n' +
+        'theorem t {α β : Type} (s : Setoid (List α)) (f : List α → β) (h : Respects s f) (a b) (e : a ≈ b) : f a = f b := h.resp a b e\n',
       'theorem t (s : Setoid Nat) (a b : Nat) (h : a ≈ b) : Quotient.mk s a = Quotient.mk s b := Quotient.sound h\n',
       'class A (α : Type) extends Mul α\nclass B (α : Type) extends A α\ndef Square {α : Type} [A α] (a : α) : Prop := ∃ b, b * b = a\n' +
         'theorem t {α : Type} [B α] (a : α) : Square (a * a) := ⟨a, rfl⟩\n',
@@ -270,6 +274,14 @@ describe('What stands behind the words of a statement', { concurrency: 4 }, () =
       `${aux}class Ordered (α : Type) extends LT α\ntheorem t (p : Prop) (h : let β := Nat; (∃ i : Ordered β, @LT.lt β i.toLT (5 : Nat) (3 : Nat)) → p) : p := h ⟨{ lt := fun a b => Nat.lt b a }, aux⟩\n`,
       `${aux}class Box (T : Type) where\n  b : T\ninstance mine : Box (LT Nat) := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Box.b 5 3 := aux\n`,
       `${aux}attribute [class] Prod\ndef pair : LT Nat × Unit := (⟨fun a b => Nat.lt b a⟩, ())\ntheorem t : @LT.lt Nat (Prod.fst pair) 5 3 := aux\n`,
+      ...[
+        'theorem t : ∃ s : Setoid (List Nat), [1] ≈ [2] := ⟨all, trivial⟩',
+        'theorem t : ¬ ∀ s : Setoid (List Nat), ¬ [1] ≈ [2] := fun h => h all trivial',
+        'def Never : Prop := ∀ s : Setoid (List Nat), ¬ [1] ≈ [2]\ntheorem t : ¬ Never := fun h => h all trivial',
+        'def P [Setoid (List Nat)] : Prop := [1] ≈ [2]\ntheorem t : Exists @P := ⟨all, trivial⟩',
+        '@[irreducible] def Hidden := List Nat\nunseal Hidden in\ntheorem t : ∃ s : Setoid Hidden, ∀ a b : Hidden, a ≈ b := ⟨all, fun _ _ => trivial⟩',
+        'structure W where\n  s : Setoid (List Nat)\n  h : [1] ≈ [2]\ntheorem t : Nonempty W := ⟨⟨all, trivial⟩⟩',
+      ].map((rest) => `def all : Setoid (List Nat) := ⟨fun _ _ => True, ⟨fun _ => trivial, fun _ => trivial, fun _ _ => trivial⟩⟩\n${rest}\n`),
       `${aux}class Hidden (α : Type) where\n  b : let _k := 0; LT α\ninstance mine : Hidden Nat := ⟨⟨fun a b => Nat.lt b a⟩⟩\ntheorem t : @LT.lt Nat Hidden.b 5 3 := aux\n`,
       'theorem t : ∃ γ : Type, ∃ i : HAdd Nat Nat γ, ∃ x : γ, @HAdd.hAdd Nat Nat γ i 2 2 = x := ⟨Nat, inferInstance, 4, rfl⟩\n',
       'theorem t : ∃ i : LT Nat, @LT.lt Nat i 5 3 := ⟨⟨fun _ _ => True⟩, trivial⟩\n',

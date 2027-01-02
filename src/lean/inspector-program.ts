@@ -454,39 +454,71 @@ def classesWithMeaning (env : Environment) (classes : Std.HashSet Name) (isLocal
     for (cls, _) in more do found := found.insert cls
   return found
 
+/-- The type of a theorem or a definition, the value of a definition, or a part of a type of the proof.
+    "def P : Prop := ∀ s, ..." says "for every s" as a value: the theorem can be about ¬ P. An inductive
+    type and its constructors first take the same parameters, which are given when it is used. -/
+inductive Role | type | value | part (params : Nat)
+
 /-- Instances that Lean would not have chosen by itself, like "5 < 3" with the order of Nat turned
     around by library functions. Printed the usual way they cannot be seen. Each instance has to be
     a registered one, for the very type that the symbol is used with. A variable is fine for a type
     that is a variable too: with [Mul G], a * b is the product in any G. But with [LT Nat], or with
     a class of the proof that extends LT Nat, 5 < 3 is not about the order of Nat. -/
-partial def unusualInstances (env : Environment) (insts classes meaning : Std.HashSet Name) (isLocal : Name → Bool) (e : Expr) : IO (Array String) := do
+partial def unusualInstances (env : Environment) (insts classes meaning : Std.HashSet Name) (setoids : Array Name) (isLocal : Name → Bool) (e : Expr) (role : Role) : IO (Array String) := do
   if tooLong e then return #[]
-  try return (← runMeta env ((visit e).run #[])).2
+  try return (← runMeta env ((start #[] e).run #[])).2
   catch _ => return #["(something that proofcheck could not read)"]
 where
-  visit (e : Expr) : StateRefT (Array String) MetaM Unit := do
+  /-- What a theorem takes before everything else, or a definition gets when it is used: the theorem
+      holds for each of them, or the place of use is checked. -/
+  start (given : Array Expr) (e : Expr) : StateRefT (Array String) MetaM Unit := do
+    match e with
+    | .lam n t b bi | .forallE n t b bi =>
+      if (match role with | .type => e.isForall | .value => e.isLambda | .part n => given.size < n) then
+        visit given t
+        withLocalDecl n bi t fun x => start (given.push x) (b.instantiate1 x)
+      else visit given e
+    | .mdata _ b => start given b
+    | _ => visit given e
+  visit (given : Array Expr) (e : Expr) : StateRefT (Array String) MetaM Unit := do
     match e with
     | .app .. =>
       let fn := e.getAppFn
-      visit fn
+      unless fn.isConst do visit given fn
       let mut type ← inferType fn
       for arg in e.getAppArgs do
         type ← if type.isForall then pure type else whnf type
         let .forallE _ dom body bi := type | break
         -- An explicit one can be seen in the text, but not what a class of the proof makes of < or +
-        if bi.isInstImplicit || (← isClass dom) && (!bi.isExplicit || dom.getForallBody.getAppFn.constName?.any isLocal) then check arg dom
-        visit arg
+        if bi.isInstImplicit || (← isClass dom) && (!bi.isExplicit || dom.getForallBody.getAppFn.constName?.any isLocal) then check given arg dom
+        visit given arg
         type := body.instantiate1 arg
+      missing given type
+    | .const .. => missing given (← inferType e)
     | .lam n t b bi | .forallE n t b bi =>
-      visit t
-      withLocalDecl n bi t fun x => visit (b.instantiate1 x)
+      visit given t
+      withLocalDecl n bi t fun x => visit given (b.instantiate1 x)
     | .letE n t v b _ =>
-      visit t; visit v
-      if ← isClass t then check v t
-      withLetDecl n t v fun x => visit (b.instantiate1 x)
-    | .mdata _ b => visit b
-    | .proj _ _ b => visit b
+      visit given t; visit given v
+      if ← isClass t then check given v t
+      withLetDecl n t v fun x => visit given (b.instantiate1 x)
+    | .mdata _ b => visit given b
+    | .proj _ _ b => visit given b
     | _ => return
+  /-- A function that is passed on without its instances: in "Exists @P", the instance of P can be
+      any, and the text does not show it. -/
+  missing (given : Array Expr) (type : Expr) : StateRefT (Array String) MetaM Unit := do
+    let mut t := type
+    let mut hidden := false
+    while t.isForall do
+      hidden := hidden || !t.bindingInfo!.isExplicit
+      t := t.bindingBody!
+    unless hidden do return
+    forallTelescope type fun xs _ => do
+      for x in xs do
+        let d ← x.fvarId!.getDecl
+        if !d.binderInfo.isExplicit then
+          if ← isClass d.type then check given x d.type
   /-- Also behind a name: abbrev Order := LT Nat -/
   isClass (type : Expr) : MetaM Bool := do
     match type.getForallBody.getAppFn with
@@ -520,14 +552,26 @@ where
     let some info := env.find? cls | return false
     let follows ← forallTelescopeReducing info.type fun xs _ => xs.mapM fun x => return (← inferType x).getAppFn.constName?.any (·.toString == "outParam")
     (dom.getAppArgs.zip follows).anyM fun (a, out) => if out then return false else return fromVariable (← whnf a)
-  check (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
+  /-- Does the library say what ≈ means for this type, as for lists (the same elements in some order)? -/
+  hasUsualSetoid (type : Expr) : MetaM Bool := do
+    for c in setoids do
+      let some info := env.find? c | continue
+      let same ← withoutModifyingState do
+        let us ← mkFreshLevelMVars info.levelParams.length
+        let (_, _, t) ← forallMetaTelescope (info.type.instantiateLevelParams info.levelParams us)
+        withTransparency .all (isDefEq t.appArg! type)
+      if same then return true
+    return false
+  check (given : Array Expr) (arg dom : Expr) : StateRefT (Array String) MetaM Unit :=
     forallTelescopeReducing dom fun xs dom => do
       let dom ← if dom.getAppFn.constName?.any classes.contains then pure dom else whnf dom
       let some cls := dom.getAppFn.constName? | return
       -- These carry a proof, so they cannot lie
       if ["Decidable", "Fintype"].contains cls.toString then return
-      -- With (s : Setoid Nat), a ≈ b is not about an order or a sum that Nat has already
-      if cls.toString == "Setoid" && arg.isFVar then return
+      -- Nat has no ≈ of its own, so with (s : Setoid Nat) nobody takes a ≈ b for another one. Lists
+      -- have one. A theorem about every s is also about that one, but "there is an s" is not.
+      if cls.toString == "Setoid" && arg.isFVar then
+        if given.contains arg || !(← hasUsualSetoid dom.appArg!) then return
       if ← isProp dom then return
       let arg := (arg.beta xs).consumeMData
       let usual := match arg.getAppFn with
@@ -727,6 +771,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
   let classes := classNames env trusted proofNames
   let isLocal (c : Name) : Bool := proofNames.contains c || (env.getModuleIdxFor? c).isNone
   let meaning ← classesWithMeaning env classes isLocal
+  let setoids := insts.toArray.filter fun c => !isLocal c &&
+    (env.find? c).any (·.type.getForallBody.getAppFn.constName?.any (·.toString == "Setoid"))
 
   -- Constants transitively referenced by theorems in target modules
   let mut targetThms : Array Name := #[]
@@ -810,7 +856,7 @@ def inspect (env : Environment) (job : Job) : IO Json := do
       let explicitTy ← if long then pure "(too long to print)" else ppExplicit env info.type
       let mut inlineInstance := makesInstance env classes isLocal info.type
       let mut junk := junkOps env info.type {}
-      let mut unusual ← unusualInstances env insts classes meaning isLocal info.type
+      let mut unusual ← unusualInstances env insts classes meaning setoids isLocal info.type .type
       let mut odd := oddName userName || hasOddName info.type || info.levelParams.any oddName
       -- Every local constant the statement depends on, with no depth limit, private ones included
       let mut seen : Std.HashSet Name := {}
@@ -865,7 +911,8 @@ def inspect (env : Environment) (job : Job) : IO Json := do
         unless instStd || isSizeOf || kind == "theorem" do
           if makesInstance env classes isLocal ci.type || value?.any (makesInstance env classes isLocal) then
             inlineInstance := true
-          for x in #[ci.type] ++ value?.toArray do unusual := unusual ++ (← unusualInstances env insts classes meaning isLocal x)
+          unusual := unusual ++ (← unusualInstances env insts classes meaning setoids isLocal ci.type (if kind == "def" || kind == "opaque" then .type else .part (match ci with | .ctorInfo c => c.numParams | .inductInfo c => c.numParams | _ => 0)))
+          if let some v := value? then unusual := unusual ++ (← unusualInstances env insts classes meaning setoids isLocal v .value)
         junk := junkOps env ci.type junk
         if let some v := value? then junk := junkOps env v junk
         if kind != "theorem" then

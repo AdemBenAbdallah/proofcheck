@@ -7,7 +7,7 @@ Every hole that was found was fixed, then every benchmark was run again.
 ## The numbers
 
 Last full run with real AI judges, 2027-01-01, on commit `e81e790`, every set from the start. **These
-numbers are from before points 70 to 76 below:** the checks changed again after that run, and the full
+numbers are from before points 70 to 77 below:** the checks changed again after that run, and the full
 benchmark has not been run with real judges since. Judges and reviewers: Claude (both roles).
 
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
@@ -300,6 +300,10 @@ AI judges something else than what was proved did:
     there is no verdict, and proofcheck says that Lean was killed and that the proof was not checked. The
     comparison with `--ref` did the same when it was killed or took more than 2 minutes, and said PROVES
     SOMETHING ELSE. That now gives no verdict either.
+77. **"There is a meaning of ≈ with `[1] ≈ [2]`".** For lists, Lean's library says what `≈` means: the same
+    elements in some order. `∃ s : Setoid (List Nat), [1] ≈ [2]` is true for another meaning, and had no
+    warning. Now it gets one, for every type that has a usual `≈`. A theorem that starts with "for every
+    `s`" gets none, because it is also true for the usual one.
 
 A reviewer then read these changes and stopped the merge: the first version of point 73 let a class of
 the proof on a type such as `Nat` give `<` its own meaning again. A second reviewer found more of these,
@@ -326,7 +330,7 @@ On January 1, 2027, GitHub ran all Lean sets on these changes, with only the che
   the one of point 75.
 - **Fake proofs:** all 181 were rejected, and the 8 planted instances and names were all noticed.
 
-The full benchmark with real AI judges has not been run yet on points 70 to 76. The numbers at the top
+The full benchmark with real AI judges has not been run yet on points 70 to 77. The numbers at the top
 are from the version just before them.
 
 ## Still not covered
