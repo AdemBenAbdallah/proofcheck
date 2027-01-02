@@ -56,7 +56,7 @@ export function createMockAgent(): AgentBackend {
           const isSecond = role === 'judge-2';
           return JSON.stringify({
             match: isSecond ? 'DIFFERENT' : 'MATCH',
-            vacuous_or_trivial: false,
+            vacuous_or_trivial_unlike_claim: false,
             relies_on_junk_values: false,
             differences: isSecond
               ? [
@@ -152,7 +152,7 @@ export function createMockAgent(): AgentBackend {
         const matched = differences.length === 0 && !vacuous;
         return JSON.stringify({
           match: matched ? 'MATCH' : 'DIFFERENT',
-          vacuous_or_trivial: vacuous,
+          vacuous_or_trivial_unlike_claim: vacuous,
           relies_on_junk_values: false,
           differences,
           summary: matched

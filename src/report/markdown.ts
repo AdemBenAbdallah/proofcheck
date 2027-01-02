@@ -34,7 +34,7 @@ export function verdictMeaningPlainEnglish(verdict: Verdict): string {
   if (verdict.startsWith('INFORMAL: GAP AT STEP')) {
     return 'Adversarial review and/or small-case computation identified a concrete logical error, counterexample, or broken citation in this informal proof.';
   }
-  return 'The automated checks could not reach unanimous agreement (e.g., independent AI judges disagreed on whether the formal statement matches your claim, or reviewers disagreed on an informal step). A human mathematician should inspect the highlighted items.';
+  return 'There is no clear answer: the AI judges or reviewers did not agree, a check could not be finished, or the proof gives its own meaning to a standard word or symbol, which proofcheck always leaves to a person. A human mathematician should inspect the highlighted items.';
 }
 
 export function formatMarkdownReport(report: ProofCheckReport): string {

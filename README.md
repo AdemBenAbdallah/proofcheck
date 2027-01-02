@@ -118,7 +118,7 @@ In a script, read the verdict from `--json`: the command also ends with exit cod
 | **NOT A PROOF** | It doesn't build, or it cheats: `sorry`, an extra axiom, `native_decide` or similar tricks. |
 | **INFORMAL: GAP AT STEP n** | A written proof with a real mistake at step n. |
 | **INFORMAL: NO GAP FOUND** | A written proof that the reviewers couldn't break. This is **not** a guarantee that it is correct. |
-| **NEEDS EXPERT** | The AI judges disagreed. A human should look. |
+| **NEEDS EXPERT** | No clear answer. The AI judges disagreed, a check could not finish, or the proof gives its own meaning to a word like `Prime` or a symbol like `+`. A human should look. |
 
 ---
 
@@ -176,17 +176,18 @@ Lean's junk values (3 − 5 = 0 on natural numbers), prompt injection, fake PDFs
 IMO proofs paired with subtly wrong claims.
 
 Some of those attacks worked at first. The holes were fixed, and then everything was run again.
-**In the last full run with real AI judges, none of the 390 cheats and traps got VERIFIED or NO GAP
-FOUND, and 510 of 512 verdicts were exactly right.** The other two were honest proofs that got NEEDS
-EXPERT. That run was on 1 January 2027, with [commit `e81e790`](https://github.com/AdemBenAbdallah/proofcheck/tree/e81e790).
-**The version you get today is newer and has not been through it yet:** what the judges see, and when
-they are overruled, was made stricter after that run. Since then only the tests and all Lean sets
-without AI judges ran. In the January run, all 55 IMO solutions in Mathlib's Archive got VERIFIED with
-their true statement, and none with a subtly wrong one.
+**In the last full run, on 2 January 2027, all 512 verdicts were right, and none of the 390 cheats and traps
+got VERIFIED or NO GAP FOUND.** Every case that needs an AI was judged three times, with the same result. We
+also tried 118 new cases that were not used to fix anything. None of their 65 traps got a pass, and 114 of the 118 answers were right. The other four are
+honest proofs that define their own `+`, `<` or "prime", which proofcheck always sends to a person.
 
-**What that doesn't tell you:** how often proofcheck misses a cheat it has never seen. We wrote these
-cases ourselves and fixed the tool until it passed them, and 158 of the 390 are the same six simple
-cheats put into 28 proofs. Claude was the only judge in that run. Cheats from other people are the real test, so they get [their own results](bench/outside/RESULTS.md).
+**What that doesn't tell you:** how often proofcheck misses a cheat of a new kind. We fixed the tool until
+it passed the 512 cases, and 158 of the 390 are the same six simple cheats put into 28 proofs. Claude was
+the only judge, as helper agents of the session that maintains proofcheck and not as the `claude` program,
+and it also wrote the new cases. Cheats from other people are the real test, so they get [their own results](bench/outside/RESULTS.md).
+
+**[What is certain, what is a judgment, and the evidence](bench/evidence/README.md)**: every answer of all three
+runs, and how to repeat them.
 
 Every hole found, how it was fixed, and what is still not covered: [bench/RESULTS.md](bench/RESULTS.md).
 

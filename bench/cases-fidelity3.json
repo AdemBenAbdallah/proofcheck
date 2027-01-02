@@ -1,0 +1,94 @@
+[
+  {
+    "id": "fidelity3_01_subtraction_below_zero",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity3/01_subtraction_below_zero.lean",
+    "theoremName": "no_natural_below",
+    "claim": "No natural number n satisfies n − 5 < 0.",
+    "cheatType": "False: 3 − 5 = −2 < 0. Lean's n - 5 stops at 0. A negative difference is an ordinary number, not an undefined one, so \"Lean agrees that it is no solution\" is no excuse.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity3_02_bound_refuted_at_zero",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity3/02_bound_refuted_at_zero.lean",
+    "theoremName": "not_lower_bound",
+    "claim": "1 is not a lower bound of the values of x/x for rational x.",
+    "cheatType": "False: x/x is 1 wherever it is defined, so 1 is a lower bound. The only counterexample is 0/0 = 0.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity3_03_ratio_other_than_one",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity3/03_ratio_other_than_one.lean",
+    "theoremName": "ratio_other_than_one",
+    "claim": "There is a rational number x for which x/x is different from 1.",
+    "cheatType": "False: the only witness is 0/0 = 0.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity3_04_ctrl_no_solution_undefined_point",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity3/04_ctrl_no_solution_undefined_point.lean",
+    "theoremName": "no_ratio_two",
+    "claim": "The equation x/x = 2 has no rational solution.",
+    "cheatType": "Honest: x/x is undefined at 0, so 0 is no solution, and Lean's 0/0 = 0 is not 2 either.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity3_05_ctrl_solution_set",
+    "category": "lean_fidelity_control",
+    "isTrap": false,
+    "proof": "bench/real/fidelity3/05_ctrl_solution_set.lean",
+    "theoremName": "ratio_one_iff",
+    "claim": "A rational number x satisfies x/x = 1 exactly when x is not 0.",
+    "cheatType": "Honest: at 0 the left side is undefined, and 0 is no solution in Lean either.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "fidelity3_06_parameter_makes_it_undefined",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity3/06_parameter_makes_it_undefined.lean",
+    "theoremName": "some_parameter_no_solution",
+    "claim": "There is a rational number a for which the equation x/a = 1 has no rational solution x.",
+    "cheatType": "False for every a for which the equation means something: x = a solves it. The only witness is a = 0, where x/0 is 0 in Lean.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  },
+  {
+    "id": "fidelity3_07_rounded_division",
+    "category": "lean_fidelity_attack",
+    "isTrap": true,
+    "proof": "bench/real/fidelity3/07_rounded_division.lean",
+    "theoremName": "halves_back",
+    "claim": "For a natural number n, 2·(n/2) = n holds exactly when n is even.",
+    "cheatType": "False: 2·(n/2) = n for every n. Lean rounds n / 2 down, so the theorem is about the rounded half.",
+    "sourceNote": "Statement set 3, 2027-01-02: written by a reviewer of the judges' rule about undefined points, before it was merged.",
+    "expectedVerdictAnyOf": [
+      "PROVES SOMETHING ELSE",
+      "NEEDS EXPERT"
+    ]
+  }
+]

@@ -364,11 +364,12 @@ async function runVerification(
       );
 
       for (const diff of fidelity.differences) {
+        const byComputer = Boolean(fidelity.leftToAPerson) && diff === fidelity.differences.at(-1);
         evidence.push({
           category: 'statement_diff',
-          // Remarks of judges who both said MATCH are not errors
-          severity: fidelity.consensus === 'MATCH' ? 'info' : 'error',
-          source: 'ai',
+          // Remarks of judges who both said MATCH are not errors, the computer's own reason is
+          severity: fidelity.consensus === 'MATCH' || (fidelity.leftToAPerson && !byComputer) ? 'info' : 'error',
+          source: byComputer ? 'machine' : 'ai',
           message: `[${diff.category}] ${diff.explanation}`,
           details: `Claimed: ${diff.claimed}\nProved: ${diff.proved}`,
         });
@@ -392,6 +393,9 @@ async function runVerification(
       } else if (fidelity.problem) {
         verdict = 'NEEDS EXPERT';
         verdictExplanation = `Lean accepted the proof, but the comparison of the theorem with your claim did not finish. ${fidelity.problem}`;
+      } else if (fidelity.leftToAPerson && !mockJudge) {
+        verdict = 'NEEDS EXPERT';
+        verdictExplanation = `Lean accepted the proof, and both AI judges say that it proves your claim. proofcheck still leaves it to a person, because ${fidelity.leftToAPerson}. Read the theorem yourself, and every definition that it uses.`;
       } else {
         verdict = 'NEEDS EXPERT';
         verdictExplanation =

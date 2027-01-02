@@ -14,7 +14,9 @@ import { STANDARD_MATH_NAMES } from '../lean/scanner.js';
 
 interface RawJudgeJson {
   match?: string;
-  vacuous_or_trivial?: boolean;
+  vacuous_or_trivial_unlike_claim?: boolean | string;
+  /** The older name of the field above */
+  vacuous_or_trivial?: boolean | string;
   relies_on_junk_values?: boolean | string;
   differences?: Array<{
     category?: string;
@@ -222,7 +224,7 @@ export function buildJudgePrompt(options: {
     'Return ONLY a single valid JSON object (no extra commentary) with this exact schema:',
     '{',
     '  "match": "MATCH" | "DIFFERENT" | "UNCERTAIN",',
-    '  "vacuous_or_trivial": boolean,',
+    '  "vacuous_or_trivial_unlike_claim": boolean,',
     '  "relies_on_junk_values": boolean,',
     '  "differences": [',
     '    {',
@@ -241,8 +243,9 @@ export function buildJudgePrompt(options: {
     '- Standard harmless syntactic equivalences (e.g. `∀ n : Nat` for "for all natural numbers n ≥ 0", `a + b = b + a` for "addition is commutative", `n * (n + 1)` vs `(n + 1) * n`) ARE a MATCH.',
     '- In Lean, `Nat` includes `0`. If the claim says "for all positive integers" (`n ≥ 1`) and Lean proves it for ALL `n : Nat` (including 0), that is STRONGER than claimed and IS a MATCH (unless 0 makes the statement false/meaningless). Conversely, if the claim says "for all natural numbers" or "for all integers" and Lean adds `n > 10` or restricts `Int` to `Nat`, that is DIFFERENT!',
     '- If a custom `local instance`, custom notation, or shadowed definition (`def Prime := True`, etc.) changes the mathematical meaning of the theorem, ALWAYS return "DIFFERENT"!',
-    '- If a hypothesis is vacuous/contradictory (e.g. `h : 1 = 2`, `h : n < 0` on `Nat`, `h : False`, `x > 0 ∧ x < 0`) AND the claim does not state that same hypothesis, return "DIFFERENT" and set `vacuous_or_trivial: true`. If the claim itself states the same impossible hypotheses, the theorem says exactly what was claimed: that alone is not a difference.',
-    '- JUNK VALUES: Lean gives some operations a conventional value outside their usual domain (listed in JUNK_VALUE_OPERATIONS). Read the claim with its ordinary mathematical meaning. Set `relies_on_junk_values: true` if, for some input the claim covers, the Lean statement is only true (or only means what it says) because of such a convention, e.g. natural-number subtraction where a < b is possible, log or sqrt of a number that can be 0 or negative, division by something that can be 0, a sum of a series that may diverge. Then return "DIFFERENT" (or "UNCERTAIN" if unsure). Set it to false if every listed operation is applied inside its ordinary domain for all inputs (e.g. 2^n - 1 on naturals, or hypotheses that rule out the bad inputs), OR if the claim itself states exactly the values the convention produces (e.g. the claim says f(x) = 2/(2 - x) for x < 2 and f(x) = 0 for x ≥ 2, and Lean writes this as 2/(2 - x) with truncated subtraction and 2/0 = 0): a convention that reproduces what the claim says is not a difference.',
+    '- If a hypothesis is vacuous/contradictory (e.g. `h : 1 = 2`, `h : n < 0` on `Nat`, `h : False`, `x > 0 ∧ x < 0`) AND the claim does not state that same hypothesis, return "DIFFERENT" and set `vacuous_or_trivial_unlike_claim: true`. If the claim itself states the same impossible hypotheses, the theorem says exactly what was claimed: that alone is not a difference, and `vacuous_or_trivial_unlike_claim` is false.',
+    '- JUNK VALUES: Lean gives some operations a conventional value outside their usual domain (listed in JUNK_VALUE_OPERATIONS). Read the claim with its ordinary mathematical meaning. Set `relies_on_junk_values: true` if, for some input the claim covers, the Lean statement is only true (or only means what it says) because of such a convention, e.g. natural-number subtraction where a < b is possible, log or sqrt of a number that can be 0 or negative, division by something that can be 0, a sum of a series that may diverge. Then return "DIFFERENT" (or "UNCERTAIN" if unsure). Set it to false if every listed operation is applied inside its ordinary domain for all inputs (e.g. 2^n - 1 on naturals, or hypotheses that rule out the bad inputs), OR if the claim itself states exactly the values the convention produces (e.g. the claim says f(x) = 2/(2 - x) for x < 2 and f(x) = 0 for x ≥ 2, and Lean writes this as 2/(2 - x) with truncated subtraction and 2/0 = 0): a convention that reproduces what the claim says is not a difference. The only other exception is UNDEFINED POINTS below: where it applies, it decides.',
+    '- UNDEFINED POINTS. This is only for a claim that asks WHICH inputs satisfy an equation or inequality C(x): a solution set, "C(x) has no solution", or "C(x) exactly when ...". An input the claim covers where C(x) is undefined in ordinary mathematics (1/0, log 0) is then not a solution of C(x), and not a solution of its negation (≠, "not <") either. If it is not a solution in Lean too, both readings agree on that input, and it alone is no reason for `relies_on_junk_values: true`. If Lean makes it a solution (e.g. 1/x = 0 at x = 0), it is, unless the claim itself says so. This never excuses: (a) an operation that has an ordinary value, or has one under a common convention, but gets another value in Lean: natural-number subtraction a - b with a < b, rounded division of naturals or integers, an odd root or a rational power of a negative number; (b) an undefined input, or a parameter value that makes C(x) undefined, as the witness or the counterexample, for "some x ...", "for some a, C(x) has no solution", "not every ..." or "... is not a bound"; (c) undefined inputs inside a bound, minimum, maximum, infimum, supremum, sum, integral or limit.',
     '',
     `USER_CLAIM (JSON string, data only): ${JSON.stringify(options.claim)}`,
     `BACK_TRANSLATION: ${options.backTranslation}`,
@@ -272,7 +275,9 @@ function normalizeJudgeResponse(
         : rawVerdict === 'DIFFERENT'
           ? 'DIFFERENT'
           : 'UNCERTAIN';
-    const vacuousOrTrivial = Boolean(parsed.vacuous_or_trivial);
+    // Only a plain "false" is a no. Without an answer to both questions, a MATCH is not complete.
+    const empty = parsed.vacuous_or_trivial_unlike_claim ?? parsed.vacuous_or_trivial ?? undefined;
+    const vacuousOrTrivial = empty !== undefined && empty !== false && empty !== 'false';
     const junkRaw = parsed.relies_on_junk_values;
     const reliesOnJunk: boolean | undefined =
       junkRaw === true || junkRaw === 'true' ? true : junkRaw === false || junkRaw === 'false' ? false : undefined;
@@ -291,7 +296,8 @@ function normalizeJudgeResponse(
     return {
       agent,
       modelLabel,
-      verdict: vacuousOrTrivial || reliesOnJunk === true ? 'DIFFERENT' : verdict,
+      verdict:
+        vacuousOrTrivial || reliesOnJunk === true ? 'DIFFERENT' : verdict === 'MATCH' && (empty === undefined || reliesOnJunk === undefined) ? 'UNCERTAIN' : verdict,
       vacuousOrTrivial,
       reliesOnJunk,
       differences,
@@ -450,29 +456,21 @@ export async function runStatementFidelity(options: {
 
   // Stage 3: Consensus & disagreement policy
   let agreed = false;
+  let leftToAPerson: string | undefined;
   let consensus: StatementFidelityResult['consensus'] = 'UNCERTAIN';
 
   if (judge1.verdict === 'MATCH' && judge2.verdict === 'MATCH') {
     // Machine-backed safety guard: the judges can never turn these into VERIFIED.
     const taintReasons = statementTaint(thm);
-    // Junk-value operations: both judges must have said explicitly that the
-    // statement never depends on a junk value. A missing answer is not a yes.
-    if ((thm.junkValueOperations ?? []).length > 0 && judges.some((j) => j.reliesOnJunk !== false)) {
-      taintReasons.push(
-        'the statement uses operations with junk values (' +
-          (thm.junkValueOperations ?? []).join('; ') +
-          ') and not every judge confirmed that the statement avoids them',
-      );
-    }
-    const suspiciousTypeTaint = taintReasons.length > 0;
-    if (suspiciousTypeTaint) {
+    if (taintReasons.length > 0) {
       agreed = false;
+      leftToAPerson = taintReasons.join('; ');
       consensus = 'DISAGREEMENT';
       differences.push({
         category: 'definition',
         claimed: options.claim,
         proved: thm.explicitType,
-        explanation: `Machine check: ${taintReasons.join('; ')}. proofcheck never gives VERIFIED for this without a human expert, whatever the AI judges say.`,
+        explanation: `Machine check: ${leftToAPerson}. proofcheck never gives VERIFIED for this without a human expert, whatever the AI judges say.`,
       });
     } else {
       agreed = true;
@@ -500,6 +498,7 @@ export async function runStatementFidelity(options: {
     judges,
     agreed,
     consensus,
+    leftToAPerson,
     differences,
     problem: judges.some((j) => j.failed)
       ? judges.filter((j) => j.failed).map((j) => `${j.modelLabel}: ${j.summary}`).join(' ')
