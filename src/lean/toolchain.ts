@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CouldNotCheckError } from '../errors.js';
 import { endFamily, watchUse } from '../limits.js';
 
 export interface ToolchainStatus {
@@ -203,6 +204,8 @@ export interface CommandResult {
   timedOut: boolean;
   /** Why it was stopped for using too much of the computer, if it was */
   stopped?: string;
+  /** Killed, but not by proofcheck: mostly by the system, when memory ran out */
+  killed?: boolean;
 }
 
 /** A program that prints more than this is stopped. */
@@ -289,8 +292,10 @@ export function runProcess(
     child.on('close', (code, signal) => {
       endWatch();
       if (timer) clearTimeout(timer);
+      const exit = timedOut ? 124 : (code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1));
       resolve({
-        code: timedOut ? 124 : (code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1)),
+        code: exit,
+        killed: exit === 137 && !stopped && !tooMuch,
         stdout,
         stderr: tooMuch ? `${stderr}\nStopped: it printed more than ${MAX_OUTPUT_CHARS / 1024 / 1024} MB.` : stderr,
         timedOut,
@@ -303,6 +308,17 @@ export function runProcess(
     }
     child.stdin.end();
   });
+}
+
+/**
+ * Throws when Lean was killed: that says nothing about the proof. When lake started it, or another
+ * program that it needs, lake itself ends with 1 and tells how that one ended.
+ */
+export function mustNotBeKilled(res: Pick<CommandResult, 'code' | 'killed' | 'stdout' | 'stderr'>): void {
+  if (!res.killed && !(res.code !== 0 && /\bexited with (?:code )?137\s*$/m.test(`${res.stdout}\n${res.stderr}`))) return;
+  throw new CouldNotCheckError(
+    'Lean was killed before it was done, so this proof was not checked. Mostly this means that the computer ran out of memory. Close other programs and try again.',
+  );
 }
 
 export function formatGuidedLeanSetup(status: ToolchainStatus): string {

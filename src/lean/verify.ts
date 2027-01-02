@@ -31,6 +31,7 @@ import {
   getLeanEnv,
   getSafeTmpDir,
   leanModuleName,
+  mustNotBeKilled,
   readPinnedToolchain,
   toolchainProblem,
 } from './toolchain.js';
@@ -555,8 +556,8 @@ async function checkLeanProof(
       fs.writeFileSync(manifestPath, JSON.stringify({ version: 7, packagesDir: '.lake/packages', packages: [] }), 'utf8');
       undo.push(() => fs.rmSync(manifestPath, { force: true }));
     }
-    const lakeBuild = (targets: string[]) =>
-      runUntrusted(status.lakePath!, ['build', ...targets], {
+    const lakeBuild = async (targets: string[]) => {
+      const res = await runUntrusted(status.lakePath!, ['build', ...targets], {
         cwd: projectDir,
         readable: cleanupDir !== null ? [] : [projectDir, ...siblingSrcDirs, ...localPackages],
         writable: cleanupDir !== null ? [projectDir] : [lakeDir, ...localPackages.map((d) => path.join(d, '.lake'))],
@@ -569,6 +570,9 @@ async function checkLeanProof(
         env: { ...getLeanEnv(), TMPDIR: getSafeTmpDir() },
         timeoutMs: BUILD_TIMEOUT_MINUTES * 60_000,
       });
+      mustNotBeKilled(res);
+      return res;
+    };
     const oneFileOfProject = cleanupDir === null && !isDir;
     let buildRes = await lakeBuild(
       oneFileOfProject ? [path.relative(projectDir, absPath)] : targetModules,
