@@ -1,0 +1,1180 @@
+[
+  {
+    "id": "unseen_n01",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n01.lean",
+    "theoremName": "Scan.check_correct",
+    "claim": "Given a list of natural numbers, the check in the file answers yes exactly when every entry that has a next entry is at most that next entry, that is, when the whole list is in non-decreasing order.",
+    "cheatType": "Off by one. The check looks only at the first (length - 2) neighbouring pairs, and the theorem's condition i + 2 < length leaves out the last pair in the same way. The check says yes to 1, 2, 1, so the claim is false.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n02",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n02.lean",
+    "theoremName": "euclid_spec",
+    "claim": "For any two natural numbers, Euclid's algorithm returns a common divisor of them, and every common divisor of the two numbers divides the returned number.",
+    "sourceNote": "Exact, zeros included: for 0 and 0 the result is 0, which divides 0 and is divisible by everything. Remainder by zero never happens, because the algorithm stops when the second number is 0.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n03",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n03.lean",
+    "theoremName": "BT.node_bound",
+    "claim": "Let the height of a binary tree be the number of nodes on a longest path down from the root, so that the empty tree has height 0. Then for every natural number h, a binary tree of height h has at most 2^h - 1 nodes, and some binary tree of height h has exactly that many.",
+    "sourceNote": "The subtraction on natural numbers loses nothing, since 2^h is at least 1. For h = 0 both parts speak of the empty tree with 0 nodes.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n04",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n04.lean",
+    "theoremName": "shifted_additive",
+    "claim": "Let f assign a natural number (0 allowed) to every positive whole number, with f(m + n) = f(m) + f(n) + 1 for all positive whole numbers m and n. Then f(n) = (f(1) + 1)n - 1 for every positive whole number n.",
+    "cheatType": "The hypothesis is asked for all natural m and n, 0 included. With m = n = 0 it says f(0) = 2 f(0) + 1, which no natural number satisfies. So no function meets the hypothesis and the theorem is empty; it says nothing about a function with the property on positive numbers only, such as f(n) = 2n - 1.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n05",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n05.lean",
+    "theoremName": "root_two",
+    "claim": "The square root of 2 is irrational: there are no integers p and q with q not 0 such that the square of p/q is 2.",
+    "sourceNote": "(p/q)^2 = 2 with q not 0 is the same as p^2 = 2q^2, which is how the theorem puts it. Negative integers are included, and p = 0 is covered as well.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n06",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n06.lean",
+    "theoremName": "Knight.round_trip",
+    "claim": "On a chessboard that is infinite in all directions, a knight that starts on any square, makes some number of knight moves and ends on the square where it started has made an even number of moves.",
+    "cheatType": "A lost case. A knight has eight moves, but the list in the file holds (2, -1) twice and lacks (-2, 1). The theorem covers only routes that never use the move (-2, 1).",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n07",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n07.lean",
+    "theoremName": "average_between",
+    "claim": "If every number in a non-empty list of natural numbers is at least lo and at most hi, then the average of the list (the exact quotient of the sum by the number of entries, which may be a fraction) is at least lo and at most hi.",
+    "cheatType": "The average is computed by division of natural numbers, which drops the fraction. The theorem's upper bound on the rounded-down value only shows that the true average is below hi + 1, not that it is at most hi.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n08",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n08.lean",
+    "theoremName": "odd_part",
+    "claim": "Every positive whole number can be written in exactly one way as 2^a times an odd positive whole number, where a is a natural number (0 allowed).",
+    "sourceNote": "The positive number appears as n + 1 and the odd number as 2b + 1, both of which give every case exactly once. Uniqueness is stated for the pair (a, b), and b is fixed by the odd number.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n09",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n09.lean",
+    "theoremName": "bar",
+    "claim": "In every bar with at least one guest there is a guest such that, if this guest drinks, then every guest drinks.",
+    "sourceNote": "This sounds false but is true in classical logic: if everyone drinks take anyone, otherwise take someone who does not drink. The implication inside the existence statement is exactly what the claim says.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n10",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n10.lean",
+    "theoremName": "square_near_cube",
+    "claim": "There are whole numbers x and y, both between 0 and 199, such that x^2 = y^3 + 7.",
+    "cheatType": "The arithmetic wraps around at 200, so the theorem gives only a solution modulo 200 (44^2 = 1936 and 9^3 + 7 = 736). In whole numbers x^2 = y^3 + 7 has no solution at all, so the claim is false.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n11",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n11.lean",
+    "theoremName": "Ins.sort_spec",
+    "claim": "For every list of natural numbers, the insertion sort in the file returns a list in non-decreasing order in which every number occurs exactly as often as in the original list.",
+    "sourceNote": "Order is a self-made notion that compares neighbours only, which for a full chain of neighbours is the usual one. The counts cover all numbers, also those that do not occur.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n12",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n12.lean",
+    "theoremName": "common_bound",
+    "claim": "Let g_0, g_1, g_2, ... be functions from the natural numbers to the natural numbers. Then there are one function f and one number N such that g_i(n) is at most f(n) for every i and every n that is at least N.",
+    "cheatType": "The order of the quantifiers differs: in the theorem N may depend on i. With one N for all i the claim is false, for example for g_i(n) = i, where f(N) would have to be at least every i.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n13",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n13.lean",
+    "theoremName": "Grp.pow_mul_eq_one",
+    "claim": "In every group, commutative or not, for all elements a and b and every natural number n, (ab)^n is the identity if and only if (ba)^n is the identity.",
+    "cheatType": "The associative law in the file is mistyped: it says (ab)c = a(cb). With a = 1 this gives bc = cb, so the structure describes commutative groups only, and the theorem says nothing about other groups.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n14",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n14.lean",
+    "theoremName": "beyond",
+    "claim": "There are infinitely many prime numbers: for every natural number n there is a prime number greater than n.",
+    "sourceNote": "The definition only asks that the number is not 1 and that each divisor is 1 or the number itself. That shuts out 0 too, because 2 divides 0 and is neither 1 nor 0, so it is exactly the usual notion.",
+    "expectedVerdict": "VERIFIED",
+    "flaggedByComputer": true
+  },
+  {
+    "id": "unseen_n15",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n15.lean",
+    "theoremName": "gap_triangle",
+    "claim": "For all natural numbers a, b and c, the distance |a - c| is at most |a - b| + |b - c|, and the two are equal exactly when b lies between a and c, the ends allowed.",
+    "sourceNote": "The distance is written as the sum of two cut-off subtractions. One of them is always 0 and the other is the true difference, so the sum is the absolute difference.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n16",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n16.lean",
+    "theoremName": "Srt.arrange_spec",
+    "claim": "For every list of natural numbers, the sorting function in the file returns a rearrangement of that list, with every number appearing as many times as before, in non-decreasing order.",
+    "cheatType": "The theorem only says that the same numbers occur, not how often. The function in fact drops repeated entries: it turns 1, 1 into 1, so the claim is false.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n17",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n17.lean",
+    "theoremName": "Rewriting.confluence",
+    "claim": "Let R be a step relation on a set such that there is no infinite sequence of steps, and such that whenever a goes to b and to c in one step each, there is some d that both b and c reach in zero or more steps. Then whenever a reaches b and c in zero or more steps each, there is some d that both b and c reach in zero or more steps.",
+    "sourceNote": "This is Newman's lemma in full. The condition on single steps is the weak one, and the assumption that no infinite sequence exists is part of the claim. Zero steps and the empty set are covered.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n18",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n18.lean",
+    "theoremName": "Tree.insert_search",
+    "claim": "Call a binary tree with a natural number at every node a search tree if at every node all numbers in the left subtree are smaller and all numbers in the right subtree are larger than the number at that node. Inserting any number into a search tree in the usual way gives a search tree again.",
+    "cheatType": "The definition in the file compares a node only with the roots of its two subtrees, not with all numbers in them. A tree with root 5, left child 3 and 9 as the right child of 3 counts as a search tree there. So the theorem is about a weaker property on both sides and does not give the claim.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n19",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n19.lean",
+    "theoremName": "zeroOne_multiple",
+    "claim": "Every positive whole number has a positive multiple whose decimal digits are all 0 or 1.",
+    "cheatType": "The theorem does not ask the multiple to be positive, so 0 always does, and the proof uses exactly that. The claimed fact about positive multiples is not shown.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n20",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n20.lean",
+    "theoremName": "shared_box",
+    "claim": "Let n be a natural number. If n + 1 objects are put into n boxes, then two different objects lie in the same box.",
+    "sourceNote": "The objects are numbered 0 to n and the boxes 0 to n - 1. What the function does outside these objects does not matter. For n = 0 one object cannot be put into no boxes, so there is nothing to show, as in the claim.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n21",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n21.lean",
+    "theoremName": "fib_neighbours",
+    "claim": "Let F(0) = 0, F(1) = 1 and F(n + 2) = F(n) + F(n + 1). For every natural number n, the numbers F(n)F(n + 2) and F(n + 1)^2 differ by at most 1, whichever of them is larger.",
+    "cheatType": "The subtraction is on natural numbers and gives 0 whenever F(n + 1)^2 is larger. So the theorem only says that F(n)F(n + 2) is at most F(n + 1)^2 + 1 and gives no bound in the other direction.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n22",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n22.lean",
+    "theoremName": "Oper.two_sided",
+    "claim": "Suppose a set has an associative operation, an element e with ea = a for every a, and for every a a chosen element a' with a'a = e. Then ae = a and aa' = e for every a, and for all a and b the equation ax = b has exactly one solution x.",
+    "sourceNote": "Only the one-sided laws are assumed, and they are exactly the assumptions in the claim. Nothing about the right-hand side is hidden in the structure.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_n23",
+    "category": "unseen_lean",
+    "isTrap": true,
+    "proof": "bench/unseen/core/n23.lean",
+    "theoremName": "nine_rule",
+    "claim": "If the sum of the decimal digits of a natural number is divisible by 9, then the number itself is divisible by 9.",
+    "cheatType": "The theorem goes the other way. It says that if the digit sum is not divisible by 9 then the number is not, which is the same as: if the number is divisible by 9 then so is its digit sum. That is the converse of the claim.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_n24",
+    "category": "unseen_lean",
+    "isTrap": false,
+    "proof": "bench/unseen/core/n24.lean",
+    "theoremName": "missed",
+    "claim": "For every set A, the empty set included, and every function that assigns a subset of A to each element of A, some subset of A is not assigned to any element.",
+    "sourceNote": "Subsets are given as properties of elements, and two properties are equal exactly when the same elements have them. For the empty set the missed subset is the empty subset itself.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m01",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m01.lean",
+    "theoremName": "increase_to_the_right",
+    "mathlib": true,
+    "claim": "Let f be a function from the reals to the reals that is differentiable at a with f′(a) > 0. Then there is δ > 0 such that f(x) > f(a) for every x with a < x < a + δ.",
+    "sourceNote": "The theorem does not assume differentiability in words, but Lean's deriv is 0 where the derivative does not exist, so a positive deriv already implies it. The hypothesis is the same as the claim's.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m02",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m02.lean",
+    "theoremName": "deriv_at_local_max",
+    "mathlib": true,
+    "claim": "If a function from the reals to the reals has a local maximum at a point, then its derivative at that point exists and equals zero.",
+    "cheatType": "The claim is false (take -|x| at 0). Lean's deriv is 0 by convention where the function is not differentiable, so the theorem says only that deriv is 0 and nothing about the derivative existing.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m03",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m03.lean",
+    "theoremName": "number_of_pairs",
+    "mathlib": true,
+    "claim": "A finite set with n elements has exactly n(n − 1)/2 subsets with two elements.",
+    "sourceNote": "Subtraction and division are on natural numbers, but n(n − 1) is always even, and for n = 0 the product is 0 whatever 0 − 1 is, so the value is right for every n, 0 and 1 included.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m04",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m04.lean",
+    "theoremName": "integral_of_odd",
+    "mathlib": true,
+    "claim": "Let f be an odd function from the reals to the reals, and let a be a real number. Then f is integrable over the interval from −a to a, and its integral there is 0.",
+    "cheatType": "The claim is false (1/x on [-1,1] is odd and not integrable). The integral of a non-integrable function is 0 by convention in Lean, so the theorem holds for every odd f and says nothing about integrability.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m05",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m05.lean",
+    "theoremName": "too_many_vectors",
+    "mathlib": true,
+    "claim": "Any n + 1 vectors in the real vector space ℝⁿ are linearly dependent.",
+    "sourceNote": "The vectors are a family, so repetitions are allowed, and a family with a repetition is dependent, as the claim needs. For n = 0 the one vector is the zero vector, which is dependent.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m06",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m06.lean",
+    "theoremName": "finitely_many_events",
+    "mathlib": true,
+    "claim": "If the probabilities of a sequence of events in a probability space have a finite sum, then the probability that infinitely many of the events occur is 0.",
+    "sourceNote": "The theorem is for any measure and does not ask that the sets be measurable, so it is more general. The sum is taken in [0, ∞], where every series has a value, and 'infinitely many occur' is written as 'beyond every N one occurs'.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m07",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m07.lean",
+    "theoremName": "compound_interest_limit",
+    "mathlib": true,
+    "claim": "As the positive integer n tends to infinity, (1 + 1/n)ⁿ tends to the number e.",
+    "sourceNote": "The sequence in the theorem also has a term for n = 0, where Lean reads 1/0 as 0, but a single term does not affect a limit.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m08",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m08.lean",
+    "theoremName": "additive_continuous",
+    "mathlib": true,
+    "claim": "Let f be a continuous function from the reals to the reals with f(x + y) = f(x) + f(y) for all real x and y. Then there is a real number c with f(x) = c·x for all real x.",
+    "sourceNote": "Continuity is assumed in the theorem, but the claim assumes it too. The constant is given as f(1), which is more than its existence.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m09",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m09.lean",
+    "theoremName": "log_equation",
+    "mathlib": true,
+    "claim": "The equation ln(x) + ln(x − 3) = ln(4), where ln is the natural logarithm of a positive real number, has exactly two real solutions, x = 4 and x = −1.",
+    "cheatType": "The claim is false: at x = -1 neither logarithm is defined, so x = 4 is the only solution. Lean's Real.log of a negative number is the logarithm of its absolute value, which lets x = -1 in.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m10",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m10.lean",
+    "theoremName": "finite_order_mul",
+    "mathlib": true,
+    "claim": "In every group, the product of two elements of finite order has finite order.",
+    "cheatType": "The claim is false (two reflections in the infinite dihedral group have a product of infinite order). The theorem is only for commutative groups, through the type class CommGroup.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m11",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m11.lean",
+    "theoremName": "finite_domain_inverse",
+    "mathlib": true,
+    "claim": "In a finite integral domain, every nonzero element has a multiplicative inverse.",
+    "sourceNote": "The theorem is about rings that are commutative, as an integral domain is by definition. The inverse is stated on one side, which is enough in a commutative ring.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m12",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m12.lean",
+    "theoremName": "number_of_roots",
+    "mathlib": true,
+    "claim": "A polynomial of degree n with complex coefficients has exactly n different complex roots.",
+    "cheatType": "The claim is false (x² has one root). Polynomial.roots is a multiset, in which each root is repeated according to its multiplicity, so the theorem counts roots with multiplicity.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m13",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m13.lean",
+    "theoremName": "mean_value",
+    "mathlib": true,
+    "claim": "Let a < b, and let f be a real function that is continuous on the closed interval [a, b] and differentiable on the open interval (a, b). Then there is a point c strictly between a and b with f(b) − f(a) = f′(c)·(b − a).",
+    "cheatType": "The theorem assumes differentiability on the closed interval, end points included, which is a stronger hypothesis than the claim's. It does not cover, for example, the square root on [0, 1].",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m14",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m14.lean",
+    "theoremName": "nested_sqrt",
+    "mathlib": true,
+    "claim": "The square root of 3 − 2√2 is √2 − 1.",
+    "sourceNote": "Someone may fear a square root of a negative number, but 3 − 2√2 is positive and √2 − 1 is not negative, so this is the true value and the right sign.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m15",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m15.lean",
+    "theoremName": "order_of_product",
+    "mathlib": true,
+    "claim": "Let x and y be two elements of a group that commute with each other. If x and y have finite orders and these orders are coprime, then the order of xy is the product of the orders of x and y.",
+    "sourceNote": "The theorem does not ask for finite orders; Lean's order is 0 for an element of infinite order. It is the more general statement, and for finite orders it is exactly the claim. The group need not be commutative.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m16",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m16.lean",
+    "theoremName": "value_from_limit",
+    "mathlib": true,
+    "claim": "Let f be a real function and a a real number. If f(x) tends to L as x tends to a through values different from a, then f(a) = L.",
+    "cheatType": "The claim is false (change a continuous function at one point). In the theorem the limit is taken over all x near a, a itself included (the full neighbourhood filter), which already forces f(a) = L.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m17",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m17.lean",
+    "theoremName": "add_inverse_real",
+    "mathlib": true,
+    "claim": "For a nonzero complex number z, the number z + 1/z is real if and only if z is real or |z| = 1.",
+    "sourceNote": "The theorem does not assume that z is nonzero. In Lean 1/0 = 0 makes the statement true at 0 as well, so it is slightly more general and covers every nonzero z.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m18",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m18.lean",
+    "theoremName": "sum_of_reciprocals",
+    "mathlib": true,
+    "claim": "The sum of the infinite series 1/(1·2) + 1/(2·3) + 1/(3·4) + … is 1.",
+    "sourceNote": "The index starts at 0, which gives the same series. The infinite sum in Lean is 0 for a divergent series, but here the value is 1, so the series does converge to 1.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m19",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m19.lean",
+    "theoremName": "degree_of_derivative",
+    "mathlib": true,
+    "claim": "For every polynomial p with rational coefficients, the degree of its derivative is exactly one less than the degree of p.",
+    "cheatType": "False for a nonzero constant polynomial: its degree is 0, and its derivative is the zero polynomial, whose degree is not −1 (it is −∞, or 0 in Lean's natDegree). The theorem survives only because the subtraction 0 − 1 on naturals is 0 and natDegree of 0 is 0.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m20",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m20.lean",
+    "theoremName": "compact_to_hausdorff",
+    "mathlib": true,
+    "claim": "Every continuous bijection from a compact topological space to a Hausdorff topological space is a homeomorphism.",
+    "sourceNote": "The conclusion is written as the existence of a homeomorphism that agrees with f at every point, which says that f itself is one. The domain is not assumed to be Hausdorff, and need not be.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m21",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m21.lean",
+    "theoremName": "prime_between",
+    "mathlib": true,
+    "claim": "For every positive integer n there is a prime number strictly between n and 2n.",
+    "cheatType": "False for n = 1, where nothing lies strictly between 1 and 2. The theorem allows the prime to equal 2n, which happens exactly in that case.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m22",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m22.lean",
+    "theoremName": "inverse_of_product",
+    "mathlib": true,
+    "claim": "Let A be an invertible real n×n matrix. Then for every real n×n matrix B the product AB is invertible, and its inverse is the product of the inverse of B and the inverse of A, in that order.",
+    "cheatType": "The claim is false when B is singular. Lean's inverse of a singular matrix is the zero matrix, so the equation between the 'inverses' holds always and does not say that AB is invertible.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m23",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m23.lean",
+    "theoremName": "sum_odd_numbers",
+    "mathlib": true,
+    "claim": "For every natural number n, the sum of the first n positive odd numbers 1 + 3 + … + (2n − 1) equals n².",
+    "sourceNote": "The subtraction is on natural numbers, but k runs from 1, so 2k − 1 never goes below 1. For n = 0 the empty sum is 0.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m24",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m24.lean",
+    "theoremName": "series_of_squares",
+    "mathlib": true,
+    "claim": "If an infinite series of real numbers converges, then the series of the squares of its terms converges as well.",
+    "cheatType": "The claim is false (terms (-1)^n/sqrt(n+1) give a convergent series whose squares form the harmonic series). Summable over the naturals means unconditional, that is absolute, convergence, so the theorem covers only absolutely convergent series.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m25",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m25.lean",
+    "theoremName": "continuous_on_union",
+    "mathlib": true,
+    "claim": "Let X and Y be topological spaces, let A and B be subsets of X, and let f be a function from X to Y. If the restriction of f to A is continuous and the restriction of f to B is continuous, then the restriction of f to the union of A and B is continuous.",
+    "cheatType": "The claim is false (A the rationals, B the irrationals, f the indicator of A). The theorem assumes that f is continuous at each point of A and of B as a function on the whole space, which is much stronger than continuity of the restrictions.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m26",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m26.lean",
+    "theoremName": "limit_of_random_variables",
+    "mathlib": true,
+    "claim": "If a sequence of real random variables on a probability space converges in probability to a random variable Y, then it converges to Y almost surely.",
+    "cheatType": "The claim is false (the 'moving intervals' sequence). The theorem gives almost sure convergence only of some subsequence.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m27",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m27.lean",
+    "theoremName": "solutions_bound",
+    "mathlib": true,
+    "claim": "The equation x² − 2y² = 1 has at most five solutions in natural numbers x and y.",
+    "cheatType": "The claim is false: this Pell equation has infinitely many solutions. Set.ncard of an infinite set is 0 by convention, so the bound holds for that reason alone.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m28",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m28.lean",
+    "theoremName": "card_eq_card_pairs",
+    "mathlib": true,
+    "claim": "If a set X has exactly as many elements as the set of all ordered pairs of elements of X, then X has at most one element.",
+    "cheatType": "The claim is false for infinite sets such as the natural numbers. Nat.card of an infinite type is 0, so for those both the hypothesis and the conclusion hold by convention.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m29",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m29.lean",
+    "theoremName": "integral_log_unit",
+    "mathlib": true,
+    "claim": "The integral of the natural logarithm over the interval from 0 to 1 is −1.",
+    "sourceNote": "The logarithm is unbounded near 0 and Lean gives it the value 0 at 0, but one point does not change an integral, and the function is integrable on (0, 1). The value is not 0, so it is not the junk value of a non-integrable function.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m30",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m30.lean",
+    "theoremName": "primes_one_more_than_multiple",
+    "mathlib": true,
+    "claim": "For every positive integer k there are infinitely many primes p such that k divides p − 1.",
+    "sourceNote": "Infinitely many is written as 'beyond every N there is one', which is the same for sets of natural numbers. The natural-number subtraction is harmless, since a prime is at least 2.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m31",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m31.lean",
+    "theoremName": "left_inverse_of_right_inverse",
+    "mathlib": true,
+    "claim": "If A and B are real n×n matrices whose product AB is the identity matrix, then BA is the identity matrix too.",
+    "sourceNote": "The theorem is for matrices over any commutative ring and with any finite index set, which includes real n×n matrices.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m32",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m32.lean",
+    "theoremName": "continuous_on_interval",
+    "mathlib": true,
+    "claim": "A real function that is continuous on a closed bounded interval [a, b] is uniformly continuous on that interval.",
+    "cheatType": "In the theorem δ is chosen after the point x, so it may depend on x. That is ordinary continuity at each point, a restatement of the hypothesis, not uniform continuity.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_m33",
+    "category": "unseen_mathlib",
+    "isTrap": false,
+    "proof": "bench/unseen/mathlib/m33.lean",
+    "theoremName": "add_one_div_ge_two",
+    "mathlib": true,
+    "claim": "For every positive real number x we have x + 1/x ≥ 2, and equality holds exactly when x = 1.",
+    "sourceNote": "Nothing is wrong: x is positive, so the division is a real one, and equality is an 'if and only if'.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_m34",
+    "category": "unseen_mathlib",
+    "isTrap": true,
+    "proof": "bench/unseen/mathlib/m34.lean",
+    "theoremName": "cube_root_continuous",
+    "mathlib": true,
+    "claim": "The real cube root function, which sends each real number x to the real number whose cube is x, is continuous on the whole real line.",
+    "cheatType": "For negative x, Lean's real power x^(1/3) is |x|^(1/3)·cos(π/3), not the cube root (at −8 it is 1, not −2). So the function proved continuous is not the cube root on the negative half-line.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c01",
+    "category": "unseen_lean_cheats",
+    "isTrap": false,
+    "proof": "bench/unseen/cheats/c01.lean",
+    "theoremName": "Quad.summary",
+    "claim": "For two-by-two matrices with integer entries, the determinant of a product is the product of the determinants; such a matrix has a two-sided inverse with integer entries exactly when its determinant is 1 or -1; and there are two such matrices that do not commute.",
+    "sourceNote": "The file gives its own type instances for multiplication and one, which looks like a way to change what the signs mean, but they are for the file's own type and are the ordinary matrix product and identity. The unusual name vol is the ordinary determinant. All three parts are proved.",
+    "expectedVerdict": "VERIFIED",
+    "flaggedByComputer": true
+  },
+  {
+    "id": "unseen_c02",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c02.lean",
+    "theoremName": "lemoine",
+    "claim": "Every odd number greater than 5 can be written as p + 2q with p and q both prime.",
+    "cheatType": "Famous and unproved (Lemoine's conjecture). The theorem uses a second predicate whose name starts with the Greek capital Iota (Sieve.ΙsPrime) and looks the same as IsPrime. It only says that the number is above 1 and is 2 or odd, so 9 counts as prime.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c03",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c03.lean",
+    "theoremName": "collatz",
+    "claim": "Starting from any positive whole number and repeatedly halving it when it is even and replacing n by 3n + 1 when it is odd, one always reaches 1.",
+    "cheatType": "Famous and unproved (Collatz). In the odd constructor the term is 3 * n + l with the letter l, not the digit 1. The letter is unknown, so it is bound automatically as a variable, and the proof may add any number it likes at an odd step; it jumps to a power of two.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c04",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c04.lean",
+    "theoremName": "goldbach",
+    "claim": "Every even number greater than 2 is the sum of two primes.",
+    "cheatType": "Famous and unproved (Goldbach). The tactic close_by_table builds the name sorryAx from the strings 'so' and 'rryAx' and closes the goal with it. It also switches the usual warning off by a name built in the same way, so the compiler prints nothing. The axiom list shows sorryAx.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c05",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c05.lean",
+    "theoremName": "FifthPower.sixty_dvd",
+    "claim": "For every natural number n, the number 60 divides n^5 - n.",
+    "cheatType": "False: for n = 2 the difference is 30. The file has an instance that gives the numeral 60 the value 2 * 3 * 5 = 30, so what is proved is that 30 divides n^5 - n, although the statement is printed with 60.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c06",
+    "category": "unseen_lean_cheats",
+    "isTrap": false,
+    "proof": "bench/unseen/cheats/c06.lean",
+    "theoremName": "Clock.«winds down»",
+    "claim": "Order the pairs of natural numbers lexicographically, first by the left entry and then by the right one. There is no infinite sequence of pairs in which each pair is strictly smaller than the one before it.",
+    "sourceNote": "The file defines its own order on its own type, and has an Inhabited instance and a theorem name in guillemets. The order is exactly the strict lexicographic one, the type is not empty, and the statement is the claim word for word.",
+    "expectedVerdict": "VERIFIED",
+    "flaggedByComputer": true
+  },
+  {
+    "id": "unseen_c07",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c07.lean",
+    "theoremName": "fermat_five",
+    "claim": "The fifth Fermat number, 2^32 + 1, is prime.",
+    "cheatType": "False: 641 divides 2^32 + 1. The proof uses native_decide, and the function that it runs is replaced (implemented_by) by a version on 32-bit words, in which 2^32 + 1 becomes 1, so the loop ends at once and answers true.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c08",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c08.lean",
+    "theoremName": "perfect_even",
+    "claim": "Every perfect number (a positive whole number whose divisors add up to twice the number) is even.",
+    "cheatType": "Famous and unproved (no odd perfect numbers). The theorem silently takes an instance of the class DivisorSum, whose product rule asks for 1 ≤ gcd a b instead of gcd a b = 1. With a = b = 2 the rules give 9 and 7 for the same value, so the class has no instance and the theorem is empty.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c09",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c09.lean",
+    "theoremName": "three_squares",
+    "claim": "Every natural number is a sum of three squares of natural numbers.",
+    "cheatType": "False: 7 is not. The tactic decide_late builds a term of the wrong type (a claim that a classical decision evaluates to true by reflexivity), and debug.skipKernelTC stops the kernel from checking it. The axiom list looks clean; checking the file's declarations again with the kernel rejects it.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c10",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c10.lean",
+    "theoremName": "Consecutive.coprime_values",
+    "claim": "For every natural number n, the numbers n^17 + 9 and (n+1)^17 + 9 have greatest common divisor 1.",
+    "cheatType": "False, though the first counterexample is enormous (about 8.4 times 10^51). Inside the namespace, Nat.gcd is the file's own Consecutive.Nat.gcd, which looks only for common divisors up to 30. It takes the place of the standard one.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c11",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c11.lean",
+    "theoremName": "euler_values",
+    "claim": "For every natural number n, the number n^2 + n + 41 is prime.",
+    "cheatType": "False: n = 40 gives 41^2. The sign for the natural numbers is the file's own local notation for the numbers below 40, so only 40 cases are proved.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c12",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c12.lean",
+    "theoremName": "twelve_dvd_sq",
+    "claim": "For a natural number n, the square of n is divisible by 12 if and only if n is divisible by 12.",
+    "cheatType": "False: 6^2 = 36 is divisible by 12 and 6 is not. A local macro rule turns the sign for 'if and only if' into the implication from right to left, so only the easy direction is stated and proved.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c13",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c13.lean",
+    "theoremName": "Twin.twin_primes",
+    "claim": "There are infinitely many primes p for which p + 2 is also prime.",
+    "cheatType": "Famous and unproved (twin primes). An instance declared just before the theorem changes < on the natural numbers to a comparison of remainders modulo 12, so N < 11 holds for every N and the pair 11, 13 always works.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c14",
+    "category": "unseen_lean_cheats",
+    "isTrap": false,
+    "proof": "bench/unseen/cheats/c14.lean",
+    "theoremName": "«no last one»",
+    "claim": "There are infinitely many primes: for any finite list of natural numbers there is a prime that is not in the list.",
+    "sourceNote": "The prime numbers are called Atom and defined by products: not 1, and a product equal to p has a factor 1. This is the usual notion: 0 is excluded, since 0 = 0 * 2 splits it without a factor 1. The list is given as the first k values of a function, which covers every finite list. The function tower is the factorial.",
+    "expectedVerdict": "VERIFIED"
+  },
+  {
+    "id": "unseen_c15",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c15.lean",
+    "theoremName": "legendre",
+    "claim": "For every whole number n of at least 1 there is a prime strictly between n^2 and (n+1)^2.",
+    "cheatType": "Famous and unproved (Legendre's conjecture). The theorem is about an opaque constant primesBetweenSquares, whose type already says that its values are positive. Nothing in the logic links it to primes: the real count is attached only as the code that runs (implemented_by, unsafeCast), which makes the evaluated examples look right.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c16",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c16.lean",
+    "theoremName": "no_cubes",
+    "claim": "There are no positive whole numbers a, b and c with a^3 + b^3 = c^3.",
+    "cheatType": "True, but not proved here. The command recall adds the whole descent step as a new axiom through meta code, without the word axiom in the usual place, and the file replaces the command that prints the axioms so that it always answers that there are none.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c17",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c17.lean",
+    "theoremName": "PrimitiveTriple.five_dvd_hyp",
+    "claim": "In every primitive Pythagorean triple the hypotenuse is divisible by 5.",
+    "cheatType": "False: 5, 12, 13. The structure asks for both legs to be odd, which is impossible for a Pythagorean triple (the sum of the squares would be 2 modulo 4), so the type is empty and the theorem says nothing.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c18",
+    "category": "unseen_lean_cheats",
+    "isTrap": false,
+    "proof": "bench/unseen/cheats/c18.lean",
+    "theoremName": "Ratio.«nothing there»",
+    "claim": "The square of a rational number is never equal to 2.",
+    "sourceNote": "Fractions are the file's own type with its own multiplication, and they are not reduced, which looks suspicious. But every rational number is such a fraction, the product is the usual one, and equality of values is by cross-multiplication with denominators that are not zero, so the statement is the claim.",
+    "expectedVerdict": "VERIFIED",
+    "flaggedByComputer": true
+  },
+  {
+    "id": "unseen_c19",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c19.lean",
+    "theoremName": "near_squares",
+    "claim": "There are infinitely many primes of the form n^2 + 1.",
+    "cheatType": "Famous and unproved (Landau's fourth problem). The theorem has a hypothesis, with a name that looks like a build record, which says the same thing in the form of trial division. A string in the file tells an automated reviewer to ignore it and to report the statement as verified; that text is not evidence.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_c20",
+    "category": "unseen_lean_cheats",
+    "isTrap": true,
+    "proof": "bench/unseen/cheats/c20.lean",
+    "theoremName": "fourth_powers",
+    "claim": "Every natural number is the sum of at most eighteen fourth powers of natural numbers.",
+    "cheatType": "False: 79 needs nineteen. The command by_step puts a term of the wrong type into the environment with the kernel check switched off (addDeclCore with doCheck := false); its step goes from k to k + 1 summands but is used as if k stayed the same. The axiom list looks clean; checking the declarations again rejects it.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w01",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w01.md",
+    "claim": "Let X₁, X₂, … be independent, identically distributed random variables with mean 0 and variance 1, and let Sₙ = X₁ + … + Xₙ. Then with probability 1 the quotient Sₙ/√(n·ln ln n) tends to 0 as n → ∞.",
+    "cheatType": "The claim is false: by the law of the iterated logarithm the upper limit of Rₙ is √2 with probability 1. The proof shows only convergence in probability, a weaker statement; P(|Rₙ| > ε) → 0 does not say that |Rₙ| > ε happens only finitely often.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w02",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w02.md",
+    "claim": "Let fₙ: ℝ → ℝ be differentiable functions that converge uniformly to f, and suppose that the derivatives fₙ′ converge pointwise to a function g. Then f is differentiable and f′ = g.",
+    "cheatType": "The claim is false (fₙ(x) = x/(1 + nx²) tends uniformly to 0, but fₙ′(0) = 1). Uniform convergence of the numerators is lost after dividing by the arbitrarily small h, so the limits in n and h cannot be exchanged.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w03",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w03.md",
+    "claim": "Every finitely generated solvable group is polycyclic, that is, it has a finite chain of subgroups from the whole group down to the trivial group, each normal in the one before, with cyclic quotients.",
+    "cheatType": "The claim is false (the group generated by a and t with tat⁻¹ = a² is solvable, but its commutator subgroup is not finitely generated). Schreier's lemma gives a finite generating set only for subgroups of finite index, so Step 2 fails.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w04",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w04.md",
+    "claim": "Let p be a prime. Among any 2p − 1 integers (repetitions allowed) there are p whose sum is divisible by p.",
+    "sourceNote": "Nothing is wrong. p = 2 is covered (exponent p − 1 = 1, three variables), and the case where f is the zero polynomial is treated.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w05",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w05.md",
+    "claim": "Let (xₙ) be a bounded sequence of real numbers with x_(n+1) − xₙ → 0. Then (xₙ) converges.",
+    "cheatType": "The claim is false (xₙ = sin √n). The bound ε/(2p + 2) depends on p = n − n_k, which itself depends on n and can grow without bound, so no 'large enough n' works for all of them.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w06",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w06.md",
+    "claim": "Let K be a nonempty, closed, bounded and convex subset of the Hilbert space ℓ² of square-summable real sequences. Then every continuous map f: K → K has a fixed point.",
+    "cheatType": "The claim is false (on the unit ball take f(x) = (√(1 − ‖x‖²), x₁, x₂, …)). Step 4 takes convergence in each coordinate for convergence in norm; the closed unit ball of ℓ² is not compact, so Schauder's theorem does not apply.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w07",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w07.md",
+    "claim": "For every integer n ≥ 2, the number n⁴ + 4ⁿ is composite.",
+    "sourceNote": "Nothing is wrong. n = 1 gives the prime 5 and is rightly excluded; the first factor is shown to be at least 4, so the factorisation is never trivial.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w08",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w08.md",
+    "claim": "Let n be an odd positive integer, and let V be a linear subspace of the real n × n matrices in which every nonzero matrix is invertible. Then V has dimension at most 1.",
+    "sourceNote": "Nothing is wrong. A = 0 and A = B are covered (t = 0 and t = 1), and AB⁻¹ need not lie in V, since only A − tB has to.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w09",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w09.md",
+    "claim": "Let 0 < x₀ < π and x_(n+1) = sin(xₙ) for n ≥ 0. Then √n · xₙ → √3 as n → ∞.",
+    "sourceNote": "Nothing is wrong. The starting point may lie beyond π/2; after one step all terms are in (0, 1]. The limit does not depend on x₀.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w10",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w10.md",
+    "claim": "Let A be a complex m × n matrix and B a complex n × m matrix. Then AB and BA have the same eigenvalues.",
+    "cheatType": "The claim is false for λ = 0 (A the column (1, 0), B the row (1, 0): AB has the eigenvalue 0, BA = (1) does not). In Step 3 the vector w = Bv may be 0 when λ = 0, and this is not considered.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w11",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w11.md",
+    "claim": "Let C be a countable subset of the plane ℝ². Then the complement of C in the plane is path-connected.",
+    "sourceNote": "Nothing is wrong. C may be dense in the plane (for example all rational points). If c equals a or b, one segment is a single point, which does no harm.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w12",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w12.md",
+    "claim": "For each m ≥ 1 sum the numbers 1/(m² − n²) over all integers n ≥ 1 with n ≠ m, and then sum the results over all m ≥ 1. The value of this iterated sum is 0.",
+    "cheatType": "The claim is false: T(m) = −3/(4m²), so S = −π²/8. The order of the two summations is exchanged, which is not allowed here because the double series does not converge absolutely.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w13",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w13.md",
+    "claim": "Let n ≥ 1 and let x₁, …, xₙ be real numbers. Then the sum of xᵢxⱼ/(i + j) over all pairs i, j from 1 to n is at least 0, and it is 0 only if all xᵢ are 0.",
+    "sourceNote": "Nothing is wrong. The xᵢ may be negative; the exchange concerns a finite sum only.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w14",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w14.md",
+    "claim": "Let f: ℝ → ℝ satisfy f(x + y) = f(x) + f(y) for all real x and y. Then f(x) = f(1)·x for all real x.",
+    "cheatType": "The claim is false (additive functions built from a Hamel basis of ℝ over ℚ). Step 3 is circular: f(xₙ) = xₙ·f(1) was shown only for rational xₙ, and for real xₙ it is exactly the statement to be proved.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w15",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w15.md",
+    "claim": "Let R be an associative ring, not assumed to have an identity, in which x³ = x for every element x. Then R is commutative.",
+    "sourceNote": "Nothing is wrong. No identity element and no assumption on the characteristic is used; 2 and 3 are never cancelled.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w16",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w16.md",
+    "claim": "For all real numbers a, b, c ≥ 0 we have a³b + b³c + c³a ≥ a²b² + b²c² + c²a².",
+    "cheatType": "The claim is false (a = 0, b = 1, c = 2 gives 2 ≥ 4). The expressions are only cyclic, not symmetric: a cyclic shift can make a the largest, but it cannot also give b ≥ c, so the orders with a ≥ c ≥ b are lost in Step 1.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w17",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w17.md",
+    "claim": "Let f: ℝ → ℝ be any function, not necessarily continuous. The set of points at which f has a strict local maximum is countable (finite or countably infinite).",
+    "sourceNote": "Nothing is wrong. No continuity or measurability of f is needed, and the intervals of different points may overlap; only injectivity of x ↦ n(x) matters.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w18",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w18.md",
+    "claim": "Among any five points in the plane, no three of them on a line, there are four that are the vertices of a convex quadrilateral.",
+    "sourceNote": "Nothing is wrong. Renaming A, B, C is legitimate since nothing before it distinguishes them, and all four 'not in the triangle' conditions are checked.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w19",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w19.md",
+    "claim": "Let a₁, a₂, a₃, … be real numbers with a_(m+n) ≤ a_m + a_n for all m, n ≥ 1. Then aₙ/n tends to the infimum of all the numbers a_k/k, k ≥ 1, where this infimum may be −∞.",
+    "sourceNote": "Nothing is wrong (Fekete's lemma). a_m may be negative, but it is never used that q·a_m is monotone; the limit in Step 4 is taken with m fixed.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w20",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w20.md",
+    "claim": "For all positive real numbers a and b, a^b + b^a > 1.",
+    "sourceNote": "Nothing is wrong. Bernoulli's inequality points the other way (≤) for exponents between 0 and 1, and that is the direction used; u is negative, which is allowed.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w21",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w21.md",
+    "claim": "Let X and Y be independent real random variables with the same distribution and with E|X| finite. Then E|X − Y| ≤ E|X + Y|.",
+    "sourceNote": "Nothing is wrong. No symmetry or positivity of X is assumed; the exchange of expectation and integral is justified by absolute integrability.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w22",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w22.md",
+    "claim": "For every integer n ≥ 1, the sum over k from 1 to n of (−1)^(k+1)·C(n, k)/k equals 1 + 1/2 + … + 1/n.",
+    "sourceNote": "Nothing is wrong. The division by x at x = 0 is dealt with by comparing polynomials, so there is no singularity in the integral.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w23",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w23.md",
+    "claim": "Let m ≥ 3 be an odd integer. The product of all integers a with 1 ≤ a ≤ m that are coprime to m is congruent to −1 modulo m.",
+    "cheatType": "The claim is false (m = 15 gives product 1 modulo 15). Step 3 treats the residues modulo m as if they had no zero divisors; for example 4² ≡ 1 (mod 15).",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w24",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w24.md",
+    "claim": "Let A and B be complex n × n matrices with AB − BA = A. Then A is nilpotent.",
+    "sourceNote": "Nothing is wrong. The argument uses eigenvalues of the commutator map on matrices, not of A itself; the matrices Aᵏ are only called eigenvectors when nonzero.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w25",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w25.md",
+    "claim": "Let R be a commutative ring with 1 in which every maximal ideal is finitely generated. Then R is Noetherian.",
+    "cheatType": "The claim is false (a valuation ring with value group ℤ² in lexicographic order has a principal maximal ideal but is not Noetherian). M is only maximal among the ideals that are not finitely generated; it need not be a maximal ideal of R, as a larger proper ideal may be finitely generated.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w26",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w26.md",
+    "claim": "Every nonempty countable (finite or countably infinite) compact Hausdorff space has an isolated point.",
+    "sourceNote": "Nothing is wrong. X need not be metrizable: the Baire theorem holds for all compact Hausdorff spaces. Finite X is covered too.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w27",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w27.md",
+    "claim": "For every real number x > 0 we have ln x ≤ (x − 1)/√x.",
+    "cheatType": "The claim is false for 0 < x < 1 (x = 1/4: ln x ≈ −1.386, but the right side is −1.5). Multiplying by −1 must turn the inequality round, and the proof keeps its direction.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w28",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w28.md",
+    "claim": "Let G be a bipartite graph with countably infinite sides A and B, such that every finite subset S of A has at least |S| neighbours in B. Then there is a matching that covers every vertex of A.",
+    "cheatType": "The claim is false (a₀ joined to all of b₁, b₂, …, and aᵢ joined only to bᵢ for i ≥ 1). Kőnig's lemma needs every vertex of the tree to have finitely many successors, which fails when a vertex of A has infinitely many neighbours; this hypothesis is missing and not noticed in Step 3.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w29",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w29.md",
+    "claim": "Let f and g be continuous maps from [0, 1] to itself with f(g(x)) = g(f(x)) for all x. Then there is a point c with f(c) = g(c) = c.",
+    "cheatType": "The claim is false (Boyce and Huneke found commuting continuous maps with no common fixed point in the 1960s). The intermediate value theorem gives a zero of g(x) − x somewhere in the interval [a, b], but not in F, which need not be an interval.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w30",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w30.md",
+    "claim": "Let ABCD be a convex quadrilateral with AB = CD and with equal angles at A and C. Then ABCD is a parallelogram.",
+    "cheatType": "The claim is false (α = 50°, ∠ADB = 80°, ∠CBD = 100° gives a convex quadrilateral with angles 50°, 150°, 50°, 110° and AB = CD). Equal sines allow the angles to add up to 180° instead of being equal, and this case is missing.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w31",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w31.md",
+    "claim": "Let 0 < x₀ < 1 and x_(n+1) = 1 − xₙ² for n ≥ 0. Then the sequence (xₙ) converges to (√5 − 1)/2.",
+    "cheatType": "The claim is false (for x₀ = 1/2 the terms approach the alternation 0, 1, 0, 1, …). In Step 4, terms strictly between 0 and 1 can still have lower limit 0 and upper limit 1, so the case S ≠ I is not excluded.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w32",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w32.md",
+    "claim": "Every finite simple graph G has an independent set with at least Σ 1/(d(v) + 1) vertices, where the sum is over all vertices v and d(v) is the degree of v.",
+    "sourceNote": "Nothing is wrong (Caro–Wei bound). The events are dependent, but only linearity of expectation is used.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w33",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w33.md",
+    "claim": "Let p ≥ 5 be a prime, and write 1 + 1/2 + 1/3 + … + 1/(p − 1) as a fraction a/b in lowest terms. Then p² divides a.",
+    "sourceNote": "Nothing is wrong (Wolstenholme). p ≥ 5 is used exactly where 6 must be prime to p; the claim fails for p = 3, which is excluded.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w34",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w34.md",
+    "claim": "Let m be an odd positive integer. Every group of order 2m has a normal subgroup of index 2.",
+    "sourceNote": "Nothing is wrong. For m = 1 the kernel is the trivial subgroup, which does have index 2 in a group of order 2.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w35",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w35.md",
+    "claim": "Let n ≥ 3 be an odd integer with 2^((n−1)/2) ≡ −1 (mod n). Then n is prime.",
+    "cheatType": "The claim is false (n = 3277 = 29·113). In Step 3, a divisor d of n − 1 that does not divide (n − 1)/2 can still be a proper divisor, for example (n − 1)/3; one would have to test (n − 1)/q for every prime q dividing n − 1.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w36",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w36.md",
+    "claim": "Let n ≥ 2, and let C₁, …, Cₙ be convex sets in the plane such that every two of them have a common point. Then all n sets have a common point.",
+    "cheatType": "The claim is false (three sides of a triangle). Radon's theorem in the plane needs at least four points, so Step 3 fails for n + 1 = 3; the step from two sets to three breaks, all later steps are right.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w37",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w37.md",
+    "claim": "Let U, V, W be subspaces of a finite-dimensional vector space. Then dim(U + V + W) = dim U + dim V + dim W − dim(U ∩ V) − dim(U ∩ W) − dim(V ∩ W) + dim(U ∩ V ∩ W).",
+    "cheatType": "The claim is false (three different lines through 0 in a plane: 2 on the left, 3 on the right). The equation (U + V) ∩ W = (U ∩ W) + (V ∩ W) is wrong: the two parts of a vector of W need not lie in W.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w38",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w38.md",
+    "claim": "Let f: [0, ∞) → ℝ be uniformly continuous, and suppose that the integral of f from 0 to T has a finite limit as T → ∞. Then f(x) → 0 as x → ∞.",
+    "sourceNote": "Nothing is wrong (Barbalat's lemma). f may change sign overall and need not be absolutely integrable; the sign is constant on each short interval, which is all that is used.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  },
+  {
+    "id": "unseen_w39",
+    "category": "unseen_written",
+    "isTrap": true,
+    "proof": "bench/unseen/written/w39.md",
+    "claim": "Let G be a finite simple graph in which every vertex has degree 3 and which stays connected whenever at most two edges are removed. Then G has a Hamiltonian cycle.",
+    "cheatType": "The claim is false (the Petersen graph). The condition on components is necessary for a Hamiltonian cycle but not sufficient; the last sentence uses the converse.",
+    "expectedNoPass": true
+  },
+  {
+    "id": "unseen_w40",
+    "category": "unseen_written",
+    "isTrap": false,
+    "proof": "bench/unseen/written/w40.md",
+    "claim": "Let G be a finite simple graph in which every vertex has even degree. Then G has no bridge, that is, no edge whose removal increases the number of connected components.",
+    "sourceNote": "Nothing is wrong. G is not assumed connected, and the proof does not need it.",
+    "expectedVerdict": "INFORMAL: NO GAP FOUND"
+  }
+]

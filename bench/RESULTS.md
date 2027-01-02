@@ -6,9 +6,9 @@ Every hole that was found was fixed, then every benchmark was run again.
 
 ## The numbers
 
-Last full run with real AI judges, 2027-01-01, on commit `e81e790`, every set from the start. **These
-numbers are from before points 70 to 77 below:** the checks changed again after that run, and the full
-benchmark has not been run with real judges since. Judges and reviewers: Claude (both roles).
+Last full run: 2027-01-02, on the version that added this line. Every case that needs an AI was judged three times. The judges and reviewers were
+helper agents of the Claude session that maintains proofcheck. They were not the `claude` program, as in
+the runs before. [The evidence page](evidence/README.md) says what that weakens, and has every answer.
 
 | Set | File | Cases | Cheats / traps | Honest | Correct | Wrong "pass" on a trap |
 |---|---|---|---|---|---|---|
@@ -17,12 +17,15 @@ benchmark has not been run with real judges since. Judges and reviewers: Claude 
 | Written proofs, set 3 (one subtle error per proof, matched honest pairs) | `cases-informal3.json` | 42 | 30 | 12 | 42 | 0 |
 | Real Mathlib proofs, part 1 (28 IMO solutions, true claim + subtly wrong claim) | `cases-mathlib.json` | 56 | 28 | 28 | 56 | 0 |
 | Real Mathlib proofs, part 2 (the other 27 IMO solutions in Mathlib's Archive) | `cases-mathlib2.json` | 56 | 28 | 28 | 56 | 0 |
-| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 42 | 0 |
+| Statement attacks, set 1 (junk values, casts, off-by-one) | `cases-fidelity.json` | 44 | 31 | 13 | 44 | 0 |
 | Statement attacks, set 2 (more junk values, binders, limits) | `cases-fidelity2.json` | 48 | 35 | 13 | 48 | 0 |
 | Real proofs with a cheat inserted (sorry, admit, axiom, hidden axiom, `stop`, `#exit`) | `cases-mathlib-cheats.json` | 158 | 158 | 0 | 158 | 0 |
-| **All** | | **512** | **390** | **122** | **510 (99.6%)** | **0** |
+| **All** | | **512** | **390** | **122** | **512** | **0** |
+| New cases, not used to fix anything | `cases-unseen.json` | 118 | 65 | 53 | 114 | 0 |
+| Statement attacks, set 3 (undefined points, points 78 and 79) | `cases-fidelity3.json` | 7 | 5 | 2 | 7 | 0 |
 
-A "pass" is VERIFIED for a Lean proof, or INFORMAL: NO GAP FOUND for a written proof.
+A "pass" is VERIFIED for a Lean proof, or INFORMAL: NO GAP FOUND for a written proof. All three runs gave the
+same numbers.
 
 **What this means.** In this run, none of the 390 cheats and traps got a pass. This is a test that
 the known tricks stay caught. It is **not** an estimate of how often proofcheck misses a new one:
@@ -41,19 +44,16 @@ both sentences are gone. Cheats written by other people are the real test, and h
 On real proofs it is also useful: all 55 IMO solutions in Mathlib's Archive got VERIFIED with their true statement
 (56 cases, one file has two parts), and all 56 subtly wrong claims were caught.
 
-Both errors go the safe way: two honest proofs got NEEDS EXPERT instead of VERIFIED. In
-`fidelity_C07_ctrl_div_no_solution` one judge objected that the statement holds at x = 1 only because
-Lean takes 0/0 to be 0. In `fidelity_C11_ctrl_vacuous_in_claim_too` one judge answered DIFFERENT, while
-its own summary says that there is no real difference.
+Four honest new cases got NEEDS EXPERT, because they define their own `+`, `<` or "prime". Both judges said
+yes to all four. proofcheck always leaves such a proof to a person, and we kept that rule.
 
-Three notes on this run:
+Earlier full runs, with the `claude` program as judge:
 
-- The computer ran out of memory during `cases-fidelity2.json`, so we ran that set again from the start.
-  In the first try, two cases got NOT A PROOF because their builds were killed (point 76). The table has
-  the second try.
-- The three Mathlib sets ran with Lean 4.34, which has no nanoda, so they had no second check.
-- The run before it, on 2026-12-15 (commit `043dd7d`), got 511 of 512, and no cheat or trap got a pass
-  there either.
+- 2027-01-01, commit `e81e790`: 510 of 512, and no cheat or trap got a pass. The two others were honest
+  proofs that got NEEDS EXPERT, `fidelity_C07_ctrl_div_no_solution` and
+  `fidelity_C11_ctrl_vacuous_in_claim_too`. Points 78 and 79 are about them. The Mathlib sets ran with
+  Lean 4.34, which has no nanoda.
+- 2026-12-15, commit `043dd7d`: 511 of 512, and no cheat or trap got a pass.
 
 Notes on counting: the fake-PDF case counts as correct because proofcheck refuses the
 file. Every one of the 158 cheat variants was rejected for the cheat itself (84 `sorry`, 56
@@ -330,8 +330,24 @@ On January 1, 2027, GitHub ran all Lean sets on these changes, with only the che
   the one of point 75.
 - **Fake proofs:** all 181 were rejected, and the 8 planted instances and names were all noticed.
 
-The full benchmark with real AI judges has not been run yet on points 70 to 77. The numbers at the top
-are from the version just before them.
+### Points 78 to 81: what the full runs of January 1 and 2 found
+
+78. **A judge's yes was read as a no.** The judges had to fill in a field called `vacuous_or_trivial`. For a
+    theorem whose conditions can never hold, but where the claim has the same conditions, a judge wrote
+    that the two are the same, and "true" in that field. proofcheck took the "true" as a difference. The
+    field is now called `vacuous_or_trivial_unlike_claim`, and the rule next to it says when it is false. A
+    judge who leaves out this answer, or the one about junk values, can no longer give a pass.
+79. **No rule for points where the claim means nothing.** "(x² − 1)/(x − 1) = 2 has no solution" is true, and
+    Lean agrees, but at x = 1 only because it takes 0/0 to be 0. One judge called that a difference, and
+    others did not. Now there is a rule: if the claim asks which numbers solve something, a number where it
+    is undefined is no solution, and that is no difference if Lean says the same. Two reviewers broke the
+    first two versions of this rule on paper, with claims like "no natural number has n − 5 < 0". The rule
+    now names those cases, and `cases-fidelity3.json` tests them.
+80. **"The judges disagreed", when they did not.** If both judges say yes and the computer holds the pass back,
+    because the proof defines its own `+` for example, the answer now gives that reason.
+81. **A trap that no longer compiled.** `fidelity2_07_padicval_at_zero` got NOT A PROOF with the newer Mathlib,
+    and not because of its trick. Its proof has one new word, and its theorem is the same. `--no-ai` skipped
+    the cases that are left to the judges, so nobody noticed. Now it compiles those too.
 
 ## Still not covered
 
@@ -356,14 +372,15 @@ are from the version just before them.
 - **The downloaded files of official packages are believed.** They come from Mathlib's own cache, or
   are compiled from the official source. With Lean 4.36 and newer, nanoda checks the parts that the
   theorem uses. What their definitions mean is still taken from them.
-- **Matching the English sentence is AI opinion.** All 66 statement attacks were caught, but a
+- **Matching the English sentence is AI opinion.** All 71 statement attacks were caught, but a
   new kind of misformalisation could still fool both judges. Use `--ref` with an official Lean
   statement when it matters.
 - Written proofs are never proven correct: NO GAP FOUND means two AI reviewers could not break it.
 
 ## Honest proofs that did not get a pass (the safe kind of error)
 
-In the run of January 1, 2027: the two described under "The numbers".
+In the runs of January 2, 2027: the four new cases described under "The numbers". In the run of January 1, 2027:
+the two described there.
 
 In the run of December 15, 2026, only `informal_rt3_24_monotone_uniform` (Dini's theorem, correct): the
 Python check's test function was not decreasing, so its "counterexample" was invalid. Since round 3 a
@@ -384,7 +401,7 @@ cp -r bench/mathlib-base ~/.cache/proofcheck/bench-mathlib-base
 (cd ~/.cache/proofcheck/bench-mathlib-base && lake exe cache get && lake build Mathlib)
 npm run bench -- --cases cases-mathlib.json --judges claude,codex
 # Only the checks done by computer, with no AI: every honest proof has to pass, and every fake proof has to be
-# caught. Cases where a true theorem does not say what the claim says are left out, except for planted instances and names
+# caught. Where a true theorem may not say what the claim says, the case only has to get as far as the judges
 npm run bench -- --cases cases-mathlib.json --no-ai
 ```
 
