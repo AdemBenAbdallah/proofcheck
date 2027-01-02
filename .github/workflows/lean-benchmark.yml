@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: [cases, cases-mathlib, cases-mathlib2, cases-fidelity, cases-fidelity2]
+        set: [cases, cases-mathlib, cases-mathlib2, cases-fidelity, cases-fidelity2, cases-fidelity3, cases-unseen]
         part: ['1/1']
         include:
           - { set: cases-mathlib-cheats, part: 1/4 }

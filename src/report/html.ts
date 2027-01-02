@@ -257,7 +257,7 @@ export function formatHtmlReportBody(report: ProofCheckReport): string {
           </div>
         </div>
         <div class="subblock">
-          <h4>Independent Judges (${f.agreed ? 'Agreed' : 'Disagreed → NEEDS EXPERT'})</h4>
+          <h4>Independent Judges (${f.agreed ? 'Agreed' : f.leftToAPerson ? 'Agreed, but left to a person → NEEDS EXPERT' : f.problem ? 'Not finished → NEEDS EXPERT' : 'No clear agreement → NEEDS EXPERT'})</h4>
           <div class="judge-grid">
             ${f.judges
               .map(
